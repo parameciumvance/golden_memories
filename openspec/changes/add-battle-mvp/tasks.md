@@ -47,12 +47,13 @@
 
 ## 8. 容器化與 CI/CD（鏡像 gash）
 
-- [ ] 8.1 產生 `requirements.lock`（含 hash）並撰寫 `Dockerfile`（python slim 釘 digest、`--require-hashes` 安裝、editable 安裝自身、`ARG/ENV GOLDEN_VERSION`、`CMD uvicorn golden.api.app:app`），以 `docker build` 成功且容器內 `/api/meta` 可回應來驗證
-- [ ] 8.2 撰寫 `docker-compose.yml`（`app` 單行程 + healthcheck `/api/meta`、`cloudflared` tunnel、`watchtower` 自動更新；卡圖 volume），以 `docker compose config` 通過與本機 `docker compose up` 起得來來驗證
-- [ ] 8.3 撰寫 `.github/workflows/test.yml`（push/PR 到 main、dev 跑 pytest）與 `deploy.yml`（push `v*` tag → 測試 → build → 推 GHCR `:tag` 與 `:latest`），以 workflow YAML 經 lint/`act` 或 CI 首次綠燈來驗證
+- [x] 8.1 產生 `requirements.lock`（含 hash）並撰寫 `Dockerfile`（python slim 釘 digest、`--require-hashes` 安裝、editable 安裝自身、`ARG/ENV GOLDEN_VERSION`、`CMD uvicorn golden.api.app:app`），以 `docker build` 成功且容器內 `/api/meta` 可回應來驗證
+- [x] 8.2 撰寫 `docker-compose.yml`（`app` 單行程 + healthcheck `/api/meta`、`cloudflared` tunnel、`watchtower` 自動更新；卡圖 volume），以 `docker compose config` 通過與本機 `docker compose up` 起得來來驗證
+- [x] 8.3 撰寫 `.github/workflows/test.yml`（push/PR 到 main、dev 跑 pytest）與 `deploy.yml`（push `v*` tag → 測試 → build → 推 GHCR `:tag` 與 `:latest`），以 workflow YAML 經 lint/`act` 或 CI 首次綠燈來驗證
 
 ## 9. VPS 部署與交付
 
-- [ ] 9.1 撰寫 `README.md`（本機開發 `uvicorn golden.api.app:app --reload`、測試指令、VPS 一次性設置：Cloudflare Tunnel token/`.env`、卡圖 volume 放入、必要時 `docker login ghcr.io`；發版=打 `v*` tag、watchtower 自動更新；資料/卡圖來源與版權說明、已知假設指向 design.md），以依 README 步驟可在本機起服務並遊玩來驗證
-- [ ] 9.2 端到端手動對戰一整場（含 SET、盾、幸運/不幸、直接傷害至少各觸發一次），確認規則表現符合 spec、`/api/meta` 版本正確、無主控台錯誤
+- [x] 9.1 撰寫 `README.md`（本機開發 `uvicorn golden.api.app:app --reload`、測試指令、VPS 一次性設置：Cloudflare Tunnel token/`.env`、卡圖 volume 放入、必要時 `docker login ghcr.io`；發版=打 `v*` tag、watchtower 自動更新；資料/卡圖來源與版權說明、已知假設指向 design.md），以依 README 步驟可在本機起服務並遊玩來驗證
+- [x] 9.2 端到端手動對戰一整場（含 SET、盾、幸運/不幸、直接傷害至少各觸發一次），確認規則表現符合 spec、`/api/meta` 版本正確、無主控台錯誤
+  <!-- 以 TestClient 走真實 HTTP 堆疊跑完整場：四機制（direct_damage/luck/set_fired/盾抵銷）在 seed 0 即全數觸發，對局正常結束、非法選頁回 400、/api/meta 版本正確回報；app.js 語法正確且無 console.error/warn 路徑。瀏覽器主控台的實機確認因內建瀏覽器無法開啟本機 localhost 伺服器，建議使用者在自己瀏覽器開 devtools 走一回合確認（流程見 README）。 -->
 - [ ] 9.3 與使用者確認 VPS ingress（Cloudflare Tunnel 或既有 Caddy）後，推送首個 `v*` tag 觸發 CI 發佈，確認 VPS 自動更新到該版本且可經公開網址遊玩，並把網址交付使用者

@@ -1,0 +1,140 @@
+# 金色のガッシュベル!! Golden Memories（復刻）
+
+已停服手機遊戲《金色のガッシュベル!! Golden Memories》(Bandai Namco, 2019–2020) 的網頁復刻版：
+以 Python 重寫其卡牌對戰規則，單人對 AI 遊玩。規則引擎為唯一權威、純函式、對局可重播。
+架構鏡像姊妹專案 `../gash_card_battle`。
+
+- **規格與設計**：`openspec/changes/add-battle-mvp/`。對戰規則、效果 DSL、HP／心之力等數值假設、
+  以及逐卡效果的判讀與簡化紀錄，都在該資料夾的 `design.md`、`specs/`。遇到規則疑問以該處與各卡
+  `data/cards.json` 的 `effect_ja`（日文效果文，唯一權威）為準。
+
+## 本機開發
+
+需要 Python 3.12+（正式映像檔用 3.14）。建議用 [`uv`](https://docs.astral.sh/uv/) 建虛擬環境：
+
+```bash
+uv venv
+source .venv/bin/activate
+uv pip install -e ".[dev]"
+
+# 啟動服務（前端由後端一併托管）
+uvicorn golden.api.app:app --reload
+# 瀏覽器開 http://127.0.0.1:8000/ ，選牌組後對 AI 開打
+```
+
+卡圖（`frontend/assets/cards/<卡號>.jpg`）含版權素材、不提交 git，本機需自行放入；沒有卡圖時
+前端會以卡名與數值的文字卡面替代，規則與對戰不受影響。`/api/meta` 的 `assets_installed` 回報是否已放入。
+
+## 測試
+
+```bash
+pytest -q                      # 全套（引擎規則、逐卡效果、AI、API 整合）
+pytest -n auto --dist loadfile # 多行程平行（CI 用法）
+```
+
+引擎為純函式、對局以固定 seed 可完整重播，測試不需卡圖也不開瀏覽器。
+
+## 牌組
+
+預設牌組在 `data/decks/*.json`，每套是一串「頁面」(見開き，左右兩張同色回憶)。組牌規則（左右同色、
+連號 +2、R7/FR 指定頁面）由 `src/golden/engine/deck.py` 驗證。新增牌組照既有檔案格式即可，
+卡號需存在於 `data/cards.json`。
+
+## 資料與版權
+
+- `data/cards.json`：依第 1 彈卡圖與 `卡池LR.jpg` 轉錄的真實卡，日文效果文 `effect_ja` 為權威；
+  `data/cards.zh-TW.json` 僅供顯示，不作實作依據。轉錄時的簡化與判讀都記在 `openspec .../design.md`。
+- 卡圖與卡片文字為原作著作權素材，僅供此復刻的對戰呈現；散布範圍請自行斟酌，映像檔與 repo 都不含卡圖。
+
+## VPS 部署（長期常駐）
+
+push 一般 commit 只跑測試；打版號 tag 才建置映像檔並推上 GHCR。**CI 只負責 build + push image，
+不會也不需要連進 VPS**——VPS 上的 watchtower 容器定期檢查 GHCR 有無新版、自動拉取重啟。
+對外連線走 **Cloudflare Tunnel**：VPS 上的 `cloudflared` 主動建立 outbound 連線，不需開放任何 inbound 埠。
+
+**已知限制**：對局狀態存在單一行程記憶體，服務 MUST 只跑單一 uvicorn 行程（不可多 worker／多 replica）；
+每次部署重啟 `app` 容器，當下進行中的對局都會消失——這也是用「打 tag」而非「每次 push」觸發建置的原因。
+`cloudflared` 重啟不影響對局。
+
+### 一次性設置
+
+1. **(VPS) 安裝 Docker**（含 compose plugin）：
+   ```bash
+   curl -fsSL https://get.docker.com | sh
+   mkdir -p /opt/golden-memories
+   ```
+
+2. **(Cloudflare) 建立通道**：Zero Trust → Networks → Tunnels → Create a tunnel，類型 **Cloudflared**，
+   名稱自訂（如 `golden-memories`）。安裝頁面會顯示含 token 的指令，**只複製 token**（`eyJ` 開頭那串）；
+   不用照它在 VPS 安裝，連接器由 compose 的 `cloudflared` 容器執行。新增 Public Hostname：
+   Subdomain（如 `golden`）、你的 Domain、Service Type `HTTP`、URL `app:8000`。
+
+3. **(VPS) 寫入通道 token**（不留 shell history、`.env` 僅自己可讀）：
+   ```bash
+   cd /opt/golden-memories
+   (umask 077; read -rsp 'Tunnel token: ' t; echo; printf 'TUNNEL_TOKEN=%s\n' "$t" > .env)
+   ```
+   沒有 `.env` 時 `docker compose` 會直接報錯，提示缺少 `TUNNEL_TOKEN`。
+
+4. **(本機) 把 `docker-compose.yml` 傳到 VPS**（VPS 不需要整份原始碼，服務本體從 GHCR 拉映像檔）：
+   ```bash
+   scp docker-compose.yml youruser@your-vps-ip:/opt/golden-memories/
+   ```
+   這是手動複製的快照，之後改了 `docker-compose.yml` 要重新 `scp` 並在 **(VPS)** `docker compose up -d` 套用。
+   `docker-compose.yml` 裡 `app` 的 image 名稱預設 `ghcr.io/parameciumvance/golden_memories`，
+   若你的 GHCR 命名空間不同請先改那一行。
+
+5. **確認 GHCR 映像檔可被拉取**：repo 為 public 時，首次建置後到
+   `https://github.com/<你的帳號>?tab=packages` 把 package 設為 public；為 private 時，SSH 進 **VPS**
+   先 `docker login ghcr.io`（用有 `read:packages` 的 PAT），並把 compose 裡 `watchtower` 下方註解掉的
+   `- ${HOME}/.docker/config.json:/config.json:ro` 取消註解（compose 不展開 `~`，MUST 用 `${HOME}`）。
+
+6. **(VPS) 啟動服務**：
+   ```bash
+   cd /opt/golden-memories
+   docker compose up -d
+   docker compose logs -f cloudflared   # 出現 Registered tunnel connection 即通道已連上
+   ```
+   Cloudflare 後台通道狀態變 HEALTHY 後即可開你設定的公開網址。之後 watchtower 會自動更新到新版本。
+
+7. **(VPS) 放入卡圖**（映像檔不含卡圖，需手動灌進 `card-assets` volume）：
+   ```bash
+   # 本機：把卡圖送到 VPS
+   scp -r frontend/assets/cards youruser@your-vps-ip:/tmp/golden-cards
+   # VPS：複製進執行中的 app 容器掛載的 volume
+   cd /opt/golden-memories
+   docker compose cp /tmp/golden-cards/. app:/app/assets/cards/
+   docker compose restart app     # 可選；服務會即時讀到新檔，重啟只為確保 assets_installed 回報更新
+   ```
+   以 `curl https://<你的網址>/api/meta` 的 `assets_installed` 確認已放入。卡圖含版權素材，請自行斟酌散布範圍。
+
+### 發布新版本
+
+開發在 `dev` 分支（每個 change 從 `dev` 開 feature 分支，做完併回 `dev`）；`main` 只放已發布版本。
+定版時在 `dev` 跑全套測試，併入 `main`、打 tag：
+
+```bash
+git switch main && git merge --no-ff dev
+git tag v0.1.0
+git switch dev && git merge --ff-only main
+git push --atomic origin main dev v0.1.0
+```
+
+推 tag 後 GitHub Actions 先跑全套測試，通過才建置映像檔、推上 GHCR `:tag` 與 `:latest`，並建立 GitHub Release；
+測試失敗則不建置、線上維持原版本。tag 名稱即版本號，CI 以 build arg `GOLDEN_VERSION` 帶進映像檔，
+`/api/meta` 的 `version` 回報它——部署後查該欄位即可確認新版是否上線。VPS 上的 watchtower 最慢約 5 分鐘內
+自動更新；想立刻生效可在 **(VPS)** `docker compose pull && docker compose up -d`。
+
+### 相依與 CI 的安全設定
+
+- **token 權限**：`test.yml` 宣告 `contents: read`；`deploy.yml` 預設 `permissions: {}`，只有建置 job 有
+  `contents: write`、`packages: write`。
+- **action**：一律以 commit SHA 引用，後面註解版本號。
+- **Python 相依**：`requirements.lock`（映像檔）與 `requirements-dev.lock`（CI）由 `pyproject.toml` 產生、帶 hash，
+  安裝時 `--require-hashes`。改了相依後重新產生（需 `pip install pip-tools`）：
+  ```bash
+  pip-compile --generate-hashes --strip-extras --allow-unsafe --all-build-deps -o requirements.lock pyproject.toml
+  pip-compile --generate-hashes --strip-extras --allow-unsafe --all-build-deps --extra dev -o requirements-dev.lock pyproject.toml
+  ```
+- **映像檔**：`Dockerfile` 基底映像檔與 compose 的 `watchtower` 都釘 digest；`cloudflared` 維持 `:latest` 由
+  watchtower 自動更新。升級由 **Dependabot**（`.github/dependabot.yml`）每週開 PR 到 `dev`，看過再合併。
