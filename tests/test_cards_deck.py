@@ -1,0 +1,99 @@
+"""Task 2.1 / 2.2 驗證：卡片 schema 載入與組牌驗證（用 inline fixture，與真實卡池解耦）。"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from golden.engine import cards as cards_mod
+from golden.engine.cards import CardDataError, card_from_dict, load_cards
+from golden.engine.deck import Deck, DeckError, Page, make_page, validate_deck
+
+
+def _card(number, color, atk=10, rarity="r", **kw):
+    return {"number": number, "name_ja": f"c{number}", "color": color, "atk": atk,
+            "rarity": rarity, **kw}
+
+
+def _db(cards):
+    return {c["number"]: card_from_dict(c) for c in cards}
+
+
+# ---- schema ----
+
+def test_card_requires_fields():
+    with pytest.raises(CardDataError):
+        card_from_dict({"number": "01-001L"})  # 缺 name_ja/color/atk/rarity
+
+
+def test_card_rejects_bad_color_and_rarity():
+    with pytest.raises(CardDataError):
+        card_from_dict(_card("x", "green"))
+    with pytest.raises(CardDataError):
+        card_from_dict(_card("x", "red", rarity="mythic"))
+
+
+def test_golden_bonus():
+    c = card_from_dict(_card("01-001L", "red", atk=10, rarity="legend", golden=True))
+    assert c.effective_atk == 11      # +1
+    assert c.base_hp == cards_mod.RARITY_BASE_HP["legend"] + 4
+
+
+def test_load_cards_rejects_duplicates(tmp_path):
+    p = tmp_path / "cards.json"
+    p.write_text(json.dumps([_card("01-001L", "red"), _card("01-001L", "red")]), encoding="utf-8")
+    with pytest.raises(CardDataError):
+        load_cards(p)
+
+
+# ---- deck / page ----
+
+def test_same_color_page_accepted():
+    db = _db([_card("01-001L", "red"), _card("01-002R", "red")])
+    page = make_page("01-001L", "01-002R", db)
+    assert page.color_ok is True
+    assert page.color == "red"
+
+
+def test_mixed_color_page_flagged_by_validation():
+    db = _db([_card("01-001L", "red"), _card("01-002R", "blue")])
+    page = Page(db["01-001L"], db["01-002R"])
+    deck = Deck("t", [page] * 10)
+    errs = validate_deck(deck)
+    assert any("顏色不一致" in e for e in errs)
+
+
+def test_consecutive_bonus():
+    db = _db([_card("01-001L", "red", atk=10), _card("01-002R", "red", atk=10)])
+    page = make_page("01-001L", "01-002R", db)
+    assert page.consecutive is True
+    assert page.base_atk == 22  # 10+10+2
+
+    db2 = _db([_card("01-001L", "red", atk=10), _card("01-050R", "red", atk=10)])
+    page2 = make_page("01-001L", "01-050R", db2)
+    assert page2.consecutive is False
+    assert page2.base_atk == 20
+
+
+def test_page_lock_position_violation():
+    db = _db([_card("01-010L", "red"), _card("01-011R", "red"),            # filler pair, no lock
+              _card("01-001L", "red"), _card("01-002R", "red", page_lock="R7")])
+    filler = lambda: make_page("01-010L", "01-011R", db)
+    locked = make_page("01-001L", "01-002R", db)  # page_lock=R7
+    good = Deck("t", [filler() for _ in range(6)] + [locked] + [filler() for _ in range(3)])
+    # R7 放在 index 6（第7回合）→ 合法
+    assert not any("指定頁面" in e for e in validate_deck(good))
+    bad = Deck("t", [locked] + [filler() for _ in range(9)])
+    assert any("指定頁面" in e for e in validate_deck(bad))
+
+
+def test_deck_too_short():
+    db = _db([_card("01-001L", "red"), _card("01-002R", "red")])
+    deck = Deck("t", [make_page("01-001L", "01-002R", db) for _ in range(5)])
+    assert any("不足" in e for e in validate_deck(deck))
+
+
+def test_make_page_unknown_card():
+    with pytest.raises(DeckError):
+        make_page("ZZ", "YY", {})

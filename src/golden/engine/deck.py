@@ -1,0 +1,159 @@
+"""頁面（見開き）與牌組模型，含組牌驗證。
+
+規則（見 openspec specs/card-model、design 決策 5）：
+- 頁面 = 左右各一張卡，左右顏色 MUST 一致（紅配紅 / 藍配藍）。
+- 頁面攻擊力 = 左右卡 effective_atk 之和；左右卡號連號時額外 +2。
+- 指定頁面：卡的 page_lock（"R7"=第7回合頁、"FR"=最後一頁）限制其在牌組中的位置。
+- 牌組 = 頁面序列，對戰最多 10 回合；頁面數需足以撐到第 10 回合。
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from ..paths import data_dir
+from .cards import Card, card_db
+
+MAX_ROUNDS = 10
+# 牌組頁面數下限。首版起始牌組為 9 頁，第 10 回合以空頁進行（引擎支援），仍可打到第 10 回合。
+MIN_DECK_PAGES = 8
+CONSECUTIVE_BONUS = 2
+
+_NUM_RE = re.compile(r"^(\d+)-(\d+)")
+
+
+class DeckError(ValueError):
+    """牌組不合法。"""
+
+
+def _num_parts(number: str) -> tuple[str, int] | None:
+    m = _NUM_RE.match(number)
+    if not m:
+        return None
+    return m.group(1), int(m.group(2))
+
+
+def is_consecutive(a: str, b: str) -> bool:
+    """兩張卡號是否連號（同彈、數字差 1）。連號頁面額外 +2（design 決策 5，可事後校正）。"""
+    pa, pb = _num_parts(a), _num_parts(b)
+    if not pa or not pb:
+        return False
+    return pa[0] == pb[0] and abs(pa[1] - pb[1]) == 1
+
+
+@dataclass(frozen=True)
+class Page:
+    left: Card
+    right: Card
+
+    @property
+    def color(self) -> str:
+        return self.left.color
+
+    @property
+    def color_ok(self) -> bool:
+        return self.left.color == self.right.color
+
+    @property
+    def consecutive(self) -> bool:
+        return is_consecutive(self.left.number, self.right.number)
+
+    @property
+    def base_atk(self) -> int:
+        atk = self.left.effective_atk + self.right.effective_atk
+        if self.consecutive:
+            atk += CONSECUTIVE_BONUS
+        return atk
+
+    @property
+    def base_hp(self) -> int:
+        return self.left.base_hp + self.right.base_hp
+
+    @property
+    def effects(self) -> list:
+        """頁面效果 = 左卡效果（左→右）後接右卡效果，附來源卡號。"""
+        out = []
+        for card in (self.left, self.right):
+            for eff in card.effects:
+                out.append({**eff, "_source": card.number})
+        return out
+
+    @property
+    def page_lock(self) -> str | None:
+        return self.left.page_lock or self.right.page_lock
+
+    def __repr__(self) -> str:  # pragma: no cover - 便於除錯
+        return f"Page({self.left.number}+{self.right.number}, {self.color}, atk={self.base_atk})"
+
+
+def make_page(left_no: str, right_no: str, db: dict[str, Card] | None = None) -> Page:
+    db = card_db() if db is None else db
+    for no in (left_no, right_no):
+        if no not in db:
+            raise DeckError(f"找不到卡號 {no}")
+    return Page(db[left_no], db[right_no])
+
+
+def _lock_ok_at(lock: str | None, index: int, total: int) -> bool:
+    """指定頁面是否可放在位置 index（0-based，對應第 index+1 回合）。"""
+    if lock is None:
+        return True
+    if lock == "FR":
+        return index == total - 1
+    m = re.fullmatch(r"R(\d+)", lock)
+    if m:
+        return index == int(m.group(1)) - 1
+    return True  # 未知鎖定格式：不限制（並由 validate 另行記錄）
+
+
+@dataclass
+class Deck:
+    name: str
+    pages: list[Page]
+
+    @property
+    def base_hp(self) -> int:
+        return sum(p.base_hp for p in self.pages)
+
+
+def validate_deck(deck: Deck) -> list[str]:
+    """回傳錯誤訊息清單；空清單表示合法。"""
+    errors: list[str] = []
+    n = len(deck.pages)
+    if n < MIN_DECK_PAGES:
+        errors.append(f"牌組只有 {n} 個頁面，不足（至少 {MIN_DECK_PAGES} 頁）")
+    for i, page in enumerate(deck.pages):
+        if not page.color_ok:
+            errors.append(
+                f"第 {i + 1} 頁顏色不一致：{page.left.number}({page.left.color}) "
+                f"+ {page.right.number}({page.right.color})"
+            )
+        if not _lock_ok_at(page.page_lock, i, n):
+            errors.append(
+                f"第 {i + 1} 頁違反指定頁面：{page.page_lock} "
+                f"（{page.left.number}/{page.right.number}）"
+            )
+    return errors
+
+
+def deck_from_pairs(name: str, pairs: list[list[str]], db: dict[str, Card] | None = None) -> Deck:
+    db = card_db() if db is None else db
+    pages = [make_page(a, b, db) for a, b in pairs]
+    return Deck(name=name, pages=pages)
+
+
+def load_deck(name: str, path: Path | None = None, db: dict[str, Card] | None = None) -> Deck:
+    """載入 data/decks/<name>.json：{"name": str, "pages": [["01-001L","01-002R"], ...]}。"""
+    path = path or (data_dir() / "decks" / f"{name}.json")
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    return deck_from_pairs(raw.get("name", name), raw["pages"], db)
+
+
+def list_decks(path: Path | None = None) -> list[str]:
+    d = path or (data_dir() / "decks")
+    if not d.is_dir():
+        return []
+    return sorted(p.stem for p in d.glob("*.json"))

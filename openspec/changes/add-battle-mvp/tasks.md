@@ -1,36 +1,36 @@
 ## 1. Python 專案骨架（鏡像 ../gash_card_battle）
 
-- [ ] 1.1 建立 `pyproject.toml`（name=golden-memories、py>=3.12、deps: fastapi+uvicorn、dev: pytest/pytest-xdist/httpx/pillow/playwright；`[tool.setuptools.packages.find] where=["src"]`）與 `src/golden/__init__.py`，以 `pip install -e .[dev]` 成功、`python -c "import golden"` 無誤來驗證
-- [ ] 1.2 建立 `src/golden/paths.py`（`__file__` 推 repo 根、定位 `frontend/`、`data/`；卡圖目錄取環境變數 `GOLDEN_ASSETS_DIR` 優先、否則退回 `frontend/assets/`）與 `version.py`（`GOLDEN_VERSION` env → `git describe` → `"dev"`），以單元測試斷言路徑解析與版本回退順序來驗證
-- [ ] 1.3 建立 `.gitignore`（含 `frontend/assets/cards/`、`__pycache__`、`build/`、`.env`、`test-results/`）與 `tests/` 骨架，以 `pytest -q` 可執行（即使 0 test）來驗證
+- [x] 1.1 建立 `pyproject.toml`（name=golden-memories、py>=3.12、deps: fastapi+uvicorn、dev: pytest/pytest-xdist/httpx/pillow；`[tool.setuptools.packages.find] where=["src"]`）與 `src/golden/__init__.py`，以 `pip install -e .[dev]` 成功、`python -c "import golden"` 無誤來驗證
+- [x] 1.2 建立 `src/golden/paths.py`（`__file__` 推 repo 根、定位 `frontend/`、`data/`；卡圖目錄取環境變數 `GOLDEN_ASSETS_DIR` 優先、否則退回 `frontend/assets/`）與 `version.py`（`GOLDEN_VERSION` env → `git describe` → `"dev"`），以單元測試斷言路徑解析與版本回退順序來驗證
+- [x] 1.3 建立 `.gitignore`（含 `frontend/assets/cards/`、`__pycache__`、`build/`、`.env`、`test-results/`）與 `tests/` 骨架，以 `pytest -q` 可執行（即使 0 test）來驗證
 
 ## 2. 卡片模型與資料驗證
 
-- [ ] 2.1 定義 `data/cards.json` 卡片 schema（`number,name_ja,color,atk,rarity,exclusive,character,attribute,effect_ja,effect_icon,effects,page_lock,golden,notes`）與 `engine/cards.py` 載入器，以單元測試對樣本卡檢查必填欄位、缺漏回報來驗證
-- [ ] 2.2 實作 `engine/deck.py` 頁面與牌組模型及組牌驗證（左右同色、連號 +2 旗標、R7/FR 指定頁面），以單元測試覆蓋「同色接受／紅藍拒絕／指定頁面違規拒絕」來驗證
-- [ ] 2.3 建立 i18n 文字檔（`data/cards.zh-TW.json` 等，僅顯示用，不作實作依據），以檢查腳本斷言每張卡的 i18n key 齊備來驗證
+- [x] 2.1 定義 `data/cards.json` 卡片 schema（`number,name_ja,color,atk,rarity,exclusive,character,attribute,effect_ja,effect_icon,effects,page_lock,golden,notes`）與 `engine/cards.py` 載入器，以單元測試對樣本卡檢查必填欄位、缺漏回報來驗證
+- [x] 2.2 實作 `engine/deck.py` 頁面與牌組模型及組牌驗證（左右同色、連號 +2 旗標、R7/FR 指定頁面），以單元測試覆蓋「同色接受／紅藍拒絕／指定頁面違規拒絕」來驗證
+- [x] 2.3 建立 i18n 文字檔（`data/cards.zh-TW.json` 等，僅顯示用，不作實作依據），以檢查腳本斷言每張卡的 i18n key 齊備來驗證
 
 ## 3. 卡片內容轉錄與卡圖資產
 
-- [ ] 3.1 從 `卡池LR.jpg` 及第1彈卡圖轉錄至少 20 張真實卡進 `data/cards.json`，以日文效果文為權威、涵蓋攻擊力增減/心之力增減/直接傷害/盾/SET 各型別，以檢查腳本斷言「卡數 ≥ 20 且五種效果型別各至少一張」來驗證
+- [x] 3.1 從 `卡池LR.jpg` 及第1彈卡圖轉錄至少 20 張真實卡進 `data/cards.json`，以日文效果文為權威、涵蓋攻擊力增減/心之力增減/直接傷害/盾/SET 各型別，以檢查腳本斷言「卡數 ≥ 20 且五種效果型別各至少一張」來驗證
 - [ ] 3.2 從 Google Drive 參考資料夾下載所納入卡片卡圖，放入本機 `frontend/assets/cards/<卡號>.jpg|webp`（不提交 git），以腳本比對「每張納入卡都有存在的卡圖檔」來驗證
-- [ ] 3.3 建立至少兩套預設牌組 `data/decks/*.json`，以組牌驗證（任務 2.2）對每套全綠通過、且頁面數足以支撐 10 回合來驗證
+- [x] 3.3 建立至少兩套預設牌組 `data/decks/*.json`，以組牌驗證（任務 2.2）對每套全綠通過、且頁面數足以支撐 10 回合來驗證
 
 ## 4. 對戰引擎（Python，唯一規則權威）
 
-- [ ] 4.1 實作 `engine/state.py` 對戰狀態與 `engine/engine.py` 初始化（HP 由牌組計算含金色化、心之力、回合數、seeded RNG 決先攻）。引擎純邏輯、不碰 I/O；以單元測試斷言「初始狀態正確」且「同 seed 重跑整場結果完全相同」來驗證
-- [ ] 4.2 實作回合推進與先攻/後攻交替、每回合開始心之力 +1，以單元測試斷言多回合交替與心之力遞增來驗證
-- [ ] 4.3 實作效果樹/DSL 解讀器 `engine/effects/`（timing/condition/target/action 各型別、perN、幸運/不幸與 guaranteeLucky），以單元測試逐一覆蓋各 action 型別與「條件不滿足則不發動」來驗證
-- [ ] 4.4 實作回合結算順序（先效果左→右→後效果→先攻擊→後攻擊→先SET→後SET）與攻擊/直接傷害/盾抵銷/盾回合結束清除，以單元測試用固定頁面重現逐步結算來驗證
-- [ ] 4.5 實作 SET 延遲結算與覆蓋（條件滿足的回合結束才發動、新 SET 覆蓋舊 SET），以單元測試覆蓋「延遲發動」與「覆蓋」兩情境來驗證
-- [ ] 4.6 實作勝負判定（HP 歸零即時敗北並中止後續結算、10 回合後比 HP、平手），以單元測試覆蓋三種結束情境來驗證
-- [ ] 4.7 引擎輸出結構化事件序列與「可選動作 / 提交動作」介面，以單元測試斷言事件對應狀態變化、非法動作被拒來驗證
-- [ ] 4.8 為每張非香草卡補一個「依日文效果文」的行為測試（驗可觀察結果、涵蓋條件成立/不成立與幸運/不幸分支），以這些測試全通過來驗證
+- [x] 4.1 實作 `engine/state.py` 對戰狀態與 `engine/engine.py` 初始化（HP 由牌組計算含金色化、心之力、回合數、seeded RNG 決先攻）。引擎純邏輯、不碰 I/O；以單元測試斷言「初始狀態正確」且「同 seed 重跑整場結果完全相同」來驗證
+- [x] 4.2 實作回合推進與先攻/後攻交替、每回合開始心之力 +1，以單元測試斷言多回合交替與心之力遞增來驗證
+- [x] 4.3 實作效果樹/DSL 解讀器 `engine/effects/`（timing/condition/target/action 各型別、perN、幸運/不幸與 guaranteeLucky），以單元測試逐一覆蓋各 action 型別與「條件不滿足則不發動」來驗證
+- [x] 4.4 實作回合結算順序（先效果左→右→後效果→先攻擊→後攻擊→先SET→後SET）與攻擊/直接傷害/盾抵銷/盾回合結束清除，以單元測試用固定頁面重現逐步結算來驗證
+- [x] 4.5 實作 SET 延遲結算與覆蓋（條件滿足的回合結束才發動、新 SET 覆蓋舊 SET），以單元測試覆蓋「延遲發動」與「覆蓋」兩情境來驗證
+- [x] 4.6 實作勝負判定（HP 歸零即時敗北並中止後續結算、10 回合後比 HP、平手），以單元測試覆蓋三種結束情境來驗證
+- [x] 4.7 引擎輸出結構化事件序列與「可選動作 / 提交動作」介面，以單元測試斷言事件對應狀態變化、非法動作被拒來驗證
+- [x] 4.8 為每張非香草卡補一個「依日文效果文」的行為測試（驗可觀察結果、涵蓋條件成立/不成立與幸運/不幸分支），以這些測試全通過來驗證
 
 ## 5. AI 對手（src/golden/npc/）
 
-- [ ] 5.1 實作 `npc/` 每回合從可選回憶以啟發式（可發動有利效果、預期傷害）選一組合法頁面，以單元測試斷言「有可發動有利效果時不純隨機、且必為合法選擇」來驗證
-- [ ] 5.2 以一支自我對戰腳本（玩家側用簡單策略）連跑多場，斷言每場都跑到明確勝/負/平且不中斷來驗證
+- [x] 5.1 實作 `npc/` 每回合從可選回憶以啟發式（可發動有利效果、預期傷害）選一組合法頁面，以單元測試斷言「有可發動有利效果時不純隨機、且必為合法選擇」來驗證
+- [x] 5.2 以一支自我對戰腳本（玩家側用簡單策略）連跑多場，斷言每場都跑到明確勝/負/平且不中斷來驗證
 
 ## 6. FastAPI 服務（src/golden/api/）
 

@@ -1,0 +1,180 @@
+"""Task 4.8：為每張非香草真實卡寫「依日文效果文」的行為測試（直接驅動效果解讀器）。
+
+以可觀察結果驗證（心之力/HP/攻擊力/盾/排程/SET），並覆蓋條件成立/不成立。
+"""
+
+from __future__ import annotations
+
+import random
+
+from golden.engine.cards import card_db
+from golden.engine.effects import resolve_set, run_use_effect
+from golden.engine.state import Game, PlayerState
+
+DB = card_db()
+
+
+def mkgame(heart=(1, 1), hp=(180, 180), atk=(0, 0), seed=0, lucky0=False):
+    p0 = PlayerState(name="p0", deck=None, hp=hp[0], heart=heart[0])
+    p1 = PlayerState(name="p1", deck=None, hp=hp[1], heart=heart[1])
+    p0.current_atk, p1.current_atk = atk
+    p0.guarantee_lucky = lucky0
+    g = Game(players=[p0, p1], rng=random.Random(seed))
+    g.round = 1
+    return g
+
+
+def run_card(g, number, actor=0):
+    for eff in DB[number].effects:
+        run_use_effect(g, actor, eff)
+
+
+def test_001L_heart_double_and_schedule_zero():
+    g = mkgame(heart=(10, 1))
+    run_card(g, "01-001L")
+    assert g.players[0].heart == 20
+    assert g.players[0].pending_start  # 次のラウンド開始時 心を0
+    # 條件不成立：心9 不發動
+    g2 = mkgame(heart=(9, 1))
+    run_card(g2, "01-001L")
+    assert g2.players[0].heart == 9
+
+
+def test_002R_per_heart_atk():
+    g = mkgame(heart=(10, 1), atk=(10, 0))
+    run_card(g, "01-002R")
+    assert g.players[0].current_atk == 10 + 3 * 10
+    assert g.players[0].pending_round  # 次のラウンド中 相手の攻+20
+
+
+def test_019L_half_opponent_atk():
+    g = mkgame(heart=(7, 1), atk=(0, 20))
+    run_card(g, "01-019L")
+    assert g.players[1].current_atk == 10
+
+
+def test_020R_atk_diff_direct_damage():
+    g = mkgame(heart=(1, 1), atk=(30, 10), hp=(180, 180))
+    run_card(g, "01-020R")
+    assert g.players[1].hp == 180 - 20  # 攻差 20 直接傷害
+    # 攻不高於對手 → 不發動
+    g2 = mkgame(atk=(10, 30), hp=(180, 180))
+    run_card(g2, "01-020R")
+    assert g2.players[1].hp == 180
+
+
+def test_037L_atk_to_heart():
+    g = mkgame(heart=(7, 1), atk=(8, 0))
+    run_card(g, "01-037L")
+    assert g.players[0].heart == 7 + 8 // 2
+
+
+def test_038R_schedule_scaled():
+    g = mkgame(heart=(9, 1))
+    run_card(g, "01-038R")
+    assert len(g.players[0].pending_round) == 9 // 3  # 心3につき → 3 份排程
+
+
+def test_055L_guarantee_lucky():
+    g = mkgame(heart=(7, 1))
+    run_card(g, "01-055L")
+    assert g.players[0].guarantee_lucky is True
+
+
+def test_056R_lucky_branch_when_guaranteed():
+    g = mkgame(heart=(1, 1), hp=(180, 100), lucky0=True)  # hp self>opp 且常幸運
+    run_card(g, "01-056R")
+    assert g.players[0].heart == 1 + 3  # 幸運：心+3
+
+
+def test_073L_shield_per_heart_and_immunity():
+    g = mkgame(heart=(7, 1))
+    run_card(g, "01-073L")
+    assert g.players[0].shield == 10 * 7
+    assert g.players[0].immune_direct_le == 30
+
+
+def test_074R_set_fires_when_low_damage_taken():
+    g = mkgame()
+    run_card(g, "01-074R")                 # 登錄 SET
+    assert g.players[0].set_slot is not None
+    g.players[0].dmg_taken_attack = 10     # <=15
+    resolve_set(g, 0)
+    assert g.players[0].pending_round       # 次ラウンドの攻+50 已排程
+    assert g.players[0].set_slot is None
+
+
+def test_074R_set_not_fire_when_high_damage():
+    g = mkgame()
+    run_card(g, "01-074R")
+    g.players[0].dmg_taken_attack = 30      # >15 不發動
+    resolve_set(g, 0)
+    assert g.players[0].set_slot is not None
+
+
+def test_091L_atk_equal_opponent():
+    g = mkgame(atk=(0, 25))
+    run_card(g, "01-091L")
+    assert g.players[0].current_atk == 25
+
+
+def test_092R_set_on_big_hit():
+    g = mkgame()
+    run_card(g, "01-092R")
+    g.players[0].dmg_dealt_attack = 40
+    resolve_set(g, 0)
+    assert g.players[0].heart == 1 + 1
+    assert g.players[0].pending_round
+
+
+def test_093L_both_atk_set_five():
+    g = mkgame(hp=(50, 180), atk=(30, 40))
+    run_card(g, "01-093L")
+    assert g.players[0].current_atk == 5 and g.players[1].current_atk == 5
+
+
+def test_094R_damage_cap():
+    g = mkgame(heart=(12, 1))
+    run_card(g, "01-094R")
+    assert g.players[0].damage_cap == 40
+
+
+def test_088R_heal_when_prev_low_damage():
+    g = mkgame(hp=(100, 180))
+    g.players[0].prev_dmg_taken_attack = 10
+    run_card(g, "01-088R")
+    assert g.players[0].hp == 115
+
+
+def test_137R_cost_and_debuff():
+    g = mkgame(heart=(5, 5), atk=(0, 30))
+    run_card(g, "01-137R")
+    assert g.players[0].heart == 4
+    assert g.players[1].current_atk == 20
+
+
+def test_178R_cost_and_shield():
+    g = mkgame(heart=(5, 5))
+    run_card(g, "01-178R")
+    assert g.players[0].heart == 3
+    assert g.players[0].shield == 30
+
+
+def test_179L_schedule_both_atk():
+    g = mkgame()
+    run_card(g, "01-179L")
+    assert len(g.players[0].pending_round) == 1
+
+
+def test_180R_set_on_big_hit_taken():
+    g = mkgame()
+    run_card(g, "01-180R")
+    g.players[0].dmg_taken_attack = 40
+    resolve_set(g, 0)
+    assert g.players[0].pending_round
+
+
+def test_140L_heart_both():
+    g = mkgame(heart=(2, 2))
+    run_card(g, "01-140L")
+    assert g.players[0].heart == 3 and g.players[1].heart == 4

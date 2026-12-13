@@ -1,0 +1,187 @@
+"""Task 4.x 驗證：引擎初始化/決定性、回合推進、效果結算順序、傷害/盾、SET、勝負。
+
+用合成卡精確控制；不依賴真實卡池。驅動方式：每回合雙方都選 legal_picks()[0]。
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from golden.engine.cards import Card
+from golden.engine.deck import Deck, Page
+from golden.engine.engine import (IllegalCommand, legal_picks, new_game, submit_pick)
+from golden.engine.state import GAME_OVER
+
+
+def card(number, color="red", atk=10, effects=(), rarity="r"):
+    return Card(number=number, name_ja=number, color=color, atk=atk, rarity=rarity,
+                exclusive=False, character=None, attribute=None, effect_ja="", effect_icon=None,
+                effects=tuple(effects))
+
+
+def page(left, right):
+    return Page(left, right)
+
+
+def deck(name, a_card, b_card, n=12):
+    """n 個相同頁面的牌組（便於決定論驅動）。頁面左右同色。"""
+    pages = [page(a_card, b_card) for _ in range(n)]
+    return Deck(name, pages)
+
+
+def vanilla_deck(name, atk=10, color="red", n=12):
+    return deck(name, card(name + "-L", color, atk), card(name + "-R", color, atk), n)
+
+
+def play_out(game, max_iter=200):
+    for _ in range(max_iter):
+        if game.phase == GAME_OVER:
+            break
+        for actor in (0, 1):
+            if game.phase == GAME_OVER:
+                break
+            if game.picks[actor] is None:
+                cand = legal_picks(game, actor)
+                submit_pick(game, actor, cand[0] if cand else None)
+    return game
+
+
+# ---- 4.1 init + determinism ----
+
+def test_initial_state():
+    g = new_game(vanilla_deck("a", atk=10), vanilla_deck("b", atk=10), seed=1)
+    assert g.round == 1
+    assert g.phase == "await_pick"
+    assert all(p.heart == 1 for p in g.players)          # 第 1 回合開始 心+1
+    assert all(p.hp == p.deck.base_hp for p in g.players)
+    assert g.first in (0, 1)
+
+
+def test_determinism_same_seed():
+    g1 = play_out(new_game(vanilla_deck("a", 7), vanilla_deck("b", 9), seed=123))
+    g2 = play_out(new_game(vanilla_deck("a", 7), vanilla_deck("b", 9), seed=123))
+    assert g1.winner == g2.winner and g1.draw == g2.draw
+    assert [p.hp for p in g1.players] == [p.hp for p in g2.players]
+    assert g1.log == g2.log
+
+
+# ---- 4.2 round progression ----
+
+def test_heart_increments_and_first_alternates():
+    # 0 攻互毆 → 不會提早結束，可觀察 10 回合
+    g = new_game(vanilla_deck("a", 0), vanilla_deck("b", 0), seed=5)
+    firsts = []
+    hearts = []
+    for _ in range(3):
+        firsts.append(g.first)
+        hearts.append(g.players[0].heart)
+        for actor in (0, 1):
+            submit_pick(game=g, actor=actor, page_index=legal_picks(g, actor)[0])
+    assert hearts == [1, 2, 3]
+    assert firsts[1] == 1 - firsts[0] and firsts[2] == firsts[0]  # 交替
+
+
+# ---- 4.3 effects ----
+
+def test_condition_gates_effect():
+    # heart>=10 才 +攻；第1回合 heart=1 不發動
+    eff = [{"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10},
+            "do": [{"type": "atk", "op": "add", "value": 100, "of": "self"}]}]
+    d0 = Deck("x", [page(card("x-L", "red", 10, eff), card("x-R", "red", 10))] * 12)
+    g = new_game(d0, vanilla_deck("b", 10), seed=2)
+    # 強制 p0 心之力不足：直接檢查第一回合 reveal 時 atk 未暴衝
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    reveal = [e for e in g.log if e["kind"] == "reveal"][0]
+    assert reveal["atks"][0] == 20  # 10+10，效果未發動（+100 沒生效）
+
+
+def test_shield_blocks_attack_and_clears():
+    shield_eff = [{"timing": "onUse", "do": [{"type": "shield", "value": 8, "of": "self"}]}]
+    d_def = Deck("def", [page(card("d-L", "red", 0, shield_eff), card("d-R", "red", 0))] * 12)
+    d_atk = vanilla_deck("atk", atk=10)  # 每頁 20 攻
+    g = new_game(d_atk, d_def, seed=3)
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    atk_events = [e for e in g.log if e["kind"] == "attack"]
+    # 攻方(20) 對有 8 盾的守方 → 12 傷害
+    hit_on_def = [e for e in atk_events if e["attacker"] == 0][0]
+    assert hit_on_def["damage"] == 12
+    # 盾回合結束清除：第 2 回合開始守方 shield==0
+    assert g.players[1].shield == 0
+
+
+def test_direct_damage_bypasses_shield():
+    both = [{"timing": "onUse", "do": [{"type": "shield", "value": 50, "of": "self"},
+                                       {"type": "directDamage", "value": 7, "of": "self"}]}]
+    # 自己給自己 50 盾 + 對自己 7 直接傷害：直接傷害不被盾擋
+    d = Deck("s", [page(card("s-L", "red", 0, both), card("s-R", "red", 0))] * 12)
+    g = new_game(d, vanilla_deck("b", 0), seed=4)
+    hp0 = g.players[0].hp
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    assert g.players[0].hp == hp0 - 7
+
+
+# ---- 4.5 SET ----
+
+def test_set_delayed_then_fires_at_round_end():
+    set_eff = [{"timing": "set", "setCond": None,
+                "do": [{"type": "heart", "op": "add", "value": 10, "of": "self"}]}]
+    d = Deck("set", [page(card("se-L", "red", 0, set_eff), card("se-R", "red", 0))] * 12)
+    g = new_game(d, vanilla_deck("b", 0), seed=6)
+    h_before = g.players[0].heart
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    # 使用當回合 set 不立即發動；回合結束時 setCond(None→恆真) 發動 心+10
+    fired = [e for e in g.log if e["kind"] == "set_fired"]
+    assert fired, "SET 應於回合結束發動"
+    # 新回合心之力 = (h_before 使用回合 +10) 再 +1
+    assert g.players[0].heart >= h_before + 10
+
+
+def test_set_override():
+    set10 = {"timing": "set", "setCond": None, "do": [{"type": "heart", "op": "add", "value": 10, "of": "self"}]}
+    set1 = {"timing": "set", "setCond": None, "do": [{"type": "heart", "op": "add", "value": 1, "of": "self"}]}
+    # 一頁內兩張都登錄 SET：右卡覆蓋左卡，回合結束只發動 +1
+    d = Deck("ov", [page(card("o-L", "red", 0, [set10]), card("o-R", "red", 0, [set1]))] * 12)
+    g = new_game(d, vanilla_deck("b", 0), seed=7)
+    h0 = g.players[0].heart
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    # +1 覆蓋 +10：心之力增加 1（再 +1 進下一回合）
+    assert g.players[0].heart == h0 + 1 + 1
+
+
+# ---- 4.6 win conditions ----
+
+def test_hp_zero_immediate_loss():
+    # 巨攻 vs 0 攻：第一回合即秒殺
+    g = new_game(vanilla_deck("big", atk=500), vanilla_deck("weak", atk=0), seed=8)
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    assert g.phase == GAME_OVER
+    assert g.winner is not None
+
+
+def test_draw_after_ten_rounds():
+    g = play_out(new_game(vanilla_deck("a", 0), vanilla_deck("b", 0), seed=9))
+    assert g.phase == GAME_OVER
+    assert g.round == 10
+    assert g.draw is True and g.winner is None
+
+
+# ---- 4.7 interface ----
+
+def test_illegal_pick_rejected():
+    g = new_game(vanilla_deck("a", 10), vanilla_deck("b", 10), seed=10)
+    with pytest.raises(IllegalCommand):
+        submit_pick(g, 0, 999)  # 非候選
+
+
+def test_event_log_emitted():
+    g = new_game(vanilla_deck("a", 10), vanilla_deck("b", 10), seed=11)
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    kinds = {e["kind"] for e in g.log}
+    assert {"round_start", "reveal", "attack"} <= kinds

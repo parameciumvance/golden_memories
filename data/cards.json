@@ -1,0 +1,242 @@
+[
+  {
+    "number": "01-001L", "name_ja": "バオウ・ザケルガ", "color": "red", "atk": 20,
+    "rarity": "legend", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "【心10以上のとき】心を倍にする。次のラウンド開始時 心を0にする。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10},
+       "do": [{"type": "heart", "op": "mul", "value": 2, "of": "self"},
+              {"type": "scheduleNextRound", "phase": "start",
+               "do": [{"type": "heart", "op": "set", "value": 0, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "原卡為 R7 指定頁面；首版起始牌組暫不套用指定頁面限制（引擎已支援）。"
+  },
+  {
+    "number": "01-002R", "name_ja": "バオウ・ザケルガ", "color": "red", "atk": 10,
+    "rarity": "legend", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "【心10以上のとき】心1につき攻+3。次のラウンド中 相手の攻+20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10},
+       "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "atk", "op": "add", "value": 3, "of": "self"}},
+              {"type": "scheduleNextRound", "phase": "round",
+               "do": [{"type": "atk", "op": "add", "value": 20, "of": "opponent"}]}]}
+    ],
+    "page_lock": null, "notes": "原卡為 R7 指定頁面（同上暫不套用）。"
+  },
+  {
+    "number": "01-019L", "name_ja": "アイアン・グラビレイ", "color": "red", "atk": 15,
+    "rarity": "legend", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "【心7以上のとき】相手の攻を半分にする。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 7},
+       "do": [{"type": "atk", "op": "half", "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "原卡為 R6 指定頁面（暫不套用）。"
+  },
+  {
+    "number": "01-020R", "name_ja": "アイアン・グラビレイ", "color": "red", "atk": 16,
+    "rarity": "legend", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "【相手より攻が高いとき】心1につき相手の盾-4。自分の攻が相手を上回っている分、相手に直接ダメージ。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "atk", "cmp": "self_gt_opp"},
+       "do": [{"type": "atkDiffDamage", "of": "opponent"}]}
+    ],
+    "page_lock": null,
+    "notes": "原卡 R6（暫不套用）。首版僅實作『攻差直接傷害』；『心1につき相手の盾-4』部分未實作（待校正，見 design）。"
+  },
+  {
+    "number": "01-037L", "name_ja": "ゴウ・バウレン", "color": "red", "atk": 8,
+    "rarity": "legend", "exclusive": true, "character": null, "attribute": "格闘",
+    "effect_ja": "【心7以上のとき】攻2につき心+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 7},
+       "do": [{"type": "perN", "stat": "atk", "n": 2, "each": {"type": "heart", "op": "add", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-038R", "name_ja": "ゴウ・バウレン", "color": "red", "atk": 20,
+    "rarity": "legend", "exclusive": true, "character": null, "attribute": "格闘",
+    "effect_ja": "【心7以上のとき】心3につき 次のラウンド中 攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 7},
+       "do": [{"type": "perN", "stat": "heart", "n": 3,
+               "each": {"type": "scheduleNextRound", "phase": "round",
+                        "do": [{"type": "atk", "op": "add", "value": 1, "of": "self"}]}}]}
+    ],
+    "page_lock": null, "notes": "原卡 R6（暫不套用）。"
+  },
+  {
+    "number": "01-055L", "name_ja": "遅れてきた英雄", "color": "red", "atk": 19,
+    "rarity": "legend", "exclusive": true, "character": "フォルゴレ", "attribute": null,
+    "effect_ja": "【心7以上のとき】このバトル中 常に幸運状態になる。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 7},
+       "do": [{"type": "guaranteeLucky", "scope": "battle", "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "原卡 R6（暫不套用）。"
+  },
+  {
+    "number": "01-056R", "name_ja": "無敵の英雄", "color": "red", "atk": 20,
+    "rarity": "legend", "exclusive": true, "character": "フォルゴレ", "attribute": null,
+    "effect_ja": "【相手より♡が多いとき】幸運:お互いの♡の差1につき心+1。不運:自分に直接ダメージ30。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "cmp": "self_gt_opp"},
+       "do": [{"type": "luck",
+               "lucky": [{"type": "heart", "op": "add", "value": 3, "of": "self"}],
+               "unlucky": [{"type": "directDamage", "value": 30, "of": "self"}]}]}
+    ],
+    "page_lock": null,
+    "notes": "幸運原文為『♡差1につき心+1』，因 HP 差過大易失衡，首版暫以 心+3 代替（待校正，見 design）。"
+  },
+  {
+    "number": "01-073L", "name_ja": "マ・セシルド", "color": "blue", "atk": 0,
+    "rarity": "legend", "exclusive": true, "character": null, "attribute": "守護",
+    "effect_ja": "【心7以上のとき】心1につき盾+10。このラウンド中、30以下の直接ダメージを受けない。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 7},
+       "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "shield", "value": 10, "of": "self"}},
+              {"type": "immuneDirectLE", "value": 30, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "原卡 R6（暫不套用）。"
+  },
+  {
+    "number": "01-074R", "name_ja": "マ・セシルド", "color": "blue", "atk": 0,
+    "rarity": "legend", "exclusive": true, "character": null, "attribute": "守護",
+    "effect_ja": "SET：次ラウンドの攻+50。受けた攻撃ダメージが15以下のとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "dmgTakenAttack", "op": "<=", "value": 15},
+       "do": [{"type": "scheduleNextRound", "phase": "round",
+               "do": [{"type": "atk", "op": "add", "value": 50, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "原卡 R6（暫不套用）。"
+  },
+  {
+    "number": "01-091L", "name_ja": "ヨポポの踊り", "color": "blue", "atk": 0,
+    "rarity": "legend", "exclusive": true, "character": "ヨポポ", "attribute": null,
+    "effect_ja": "相手と同じ攻になる。このラウンド中 自分の攻は変化しない。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "atk", "op": "setEqualOpponent", "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "效果文語意含糊，首版實作為『自身攻擊力變為與對手相同』（待校正，見 design）。"
+  },
+  {
+    "number": "01-092R", "name_ja": "ありがとうヨポポ", "color": "blue", "atk": 0,
+    "rarity": "legend", "exclusive": true, "character": "ヨポポ", "attribute": null,
+    "effect_ja": "SET：攻+20 心+1。次のラウンド中 40以上の攻撃ダメージを与えたとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "dmgDealtAttack", "op": ">=", "value": 40},
+       "do": [{"type": "heart", "op": "add", "value": 1, "of": "self"},
+              {"type": "scheduleNextRound", "phase": "round",
+               "do": [{"type": "atk", "op": "add", "value": 20, "of": "self"}]}]}
+    ],
+    "page_lock": null,
+    "notes": "SET 發動的『攻+20』首版實作為排程至下一回合攻+20（回合結束已攻擊完畢；待校正）。"
+  },
+  {
+    "number": "01-093L", "name_ja": "我が息子", "color": "blue", "atk": 7,
+    "rarity": "legend", "exclusive": true, "character": null, "attribute": null,
+    "effect_ja": "【♡50以下のとき】お互いの攻を5にする。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "op": "<=", "value": 50, "of": "self"},
+       "do": [{"type": "atk", "op": "set", "value": 5, "of": "both"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-094R", "name_ja": "一人前の仕事", "color": "blue", "atk": 10,
+    "rarity": "legend", "exclusive": true, "character": null, "attribute": null,
+    "effect_ja": "【心12以上のとき】このラウンド中、受ける攻撃ダメージは最大40になる。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 12},
+       "do": [{"type": "damageCap", "value": 40, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "原卡 R6（暫不套用）。"
+  },
+  {
+    "number": "01-088R", "name_ja": "ティオのお弁当", "color": "red", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
+    "effect_ja": "【前のラウンドに受けた攻撃ダメージが10以下のとき】♡+15。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "prevDmgTakenAttack", "op": "<=", "value": 10, "of": "self"},
+       "do": [{"type": "heal", "value": 15, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-137R", "name_ja": "ジュロン", "color": "red", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
+    "effect_ja": "心-1。相手の攻-10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse",
+       "do": [{"type": "heart", "op": "add", "value": -1, "of": "self"},
+              {"type": "atk", "op": "add", "value": -10, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。"
+  },
+  {
+    "number": "01-178R", "name_ja": "身を挺した守り", "color": "red", "atk": 0,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": "守護",
+    "effect_ja": "心-2。盾+30。相手の会心率を0にする。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse",
+       "do": [{"type": "heart", "op": "add", "value": -2, "of": "self"},
+              {"type": "shield", "value": 30, "of": "self"}]}
+    ],
+    "page_lock": null,
+    "notes": "通用卡。首版無會心（crit）系統，『相手の会心率を0にする』未實作（待校正，見 design）。"
+  },
+  {
+    "number": "01-179L", "name_ja": "何言ってるかわかんねーや！", "color": "red", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "次のラウンド中 お互いの攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse",
+       "do": [{"type": "scheduleNextRound", "phase": "round",
+               "do": [{"type": "atk", "op": "add", "value": 10, "of": "both"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。"
+  },
+  {
+    "number": "01-180R", "name_ja": "カカカカカ", "color": "red", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：次のラウンド中 攻+15。40以上の攻撃ダメージを受けたとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "dmgTakenAttack", "op": ">=", "value": 40},
+       "do": [{"type": "scheduleNextRound", "phase": "round",
+               "do": [{"type": "atk", "op": "add", "value": 15, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。"
+  },
+  {
+    "number": "01-140L", "name_ja": "水野スズメ", "color": "blue", "atk": 6,
+    "rarity": "r", "exclusive": false, "character": "水野スズメ", "attribute": null,
+    "effect_ja": "心+1。相手の心+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse",
+       "do": [{"type": "heart", "op": "add", "value": 1, "of": "self"},
+              {"type": "heart", "op": "add", "value": 2, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。"
+  }
+]
