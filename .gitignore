@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+
+# 卡圖經 volume 於 VPS 提供，不提交、不進映像檔（見 openspec design 決策 6）
+frontend/assets/cards/
+
+# 本機設定與密鑰
+.env
+.claude/settings.local.json
+
+# 測試輸出
+test-results/
+
+# 參考資料（不提交）
+ref/

@@ -1,0 +1,117 @@
+## Context
+
+全新空專案（見 proposal.md — Why / Impact）。規則來自參考資料夾的教學圖，卡片以逐張卡圖形式存在、無結構化資料。首版目標是「對 AI 跑完一整場合法對戰」的垂直切片。
+
+使用者要求**規則引擎用 Python**，並**參考姊妹專案 `../gash_card_battle` 的作法、部署到自己的 VPS**。本設計因此鏡像該專案的架構與維運慣例：FastAPI 後端（引擎為唯一規則權威）+ 由後端托管的靜態前端 + Docker → GHCR → VPS（docker-compose：單一 uvicorn 行程 + Cloudflare Tunnel + Watchtower 自動更新）。規則教學圖留有不確定處（牌組/手牌構成、連號加成、供選回憶補充），於此做技術決策並記錄假設。
+
+## Goals / Non-Goals
+
+**Goals:**
+- 規則引擎為**純 Python**，是唯一規則權威，跑在伺服器端。
+- 架構與維運**對齊 `../gash_card_battle`**：專案佈局、資料/效果紀律、Docker/compose、Cloudflare Tunnel、Watchtower、CI、版本與路徑解析。
+- 卡片與效果資料驅動（JSON + 效果樹/DSL），新增卡只改資料與效果登記，不改引擎核心。
+- 引擎與 API/前端分離，引擎可純邏輯測試、可重放（seeded RNG）。
+- 以合理假設補齊教學圖未明之處，集中記錄、易於日後校正。
+
+**Non-Goals（設計層面邊界）:**
+- 首版不做帳號、雲端儲存、排行榜、線上 PvP（架構保留日後擴充空間）。
+- 不做抽卡/金色化養成/任務/戰績等 meta 系統（金色化僅作為卡片數值加成存在於資料層）。
+- 不追求十彈完整卡池；僅轉錄首版所需的一小套。
+- 不追求像素級還原原作動畫；以清楚的結算回饋為準。
+
+## Decisions
+
+### 決策 1：Python（FastAPI）後端 + 後端托管靜態前端；引擎為唯一規則權威
+
+規則引擎以純 Python 實作並在伺服器執行；FastAPI 做薄殼，負責對局生命週期、指令轉發、視角化快照；前端為靜態 HTML/CSS/JS，由同一個 FastAPI 以 `StaticFiles` 托管，對外只有**一個服務、一個網址**。
+
+- **為什麼**：使用者要用熟悉的 Python 寫規則、且要部署到自有 VPS；單一部署單位最省維運。引擎留在 Python 後端，日後要線上 PvP 時同一份引擎原地變成伺服器權威，不需換語言。
+- **替代方案**：(a) Pyodide 讓 Python 跑在瀏覽器 — 使用者不熟、執行時 6–10MB、除錯麻煩，捨棄；(b) 引擎寫 JS/Node — 違反「用 Python」要求，捨棄；(c) 前後端各自部署 — 多一個部署面，無收益，捨棄。
+- **對齊 gash**：鏡像 `gash.api.app`（FastAPI 薄殼、引擎唯一權威、輸出經視角過濾）的角色分工。
+
+### 決策 2：專案佈局鏡像 `../gash_card_battle`
+
+```
+pyproject.toml            # name=golden-memories, py>=3.12, fastapi+uvicorn；dev: pytest/playwright…
+requirements.lock         # 由 pyproject 產生、含 hash，Docker --require-hashes 安裝
+src/golden/
+  paths.py                # __file__ 往上推 repo 根，定位 frontend/ data/；卡圖目錄取 GOLDEN_ASSETS_DIR
+  version.py              # GOLDEN_VERSION(env) → git describe → "dev"
+  engine/                 # state.py, engine.py(new_game/submit), cards.py, deck.py, effects/(tree,registry,primitives,cards/)
+  npc/                    # AI：候選、評估、決策（對齊 gash 的 npc/）
+  api/                    # app.py(FastAPI), views.py(視角過濾), meta/runtime
+frontend/                 # index.html, app.js, style.css, assets/(cards 由 volume 掛入，不進 git)
+data/                     # cards.json(+ i18n), decks/
+tests/                    # 引擎單元測試 + （日後）瀏覽器測試
+Dockerfile, docker-compose.yml, .github/workflows/{test,deploy}.yml
+```
+
+- **為什麼**：與姊妹專案同構，使用者維護心智負擔最低、可直接套用其已驗證的維運與 CI。
+- **引擎確定性約束**：引擎為純邏輯、不碰 I/O，所有隨機（先攻、幸運/不幸）經可注入的 seeded RNG，同輸入+seed 必得同結果（可重放、可測試、日後可做伺服器權威重放）。
+
+### 決策 3：效果以效果樹/DSL 實作，權威來源為日文效果文（沿用 gash 紀律）
+
+- **權威來源 = 日文效果文** `effect_ja`（+ `effect_icon`）。中譯/英譯只供閱讀，不可作為實作依據。效果語意無法 1:1 對應引擎時，取「最接近且可結算」的詮釋，**詮釋寫進本 design 並告知使用者**，不可只寫在程式碼註解、不可悄悄簡化。
+- 效果結構（DSL / 效果樹節點）：`{ timing, condition, target, action }`。
+  - `timing`：`onUse` | `onAttack` | `onRoundEnd` | `set`。
+  - `condition`：如 `{ stat:"heart", op:">=", value:10 }`、`{ cmp:"hp_self_gt_opp" }`；不滿足則不發動。
+  - `target`：`self` | `opponent` | `both`。
+  - `action`：`{ type:"heart", delta:+2 }`、`{ type:"atk", op:"mul|half|add", value }`、`{ type:"directDamage", value }`、`{ type:"shield", value }`、`{ type:"guaranteeLucky" }`、`{ type:"perN", n, each:{…} }`。
+  - `set` 另帶 `setCondition`（滿足的回合結束才發動，覆蓋舊 SET）。
+  - 幸運/不幸：`{ type:"luck", lucky:{…}, unlucky:{…} }`，受 `guaranteeLucky` 影響。
+- **測試紀律**：每張非香草卡至少一個「依日文效果文」寫的行為測試，驗證可觀察結果（HP/心之力/盾/SET/事件），涵蓋條件成立/不成立、幸運/不幸兩分支、非法選擇被拒。
+
+### 決策 4：卡片資料 schema（鏡像 gash 欄位，加 Golden Memories 專屬欄位）
+
+`data/cards.json` 為卡物件陣列，每物件：`number`(如 `01-002R`)、`name_ja`、`color`(red/blue，由尾碼 L/R 衍生)、`atk`(基礎攻擊力)、`rarity`(legend/sr/r/c)、`exclusive`(星框 bool)、`character`、`attribute`(雷/重力/格鬥/守護/…/none)、`effect_ja`、`effect_icon`、`effects`(效果樹)、`page_lock`(R7/FR/null)、`golden`(bool)、`notes`。i18n 文字另存（`cards.zh-TW.json` 等）供閱讀。
+
+### 決策 5：牌組與供選回憶模型（補足教學未明處）
+
+教學圖顯示「牌組由頁面組成、最多 10 回合、每回合從手上 3 組回憶選 1 組、部分卡 R7/FR 指定頁面」。本版採可調整假設：
+- **牌組 = 10 個頁面序列**（對應回合 1..10），指定頁面卡置於對應回合位。
+- **每回合供選**：首版簡化為「每回合提供最多 3 個候選頁面，擇一」；用掉不再出現；不足時以剩餘頁面補足，仍無則以 0 攻擊空頁進行（不當機）。
+- **基本 HP** 由牌組卡片基本 HP 總和（含金色化 +4）決定；教學畫面初始 HP 約 180–220，首版以此量級校準。
+- 以上與連號 +2 的精確判定、精確抽取規則，均資料化並集中於此，待更多原作資料再校正。
+
+### 決策 6：卡圖資產走 volume，不進 git/映像檔（鏡像 gash）
+
+卡圖放在 `GOLDEN_ASSETS_DIR` 指向的目錄（VPS 以 docker volume 掛載到 `/app/assets`），其下 `cards/<卡號>.webp|jpg`；`frontend/assets/cards/` 列入 `.gitignore`，不提交、不打進映像檔。本機開發時放到 `frontend/assets/cards/`，`paths.py` 的 `resolve_assets` 以 env 優先、否則退回 repo 目錄。
+
+- **為什麼**：與 gash 一致；避免映像檔膨脹與把版權卡圖散佈進公開 registry；卡圖更新不需重建映像檔。
+
+### 決策 7：對局狀態為單行程記憶體，單一 uvicorn（鏡像 gash）
+
+一場對戰 = 伺服器記憶體中的一個對局（一位玩家 + 一個 NPC 座位，對齊 gash 的 room + NpcSeat）。玩家送指令 → 引擎結算 → 回傳**視角過濾**後的快照與事件；AI 由伺服器端 `npc/` 決策。
+
+- **MUST 單一 uvicorn 行程**（不可多 worker/replica），因為狀態在行程記憶體。
+- **取捨**：Watchtower 重啟映像檔會清空進行中對局；單人短局可接受（與 gash 相同取捨）。隱藏資訊（未抽頁、AI 手）留在伺服器端，不外洩給 client。
+- **替代方案**：無狀態 API（client 持整場狀態）— 重啟免疫、更簡單，但會把隱藏資訊暴露在 client，且偏離 gash 作法，捨棄；日後若要可再評估。
+
+### 決策 8：部署與更版——Docker → GHCR → VPS（watchtower），對齊 gash
+
+- **映像檔**：`python:3.x-slim`（釘 digest），依 `requirements.lock --require-hashes` 安裝、editable 安裝自身（`paths.py` 靠 `__file__` 定位），`CMD uvicorn golden.api.app:app`。版本號由 CI 以 tag 名經 `GOLDEN_VERSION` build-arg 傳入，`/api/meta` 回報、首頁顯示。
+- **CI**：`test.yml`（push/PR 到 main、dev 跑測試）；`deploy.yml`（push `v*` tag → 先跑全套測試 → 建置並推 `ghcr.io/<owner>/golden_memories:<tag>` 與 `:latest` → 建 GitHub Release）。CI 只推映像檔，**不連進 VPS**。
+- **VPS**：`docker-compose` 三服務——`app`（單 uvicorn；healthcheck `/api/meta`）、`cloudflared`（Cloudflare Tunnel，outbound，無需開 inbound 埠）、`watchtower`（定期 poll GHCR，有新 `:latest` 自動 pull+重啟）。卡圖 volume 一次性手動放入。
+- **更版流程（回答「怎麼發佈服務/更版」）**：日常在 WSL 寫 Python、跑 pytest；要發版就在 `main` 打 `v*` tag 並推送 → CI 自動測試+建置+推 GHCR → VPS watchtower 自動拉取重啟。**無需 SSH、無需手動上 VPS**。卡池/牌組是 JSON 資料，新增卡=改資料再發版，走同一管線。
+
+## Risks / Trade-offs
+
+- [效果詮釋偏離原作] → 權威取日文效果文，詮釋集中寫 design 並告知、不悄悄簡化；單張卡校正不動引擎核心。
+- [牌組/供選規則為假設] → 構成規則資料化且集中，替換成本低；spec 只要求「可選一組、可跑完整場」，不綁死構成細節。
+- [重啟清空進行中對局] → 單人短局可接受（同 gash）；日後要免疫可改無狀態或持久化 session。
+- [單行程限制] → MUST 單 uvicorn；文件與 compose 明載，避免誤設多 worker 造成狀態分裂。
+- [卡圖版權] → 粉絲向非商業；卡圖只經 volume 於 VPS 放入、不提交 git、不進公開映像檔。
+- [平衡性] → 首版以「可玩、規則正確」為先，不保證競技平衡。
+
+## Migration Plan
+
+全新專案，無既有資料需遷移。VPS 一次性設置（compose、Cloudflare Tunnel token、卡圖 volume、必要時 `docker login ghcr.io`）後，之後更版皆由「打 tag → CI → watchtower」自動完成。日後要線上 PvP：同一份 Python 引擎原地變伺服器權威、擴成多房間（參考 gash 的 rooms/WebSocket），無語言移植；要帳號/戰績時才引入 DB 與其 migration。
+
+## Open Questions
+
+- 原作「每回合 3 組回憶」的確切補充/抽取規則為何？（不影響本版 spec 與任務拆解，取得原作資料後再校正構成規則。）
+- 連號 +2 是否僅限特定卡對、或一律相鄰卡號皆可？（首版以資料旗標標示，可事後調整。）
+
+## Resolved
+
+- VPS 對外 ingress：**採 Cloudflare Tunnel**（使用者 2026-12-13 確認），沿用 gash 的 `cloudflared` compose 服務與 outbound 通道，VPS 不開 inbound 埠；具體網域/通道 token 於發佈前設定。

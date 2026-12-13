@@ -1,0 +1,61 @@
+schema: spec-driven
+
+context: |
+  專案：復刻已停服手遊《金色のガッシュベル!! Golden Memories》(Bandai Namco, 2019-03 ~ 2020-03-31)
+  的對戰部分，做成可在瀏覽器直接遊玩的網頁遊戲。
+
+  目標形式：Python(FastAPI) 後端(規則引擎為唯一權威) + 由後端托管的靜態 HTML/CSS/JS 前端。
+  架構與維運對齊姊妹專案 ../gash_card_battle，部署到使用者自有 VPS。
+  首版範圍：核心對戰引擎 + 一小套真實卡（約 20-40 張，從第1彈轉錄）+ 單人對 AI。
+  卡片美術：使用 Google Drive 參考資料夾中的真實卡圖（經掛載 volume 提供，不進 git/映像檔）。
+
+  資料來源：Google Drive 參考資料夾（folder 17ULaTXCC6Re5Kv5yUBeVnSts2SzxBKSu）。
+  - 規則圖：教學1/1+/2/3/4、卡池LR.jpg。
+  - 卡片圖：第1~10彈回憶資料夾，每張卡一個 jpg，檔名=卡號(如 01-002R)。
+
+  核心規則（自教學圖整理）：
+  - 卡=「回憶」；兩張一組=「頁面」(見開き)，左右顏色(紅/藍)必須一致。
+  - 牌組由頁面組成，對戰最多 10 回合(ラウンド)；每回合從手上 3 組回憶選 1 組使用。
+  - 數值：HP(歸零敗，10回合後比剩餘HP)、心之力(每回合+1，是效果發動門檻)、
+    攻擊力(頁面左右卡基礎攻擊，連號等搭配可+2)。
+  - 先攻/後攻：第1回合隨機，之後每回合交替。
+  - 回合流程：雙方開牌 → 先攻用效果(左→右) → 後攻用效果 → 先攻攻擊 → 後攻攻擊
+    → 先攻SET結算 → 後攻SET結算。
+  - 機制：盾(抵銷當回合傷害,回合結束消失)、直接傷害(無視盾)、攻擊傷害(扣盾後實際值)、
+    SET效果(滿足條件的回合結束才發動,覆蓋舊SET)、屬性(雷/重力/格鬥/守護…)、
+    幸運/不幸(隨機擇一效果)、金色化(+1攻擊、+4基本HP)。
+  - 稀有度：Legend=彩, SR=桃紅, R=青綠, C=灰；星框=角色專用, 圓框=通用。
+  - 指定頁面：如 R7=放第7回合頁、FR=放最後一頁。
+
+  技術慣例（鏡像 ../gash_card_battle）：
+  - Python 3.12+、FastAPI+uvicorn；佈局 src/golden/{engine,npc,api}、paths.py、version.py。
+  - 卡片與效果資料驅動(data/cards.json + 效果樹/DSL)；效果權威來源為日文效果文 effect_ja，
+    譯文只供閱讀、不可作實作依據；不可悄悄簡化，詮釋寫進 design.md 並告知使用者。
+  - 引擎純邏輯、seeded RNG、可重放；對局狀態存單行程記憶體，MUST 單一 uvicorn 行程。
+  - 部署：Docker→GHCR(CI on v* tag)→VPS docker-compose(uvicorn + Cloudflare Tunnel + Watchtower)；
+    更版=打 v* tag，CI 自動測試/建置/推送，watchtower 自動拉取重啟，CI 不連入 VPS。
+  - 卡圖經 GOLDEN_ASSETS_DIR 掛載 volume 提供；frontend/assets/cards/ 列入 .gitignore。
+  - 規則細節有不確定處時，於 design.md 記錄假設，保持引擎可調整。
+  - 分支：main(已發布)/dev(整合)，每個 change 從 dev 開 feature 分支；合併、推送、打 tag 等使用者指示。
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always include a "Non-goals" section
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

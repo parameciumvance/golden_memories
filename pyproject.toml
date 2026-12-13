@@ -1,0 +1,30 @@
+[project]
+name = "golden-memories"
+version = "0.1.0"
+description = "金色のガッシュベル!! Golden Memories — 已停服手遊對戰規則的復刻網頁遊戲"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-xdist>=3.6",
+    "httpx>=0.27",
+    "pillow>=10.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "slow: 自我對戰等較慢的測試，開發中可用 -m \"not slow\" 略過",
+]
