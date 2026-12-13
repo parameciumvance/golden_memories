@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>金色のガッシュベル!! Golden Memories（復刻）</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header id="topbar">
+    <span class="brand">Golden Memories <small>復刻</small></span>
+    <span id="version" class="version"></span>
+  </header>
+
+  <!-- 開始畫面 -->
+  <section id="start" class="screen">
+    <h1>金色的回憶 對戰</h1>
+    <p class="sub">選擇你的牌組，向 AI 挑戰一場最多 10 回合的對戰。</p>
+    <div class="deckpick">
+      <label>你的牌組
+        <select id="your-deck"></select>
+      </label>
+      <label>對手牌組
+        <select id="ai-deck"></select>
+      </label>
+    </div>
+    <button id="start-btn" class="primary">開始對戰</button>
+    <p class="hint" id="start-hint"></p>
+  </section>
+
+  <!-- 對戰畫面 -->
+  <section id="battle" class="screen hidden">
+    <div class="side opponent">
+      <div class="playerbar" id="opp-bar"></div>
+    </div>
+
+    <div class="field">
+      <div class="roundinfo" id="roundinfo"></div>
+      <div class="pages">
+        <div class="page-slot" id="opp-page"></div>
+        <div class="vs" id="vs">VS</div>
+        <div class="page-slot" id="you-page"></div>
+      </div>
+    </div>
+
+    <div class="side you">
+      <div class="playerbar" id="you-bar"></div>
+    </div>
+
+    <div class="hand" id="hand"></div>
+    <div class="log" id="log"></div>
+  </section>
+
+  <!-- 結果 -->
+  <div id="result" class="overlay hidden">
+    <div class="result-box">
+      <h2 id="result-title"></h2>
+      <p id="result-sub"></p>
+      <button id="again-btn" class="primary">再來一局</button>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+"""視角過濾：把對局狀態轉成某位玩家可見的快照。
+
+對手的隱藏資訊（未抽頁 pool 內容、pending 效果、SET 內容）一律不外洩。
+"""
+
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+
+from ..engine.deck import Page
+from ..engine.engine import legal_picks
+from ..engine.state import GAME_OVER, Game
+from ..paths import data_dir
+
+
+@lru_cache(maxsize=1)
+def _i18n() -> dict:
+    try:
+        return json.loads((data_dir() / "cards.zh-TW.json").read_text(encoding="utf-8"))
+    except OSError:
+        return {}
+
+
+def card_view(card) -> dict:
+    tr = _i18n().get(card.number, {})
+    return {
+        "number": card.number,
+        "name_ja": card.name_ja,
+        "name": tr.get("name") or card.name_ja,
+        "color": card.color,
+        "atk": card.effective_atk,
+        "rarity": card.rarity,
+        "attribute": card.attribute,
+        "exclusive": card.exclusive,
+        "effect_ja": card.effect_ja,
+        "effect": tr.get("effect") or card.effect_ja,
+        "image": f"/assets/cards/{card.number}.jpg",
+    }
+
+
+def page_view(page: Page | None) -> dict | None:
+    if page is None:
+        return None
+    return {
+        "left": card_view(page.left),
+        "right": card_view(page.right),
+        "color": page.color,
+        "atk": page.base_atk,
+        "consecutive": page.consecutive,
+    }
+
+
+def _self_view(game: Game, idx: int) -> dict:
+    p = game.players[idx]
+    return {
+        "index": idx,
+        "name": p.name,
+        "hp": p.hp,
+        "heart": p.heart,
+        "shield": p.shield,
+        "has_set": p.set_slot is not None,
+        "pool_count": len(p.pool),
+        "current_page": page_view(p.current_page),
+        "current_atk": p.current_atk,
+    }
+
+
+def _opponent_view(game: Game, idx: int) -> dict:
+    p = game.players[idx]
+    return {
+        "index": idx,
+        "name": p.name,
+        "hp": p.hp,
+        "heart": p.heart,
+        "shield": p.shield,
+        "has_set": p.set_slot is not None,
+        "pool_count": len(p.pool),
+        "current_page": page_view(p.current_page),  # 已開牌，可見
+        "current_atk": p.current_atk,
+        # 不含 pool 內容、pending、set_slot 內容
+    }
+
+
+def candidates_view(game: Game, viewer: int) -> list[dict]:
+    if game.phase == GAME_OVER or game.picks[viewer] is not None:
+        return []
+    out = []
+    for idx in legal_picks(game, viewer):
+        out.append({"index": idx, "page": page_view(game.players[viewer].deck.pages[idx])})
+    return out
+
+
+def snapshot(game: Game, viewer: int = 0) -> dict:
+    opp = game.opponent(viewer)
+    return {
+        "round": game.round,
+        "max_rounds": game.max_rounds,
+        "phase": game.phase,
+        "first": game.first,
+        "viewer": viewer,
+        "awaiting_you": game.phase != GAME_OVER and game.picks[viewer] is None,
+        "you": _self_view(game, viewer),
+        "opponent": _opponent_view(game, opp),
+        "candidates": candidates_view(game, viewer),
+        "over": game.phase == GAME_OVER,
+        "winner": game.winner,
+        "draw": game.draw,
+        "you_won": (game.phase == GAME_OVER and game.winner == viewer),
+    }
