@@ -29,9 +29,17 @@ def test_card_requires_fields():
 
 def test_card_rejects_bad_color_and_rarity():
     with pytest.raises(CardDataError):
-        card_from_dict(_card("x", "green"))
+        card_from_dict(_card("01-001L", "green"))
     with pytest.raises(CardDataError):
-        card_from_dict(_card("x", "red", rarity="mythic"))
+        card_from_dict(_card("01-001L", "red", rarity="mythic"))
+
+
+def test_card_number_must_declare_side():
+    """卡號尾碼 L/R 決定該卡只能放左頁或右頁；沒有尾碼的卡號視為資料錯誤。"""
+    with pytest.raises(CardDataError):
+        card_from_dict(_card("01-001", "red"))
+    assert card_from_dict(_card("01-001L", "red")).side == "L"
+    assert card_from_dict(_card("01-002R", "red")).side == "R"
 
 
 def test_golden_bonus():
@@ -62,6 +70,21 @@ def test_mixed_color_page_flagged_by_validation():
     deck = Deck("t", [page] * 10)
     errs = validate_deck(deck)
     assert any("顏色不一致" in e for e in errs)
+
+
+def test_swapped_sides_flagged_by_validation():
+    """L 卡只能放左頁、R 卡只能放右頁：對調或同側兩張都應被驗證擋下。"""
+    db = _db([_card("01-001L", "red"), _card("01-002R", "red")])
+    ok = Page(db["01-001L"], db["01-002R"])
+    assert ok.side_ok is True
+    assert not any("左右位置" in e for e in validate_deck(Deck("t", [ok] * 12)))
+
+    swapped = Page(db["01-002R"], db["01-001L"])          # R 在左、L 在右
+    assert swapped.side_ok is False
+    assert any("左右位置" in e for e in validate_deck(Deck("t", [swapped] * 12)))
+
+    two_lefts = Page(db["01-001L"], db["01-001L"])        # 右頁放了 L 卡
+    assert any("左右位置" in e for e in validate_deck(Deck("t", [two_lefts] * 12)))
 
 
 def test_consecutive_bonus():

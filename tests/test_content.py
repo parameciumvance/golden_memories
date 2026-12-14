@@ -57,9 +57,11 @@ def test_decks_are_fixed_twelve_pages():
 
 
 def _vanilla_deck(name):
-    c = Card(number="V", name_ja="v", color="red", atk=0, rarity="c",
-             exclusive=False, character=None, attribute=None, effect_ja="", effect_icon=None)
-    return Deck(name, [Page(c, c) for _ in range(DECK_PAGES)])
+    def c(no):
+        return Card(number=no, name_ja="v", color="red", atk=0, rarity="c",
+                    exclusive=False, character=None, attribute=None, effect_ja="", effect_icon=None)
+    page = Page(c("V-L"), c("V-R"))   # 左頁 L 卡、右頁 R 卡（卡號尾碼決定位置）
+    return Deck(name, [page for _ in range(DECK_PAGES)])
 
 
 def test_three_candidates_maintained_all_ten_rounds():

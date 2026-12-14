@@ -15,6 +15,8 @@ from ..paths import data_dir
 
 COLORS = ("red", "blue")
 RARITIES = ("legend", "sr", "r", "c")
+# 卡號尾碼 = 該卡在見開き中的固定位置：L 只能放左頁、R 只能放右頁（見 specs/card-model）。
+SIDES = ("L", "R")
 
 # 稀有度基本 HP 貢獻（見 openspec design 決策 5：初始 HP 以教學畫面 180-220 量級校準）。
 # 每張卡依稀有度提供基本 HP，一副牌組初始 HP = 各卡貢獻總和(+金色化)。
@@ -46,6 +48,12 @@ class Card:
     notes: str | None = None
 
     @property
+    def side(self) -> str | None:
+        """卡號尾碼決定這張卡只能放左頁（"L"）或右頁（"R"）。非 L/R 結尾回傳 None。"""
+        s = self.number[-1:] if self.number else ""
+        return s if s in SIDES else None
+
+    @property
     def base_hp(self) -> int:
         hp = RARITY_BASE_HP.get(self.rarity, 12)
         return hp + (GOLDEN_HP_BONUS if self.golden else 0)
@@ -62,9 +70,12 @@ def card_from_dict(d: dict) -> Card:
     missing = [k for k in REQUIRED_FIELDS if k not in d or d[k] is None]
     if missing:
         raise CardDataError(f"卡片缺少必填欄位 {missing}: {d.get('number', d)!r}")
+    if not d["number"].endswith(SIDES):
+        raise CardDataError(
+            f"{d['number']}: 卡號尾碼須為 L（限左頁）或 R（限右頁）"
+        )
     color = d["color"]
     if color not in COLORS:
-        # 允許由卡號尾碼 L/R 衍生：L=red, R=blue
         raise CardDataError(f"{d['number']}: color 必須是 {COLORS}，得到 {color!r}")
     if d["rarity"] not in RARITIES:
         raise CardDataError(f"{d['number']}: rarity 必須是 {RARITIES}，得到 {d['rarity']!r}")

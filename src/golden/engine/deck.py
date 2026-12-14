@@ -2,6 +2,7 @@
 
 規則（見 openspec specs/card-model、design 決策 5）：
 - 頁面 = 左右各一張卡，左右顏色 MUST 一致（紅配紅 / 藍配藍）。
+- 卡號尾碼決定位置：L 只能放左頁、R 只能放右頁，不可對調。
 - 頁面攻擊力 = 左右卡 effective_atk 之和；左右卡號連號時額外 +2。
 - 指定頁面：卡的 page_lock（"R7"=第7回合頁、"FR"=最後一頁）限制其在牌組中的位置。
 - 牌組 = 頁面序列，對戰最多 10 回合；頁面數需足以撐到第 10 回合。
@@ -59,6 +60,11 @@ class Page:
     @property
     def color_ok(self) -> bool:
         return self.left.color == self.right.color
+
+    @property
+    def side_ok(self) -> bool:
+        """左頁須放 L 卡、右頁須放 R 卡（卡號尾碼決定，不可對調）。"""
+        return self.left.side == "L" and self.right.side == "R"
 
     @property
     def consecutive(self) -> bool:
@@ -133,6 +139,11 @@ def validate_deck(deck: Deck) -> list[str]:
             errors.append(
                 f"第 {i + 1} 頁顏色不一致：{page.left.number}({page.left.color}) "
                 f"+ {page.right.number}({page.right.color})"
+            )
+        if not page.side_ok:
+            errors.append(
+                f"第 {i + 1} 頁左右位置錯誤：左頁須為 L 卡、右頁須為 R 卡"
+                f"（左={page.left.number}, 右={page.right.number}）"
             )
         if not _lock_ok_at(page.page_lock, i, n):
             errors.append(
