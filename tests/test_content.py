@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
-from golden.engine.cards import card_db
-from golden.engine.deck import list_decks, load_deck, validate_deck
+from golden.engine.cards import Card, card_db
+from golden.engine.deck import (
+    CANDIDATES_PER_ROUND, DECK_PAGES, MAX_ROUNDS, Deck, Page,
+    list_decks, load_deck, validate_deck,
+)
+from golden.engine.engine import legal_picks, new_game, submit_pick
 
 
 def _all_action_types(card):
@@ -46,8 +50,27 @@ def test_preset_decks_exist_and_valid():
         assert not errs, f"牌組 {name} 不合法：{errs}"
 
 
-def test_decks_reach_round_ten_capacity():
-    # 9 頁 + 空頁 fallback 可打到第 10 回合
+def test_decks_are_fixed_twelve_pages():
     for name in list_decks():
         deck = load_deck(name)
-        assert len(deck.pages) >= 8
+        assert len(deck.pages) == DECK_PAGES == 12, f"{name} 須固定 12 對頁"
+
+
+def _vanilla_deck(name):
+    c = Card(number="V", name_ja="v", color="red", atk=0, rarity="c",
+             exclusive=False, character=None, attribute=None, effect_ja="", effect_icon=None)
+    return Deck(name, [Page(c, c) for _ in range(DECK_PAGES)])
+
+
+def test_three_candidates_maintained_all_ten_rounds():
+    """固定 12 對頁、依序抽：10 回合開始時都應有 3 個候選。用 0 攻牌組避免提早 KO。"""
+    g = new_game(_vanilla_deck("a"), _vanilla_deck("b"), seed=3)
+    seen_rounds = 0
+    while g.phase != "over":
+        seen_rounds += 1
+        for actor in (0, 1):
+            assert len(legal_picks(g, actor)) == CANDIDATES_PER_ROUND, \
+                f"第 {g.round} 回合玩家 {actor} 候選應為 {CANDIDATES_PER_ROUND}"
+        submit_pick(g, 0, legal_picks(g, 0)[0])
+        submit_pick(g, 1, legal_picks(g, 1)[0])
+    assert seen_rounds == MAX_ROUNDS == 10

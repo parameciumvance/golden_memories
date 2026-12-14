@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>金色のガッシュベル!! Golden Memories（復刻）</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
@@ -35,11 +35,15 @@
     </div>
 
     <div class="field">
-      <div class="roundinfo" id="roundinfo"></div>
+      <div class="fieldaux">
+        <div class="roundinfo" id="roundinfo"></div>
+        <div class="vs" id="vs">VS</div>
+        <button id="skip-btn" class="skip invisible">跳過演出 »</button>
+      </div>
       <div class="pages">
         <div class="page-slot" id="opp-page"></div>
-        <div class="vs" id="vs">VS</div>
         <div class="page-slot" id="you-page"></div>
+        <div class="toast" id="toast"></div>
       </div>
     </div>
 
@@ -47,9 +51,25 @@
       <div class="playerbar" id="you-bar"></div>
     </div>
 
-    <div class="hand" id="hand"></div>
-    <div class="log" id="log"></div>
+    <div class="sidebar">
+      <div class="hand" id="hand"></div>
+      <div class="log" id="log"></div>
+    </div>
   </section>
+
+  <!-- 卡片詳情（右鍵開啟） -->
+  <div id="card-detail" class="overlay hidden">
+    <div class="detail-box">
+      <div class="detail-img" id="detail-img"></div>
+      <div class="detail-info">
+        <div class="detail-name" id="detail-name"></div>
+        <div class="detail-meta" id="detail-meta"></div>
+        <div class="detail-eff" id="detail-eff"></div>
+        <div class="detail-ja" id="detail-ja"></div>
+      </div>
+      <button class="detail-close" id="detail-close">✕</button>
+    </div>
+  </div>
 
   <!-- 結果 -->
   <div id="result" class="overlay hidden">

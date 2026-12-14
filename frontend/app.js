@@ -1,32 +1,64 @@
 "use strict";
 
+/* Golden Memories 對戰前端。
+ * 核心：伺服器一次回傳整回合的有序 events（每則都附完整盤面快照），
+ * 前端逐事件「演出」——開牌→效果→攻擊(傷害浮字/HP流失)→SET→進回合，可跳過。 */
+
 const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const api = (path, opts) => fetch(path, opts).then(async (r) => {
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.detail || r.statusText);
   return data;
 });
 
-let state = { matchId: null, snapshot: null, maxHp: [1, 1] };
+const PLAYER = 0, OPP = 1;
+let CARDS = {};  // 卡號 → 卡面資料（/api/meta 提供，公開遊戲資料）
+
+const state = {
+  matchId: null,
+  maxHp: [1, 1],
+  snapshot: null,
+  board: null,     // 畫面上的盤面：{hps,hearts,shields,atks,sets,pages:[pv|null,pv|null],first,round}
+  skip: false,
+  playing: false,
+  slots: [null, null, null],  // 候選槽位 → 牌組頁 index（維持卡片位置用）
+  slotted: [],                // 依槽位排好的候選（鍵盤 1/2/3 對應視覺位置）
+};
+
+// ---------- 卡號工具 ----------
+
+function numParts(no) {
+  const m = /^(\d+)-(\d+)/.exec(no || "");
+  return m ? [m[1], parseInt(m[2], 10)] : null;
+}
+function isConsecutive(a, b) {
+  const pa = numParts(a), pb = numParts(b);
+  return !!(pa && pb && pa[0] === pb[0] && Math.abs(pa[1] - pb[1]) === 1);
+}
+function pageFromNumbers(nums, atk) {
+  if (!nums) return null;
+  const [l, r] = nums;
+  return { left: CARDS[l], right: CARDS[r], atk, consecutive: isConsecutive(l, r) };
+}
 
 // ---------- 開始畫面 ----------
 
 async function loadMeta() {
   const meta = await api("/api/meta");
+  CARDS = meta.cards || {};
   $("version").textContent = "v: " + meta.version;
   for (const sel of [$("your-deck"), $("ai-deck")]) {
     sel.innerHTML = "";
     for (const d of meta.decks) {
       const o = document.createElement("option");
       o.value = d.id;
-      o.textContent = `${d.name}（${d.pages}頁 / HP${d.hp}）`;
+      o.textContent = `${d.name}（${d.pages}頁 · HP${d.hp}）`;
       sel.appendChild(o);
     }
   }
   if (meta.decks.length > 1) $("ai-deck").selectedIndex = 1;
-  if (!meta.assets_installed) {
-    $("start-hint").textContent = "（卡圖尚未安裝，將以卡面文字呈現）";
-  }
+  $("start-hint").textContent = meta.assets_installed ? "" : "（未安裝卡圖，將以卡面文字呈現）";
 }
 
 async function startMatch() {
@@ -38,165 +70,402 @@ async function startMatch() {
       body: JSON.stringify({ deck: $("your-deck").value, opponent_deck: $("ai-deck").value }),
     });
     state.matchId = data.match_id;
-    applySnapshot(data.snapshot, []);
     state.maxHp = [data.snapshot.you.hp, data.snapshot.opponent.hp];
+    $("log").innerHTML = "";
     $("start").classList.add("hidden");
     $("battle").classList.remove("hidden");
     $("result").classList.add("hidden");
+    state.slots = [null, null, null];
+    applySnapshot(data.snapshot, { resetBoard: true });
   } catch (e) {
     $("start-hint").textContent = "開局失敗：" + e.message;
   }
 }
 
-// ---------- 卡片渲染 ----------
+// ---------- 卡片 / 頁面渲染 ----------
 
-function cardEl(c) {
+function cardEl(c, { mini = false } = {}) {
   const el = document.createElement("div");
-  el.className = `card ${c.rarity} ${c.color}`;
+  el.className = `card ${c ? c.rarity : "c"} ${c ? c.color : ""}` + (mini ? " mini" : "");
+  if (!c) { el.innerHTML = `<div class="eff">（無卡）</div>`; return el; }
+  el.dataset.number = c.number;
+  el.title = "右鍵看完整卡圖與效果";
+  el.oncontextmenu = (e) => { e.preventDefault(); showCardDetail(c); };
+  // 攻擊力疊字只在「沒有卡圖」時當備援；卡圖本身上方已印有數值，載入後就移除以免重複
+  const atkBadge = document.createElement("div");
+  atkBadge.className = "atk";
+  atkBadge.textContent = c.atk;
+  el.appendChild(atkBadge);
   const art = document.createElement("div");
   art.className = "art";
+  art.textContent = c.attribute || c.name || "";
   if (c.image) {
     const img = new Image();
-    img.onload = () => { art.style.backgroundImage = `url(${c.image})`; art.textContent = ""; };
-    img.onerror = () => {};
+    img.onload = () => {
+      art.style.backgroundImage = `url(${c.image})`;
+      art.textContent = "";
+      atkBadge.remove();
+    };
     img.src = c.image;
   }
-  art.textContent = c.attribute || "";
-  el.innerHTML = `<div class="atk">${c.atk}</div>`;
   el.appendChild(art);
   const banner = document.createElement("div");
   banner.className = "banner";
-  banner.textContent = c.name;
+  banner.textContent = c.name || c.name_ja || c.number;
   el.appendChild(banner);
   const eff = document.createElement("div");
   eff.className = "eff";
-  eff.textContent = c.effect || "";
+  for (const [i, line] of effectLines(c).entries()) {
+    const ln = document.createElement("div");
+    ln.className = i === 0 ? "eff-do" : "eff-cond";
+    ln.textContent = line;
+    eff.appendChild(ln);
+  }
   el.appendChild(eff);
   const meta = document.createElement("div");
   meta.className = "meta";
-  meta.innerHTML = `<span>${c.number}</span><span>${c.rarity.toUpperCase()}</span>`;
+  meta.innerHTML = `<span>${c.number}</span><span>${(c.rarity || "").toUpperCase()}</span>`;
   el.appendChild(meta);
   return el;
 }
 
-function pageEl(page) {
+/* SET 卡的文字格式是「SET：<效果>。<條件>時發動。」──把條件句切成獨立一行，
+ * 讓「做什麼」和「何時發動」在卡面上一眼分得開。非 SET 卡原樣回傳。 */
+function effectLines(c) {
+  const text = (c.effect || c.effect_ja || "").trim();
+  if (!text) return [];
+  if (c.effect_icon !== "set") return [text];
+  const m = /^(.*?[。])\s*([^。]*(?:發動|発動)[。]?)$/.exec(text);
+  return m ? [m[1], m[2]] : [text];
+}
+
+function pageInner(page, opts) {
+  const row = document.createElement("div");
+  row.className = "cardrow";
+  row.appendChild(cardEl(page.left, opts));   // 左卡
+  row.appendChild(cardEl(page.right, opts));  // 右卡（左右並排＝一個見開き跨頁）
+  return row;
+}
+
+function renderPageSlot(slotId, page, { flip = false } = {}) {
+  const slot = $(slotId);
+  slot.innerHTML = "";
+  if (!page) return;  // 空頁面槽留白（不畫框）
   const wrap = document.createElement("div");
-  wrap.style.display = "flex";
-  wrap.style.gap = "6px";
-  if (!page) {
-    wrap.innerHTML = `<div class="card c"><div class="eff">（無頁面）</div></div>`;
-    return wrap;
+  wrap.className = "page" + (flip ? " flip-in" : "");
+  wrap.appendChild(pageInner(page));
+  if (page) {
+    const tot = document.createElement("div");
+    tot.className = "page-atk";
+    tot.innerHTML = `攻 <b>${page.atk}</b>` + (page.consecutive ? ` <span class="combo">連号+2</span>` : "");
+    wrap.appendChild(tot);
   }
-  wrap.appendChild(cardEl(page.left));
-  wrap.appendChild(cardEl(page.right));
-  return wrap;
+  slot.appendChild(wrap);
 }
 
 // ---------- 玩家資訊列 ----------
 
-function hpBar(side, p, maxHp) {
-  const pct = Math.max(0, Math.min(100, (p.hp / maxHp) * 100));
-  return `<div class="pname">${p.name}</div>
+function barHtml(side, b, idx) {
+  const hp = b.hps[idx], mhp = state.maxHp[idx] || hp || 1;
+  const pct = Math.max(0, Math.min(100, (hp / mhp) * 100));
+  const name = idx === PLAYER ? (state.snapshot?.you.name || "你") : (state.snapshot?.opponent.name || "AI");
+  const isFirst = b.first === idx;
+  return `<div class="pname">${name}</div>
     <div class="hpwrap">
-      <div class="hpbar"><div class="hpfill" style="width:${pct}%"></div></div>
-      <div class="hpnum">HP ${p.hp} / ${maxHp}</div>
+      <div class="hpbar"><div class="hpfill" id="hpfill-${side}" style="width:${pct}%"></div></div>
+      <div class="hpnum">HP <span id="hpnum-${side}">${hp}</span> / ${mhp}</div>
     </div>
-    <span class="stat heart">心 ${p.heart}</span>
-    ${p.shield ? `<span class="stat shield">盾 ${p.shield}</span>` : ""}
-    ${p.has_set ? `<span class="stat set">SET</span>` : ""}`;
+    <span class="stat heart" id="heart-${side}">心 ${b.hearts[idx]}</span>
+    <span class="stat shield ${b.shields[idx] ? "" : "off"}" id="shield-${side}">盾 ${b.shields[idx]}</span>
+    <span class="stat set ${b.sets[idx] ? "" : "off"}" id="set-${side}">SET</span>
+    <span class="firsttag ${isFirst ? "first" : "second"}">${isFirst ? "先攻" : "後攻"}</span>`;
 }
 
-function firstTag(snap, idx) {
-  const isFirst = snap.first === idx;
-  return `<span class="firsttag ${isFirst ? "first" : "second"}">${isFirst ? "先攻" : "後攻"}</span>`;
+function renderBars() {
+  const b = state.board;
+  $("opp-bar").innerHTML = barHtml("opp", b, OPP);
+  $("you-bar").innerHTML = barHtml("you", b, PLAYER);
 }
 
-// ---------- 套用快照 ----------
+/* 把某欄位的變化套到畫面，並在數值變動時給視覺反饋 */
+function pulse(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 
-function applySnapshot(snap, events) {
+function updateBoard(ev) {
+  const b = state.board;
+  const prev = { hearts: b.hearts.slice(), shields: b.shields.slice(), hps: b.hps.slice() };
+  for (const k of ["hps", "hearts", "shields", "atks", "sets"]) if (ev[k]) b[k] = ev[k].slice();
+  renderBars();
+  for (const [side, idx] of [["you", PLAYER], ["opp", OPP]]) {
+    if (prev.hearts[idx] !== b.hearts[idx]) pulse($(`heart-${side}`), "bump");
+    if (prev.shields[idx] !== b.shields[idx] && b.shields[idx]) pulse($(`shield-${side}`), "bump");
+    if (prev.hps[idx] < b.hps[idx]) pulse($(`hpnum-${side}`), "bump");
+  }
+}
+
+// ---------- 浮動數字 / 命中 ----------
+
+function floatOn(side, text, cls) {
+  const anchor = side === "you" ? $("you-bar") : $("opp-bar");
+  const f = document.createElement("div");
+  f.className = `float ${cls}`;
+  f.textContent = text;
+  anchor.appendChild(f);
+  setTimeout(() => f.remove(), 1100);
+}
+function hit(side) {
+  const slot = side === "you" ? $("you-bar") : $("opp-bar");
+  pulse(slot, "shake");
+}
+
+// ---------- 套用快照（落定狀態） ----------
+
+function applySnapshot(snap, { resetBoard = false } = {}) {
   state.snapshot = snap;
-  const oppBar = $("opp-bar");
-  const youBar = $("you-bar");
-  oppBar.innerHTML = hpBar("opp", snap.opponent, state.maxHp[1] || snap.opponent.hp) + firstTag(snap, snap.opponent.index);
-  youBar.innerHTML = hpBar("you", snap.you, state.maxHp[0] || snap.you.hp) + firstTag(snap, snap.you.index);
-
+  state.board = {
+    hps: [snap.you.hp, snap.opponent.hp],
+    hearts: [snap.you.heart, snap.opponent.heart],
+    shields: [snap.you.shield, snap.opponent.shield],
+    atks: [snap.you.current_atk, snap.opponent.current_atk],
+    sets: [snap.you.has_set, snap.opponent.has_set],
+    first: snap.first,
+    round: snap.round,
+  };
+  renderBars();
   $("roundinfo").textContent = `第 ${snap.round} / ${snap.max_rounds} 回合`;
-  const oppSlot = $("opp-page"); oppSlot.innerHTML = ""; oppSlot.appendChild(pageEl(snap.opponent.current_page));
-  const youSlot = $("you-page"); youSlot.innerHTML = ""; youSlot.appendChild(pageEl(snap.you.current_page));
-
+  if (resetBoard) {
+    renderPageSlot("opp-page", null);
+    renderPageSlot("you-page", null);
+  } else {
+    // 引擎在進下一回合時已把 current_page 清掉；場上的對頁要留著，等玩家下次選牌才換新卡
+    if (snap.opponent.current_page) renderPageSlot("opp-page", snap.opponent.current_page);
+    if (snap.you.current_page) renderPageSlot("you-page", snap.you.current_page);
+  }
   renderHand(snap);
-  if (events && events.length) renderLog(events);
-
   if (snap.over) showResult(snap);
+}
+
+/* 候選槽位：已在場上的候選留在原槽，新抽到的頁面補進剛空出來的那個槽。
+ * 伺服器回傳的是「剩餘牌組的前 3 頁」，直接照順序畫會讓卡片每回合往前遞補、位置亂跳。 */
+function slotted(cands) {
+  const byIndex = new Map(cands.map((c) => [c.index, c]));
+  const slots = state.slots.map((idx) => (byIndex.has(idx) ? idx : null));
+  const placed = new Set(slots.filter((x) => x !== null));
+  const incoming = cands.filter((c) => !placed.has(c.index)).map((c) => c.index);
+  for (let i = 0; i < slots.length && incoming.length; i++) {
+    if (slots[i] === null) slots[i] = incoming.shift();
+  }
+  while (incoming.length) slots.push(incoming.shift());  // 候選數超過槽數時擴充
+  state.slots = slots;
+  state.slotted = slots.map((idx) => (idx === null ? null : byIndex.get(idx) || null));
+  return state.slotted;
 }
 
 function renderHand(snap) {
   const hand = $("hand");
+  hand.classList.remove("busy");
   hand.innerHTML = "";
-  if (!snap.awaiting_you) {
-    hand.innerHTML = `<span class="hint">結算中…</span>`;
-    return;
-  }
-  for (const cand of snap.candidates) {
+  const label = document.createElement("div");
+  label.className = "handlabel";
+  label.textContent = snap.awaiting_you ? "選擇本回合的頁面" : "本局結束";
+  hand.appendChild(label);
+  if (!snap.candidates || !snap.candidates.length) return;  // 僅在終局發生（結果視窗會蓋上）
+  const row = document.createElement("div");
+  row.className = "handrow";
+  slotted(snap.candidates).forEach((cand, i) => {
+    if (!cand) return;                 // 該槽暫時沒卡（固定 12 對頁下不會發生）
     const c = document.createElement("div");
     c.className = "cand";
-    c.appendChild(cardEl(cand.page.left));
-    c.appendChild(cardEl(cand.page.right));
-    c.onclick = () => pick(cand.index);
-    hand.appendChild(c);
-  }
+    c.dataset.slot = i;
+    c.tabIndex = 0;
+    const p = cand.page;
+    c.appendChild(pageInner(p, { mini: true }));
+    const info = document.createElement("div");
+    info.className = "cand-info";
+    info.innerHTML = `攻 <b>${p ? p.atk : 0}</b>` + (p && p.consecutive ? ` <span class="combo">連号+2</span>` : "")
+      + ` <span class="kbd">${i + 1}</span>`;
+    c.appendChild(info);
+    const go = () => pick(cand.index, p, c);
+    c.onclick = go;
+    c.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+    row.appendChild(c);
+  });
+  hand.appendChild(row);
 }
 
-// ---------- 事件日誌 ----------
-
-function describe(ev) {
-  const who = (i) => (i === state.snapshot.you.index ? "你" : "AI");
-  switch (ev.kind) {
-    case "round_start": return `── 第 ${ev.round} 回合開始（${who(ev.first)}先攻）`;
-    case "reveal": return `雙方開牌`;
-    case "effect_applied": return `${ev.source}：效果發動`;
-    case "effect_skipped": return null;
-    case "set_registered": return { cls: "set", t: `${ev.source}：登錄 SET` };
-    case "set_fired": return { cls: "set", t: `${ev.source}：SET 發動！` };
-    case "attack": return { cls: "dmg", t: `${who(ev.attacker)} 攻擊 ${ev.damage}（盾擋 ${ev.shield}）` };
-    case "direct_damage": return { cls: "dmg", t: `${who(ev.target)} 受到直接傷害 ${ev.value}` };
-    case "heal": return { cls: "heal", t: `${who(ev.target)} 回復 ${ev.value}` };
-    case "luck": return `幸運判定：${ev.lucky ? "幸運" : "不幸"}`;
-    case "game_over": return ev.draw ? "平手！" : `${who(ev.winner)} 獲勝！`;
-    default: return null;
-  }
+/* 演出期間不清空選牌區：候選卡留在原地變暗停用、你選的那組高亮，只換標題文字 */
+function setHandBusy(text, pickedEl) {
+  const hand = $("hand");
+  hand.classList.add("busy");
+  const label = hand.querySelector(".handlabel");
+  if (label) label.textContent = text;
+  if (pickedEl) pickedEl.classList.add("picked");
 }
 
-function renderLog(events) {
+// ---------- 事件演出 ----------
+
+const who = (i) => (i === PLAYER ? "你" : "AI");
+const sideOf = (i) => (i === PLAYER ? "you" : "opp");
+
+function logLine(text, cls, head) {
   const log = $("log");
-  for (const ev of events) {
-    const d = describe(ev);
-    if (!d) continue;
-    const line = document.createElement("div");
-    if (typeof d === "string") { line.textContent = d; }
-    else { line.textContent = d.t; line.classList.add(d.cls); }
-    log.appendChild(line);
-  }
+  const line = document.createElement("div");
+  if (head) line.classList.add("rhead");
+  if (cls) line.classList.add(cls);
+  line.textContent = text;
+  log.appendChild(line);
   log.scrollTop = log.scrollHeight;
+}
+
+function toast(text, cls) {
+  const t = $("toast");
+  t.className = "toast show " + (cls || "");
+  t.textContent = text;
+}
+function hideToast() { $("toast").className = "toast"; }
+
+async function step(ev) {
+  const d = (ms) => sleep(state.skip ? 0 : ms);
+  switch (ev.kind) {
+    case "round_start":
+      state.board.round = ev.round;
+      state.board.first = ev.first;
+      $("roundinfo").textContent = `第 ${ev.round} 回合`;
+      updateBoard(ev);   // 不清場：上一回合的對頁留到玩家選牌時才換掉
+      logLine(`── 第 ${ev.round} 回合（${who(ev.first)}先攻）`, null, true);
+      await d(420);
+      break;
+    case "reveal": {
+      updateBoard(ev);
+      const [first, second] = ev.order;
+      renderPageSlot(sideOf(first) + "-page", pageFromNumbers(ev.pages[first], ev.atks[first]), { flip: true });
+      await d(260);
+      renderPageSlot(sideOf(second) + "-page", pageFromNumbers(ev.pages[second], ev.atks[second]), { flip: true });
+      logLine("雙方開牌");
+      await d(460);
+      break;
+    }
+    case "effect_applied":
+      updateBoard(ev);
+      flashCard(ev.actor, ev.source);
+      toast(`${ev.source}　効果発動`, "fx");
+      logLine(`${ev.source}：效果發動`);
+      await d(520);
+      hideToast();
+      break;
+    case "effect_skipped":
+      await d(0);
+      break;
+    case "set_registered":
+      updateBoard(ev);
+      toast(`${ev.source}　SET`, "set");
+      logLine(`${ev.source}：登錄 SET`, "set");
+      await d(360);
+      hideToast();
+      break;
+    case "luck":
+      toast(ev.lucky ? "幸運！" : "不幸…", ev.lucky ? "lucky" : "unlucky");
+      logLine(`幸運判定：${ev.lucky ? "幸運" : "不幸"}${ev.forced ? "（常幸運）" : ""}`);
+      await d(460);
+      hideToast();
+      break;
+    case "attack": {
+      const def = 1 - ev.attacker;
+      updateBoard(ev);
+      if (ev.damage > 0) { floatOn(sideOf(def), `-${ev.damage}`, "dmg"); hit(sideOf(def)); }
+      logLine(`${who(ev.attacker)} 攻擊 ${ev.atk}${ev.shield ? `（盾擋 ${ev.shield}）` : ""} → 傷害 ${ev.damage}`, "dmg");
+      await d(560);
+      break;
+    }
+    case "direct_damage":
+      updateBoard(ev);
+      floatOn(sideOf(ev.target), `-${ev.value}`, "dmg direct");
+      hit(sideOf(ev.target));
+      logLine(`${who(ev.target)} 受到直接傷害 ${ev.value}`, "dmg");
+      await d(500);
+      break;
+    case "direct_immune":
+      logLine(`${who(ev.target)} 免疫直接傷害 ${ev.value}`);
+      await d(260);
+      break;
+    case "heal":
+      updateBoard(ev);
+      floatOn(sideOf(ev.target), `+${ev.value}`, "heal");
+      logLine(`${who(ev.target)} 回復 ${ev.value}`, "heal");
+      await d(420);
+      break;
+    case "set_fired":
+      updateBoard(ev);
+      flashCard(ev.actor, ev.source);
+      toast(`${ev.source}　SET 発動！`, "set");
+      logLine(`${ev.source}：SET 發動！`, "set");
+      await d(620);
+      hideToast();
+      break;
+    case "game_over":
+      updateBoard(ev);
+      await d(300);
+      break;
+    default:
+      break;
+  }
+}
+
+function flashCard(actor, number) {
+  const slot = $(sideOf(actor) + "-page");
+  const el = slot.querySelector(`.card[data-number="${number}"]`);
+  if (el) pulse(el, "flash");
+}
+
+async function playEvents(events) {
+  state.playing = true;
+  state.skip = false;
+  $("skip-btn").classList.remove("invisible");
+  for (const ev of events) await step(ev);
+  hideToast();
+  $("skip-btn").classList.add("invisible");
+  state.playing = false;
 }
 
 // ---------- 動作 ----------
 
-async function pick(pageIndex) {
-  $("hand").innerHTML = `<span class="hint">結算中…</span>`;
+async function pick(pageIndex, page, pickedEl) {
+  if (state.playing) return;
+  // 選牌才是換卡的時機：清掉上一回合留在場上的對手頁，自己的頁換成剛選的這組
+  renderPageSlot("opp-page", null);
+  renderPageSlot("you-page", page ? pageFromNumbers([page.left.number, page.right.number], page.atk) : null);
+  setHandBusy("對手出牌中…", pickedEl);
   try {
     const data = await api(`/api/pick/${state.matchId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ page: pageIndex }),
     });
-    applySnapshot(data.snapshot, data.events);
+    await playEvents(data.events);
+    applySnapshot(data.snapshot);
   } catch (e) {
-    renderLog([{ kind: "custom" }]);
-    $("log").insertAdjacentHTML("beforeend", `<div class="dmg">錯誤：${e.message}</div>`);
-    renderHand(state.snapshot);
+    logLine("錯誤：" + e.message, "dmg");
+    if (state.snapshot) renderHand(state.snapshot);
   }
 }
+
+// ---------- 卡片詳情（右鍵） ----------
+
+function showCardDetail(c) {
+  if (!c) return;
+  const img = $("detail-img");
+  img.style.backgroundImage = c.image ? `url(${c.image})` : "";
+  img.classList.toggle("noimg", !c.image);
+  img.textContent = c.image ? "" : (c.attribute || c.name || c.number);
+  $("detail-name").textContent = c.name || c.name_ja || c.number;
+  const bits = [`${c.number}`, `攻 ${c.atk}`, (c.rarity || "").toUpperCase()];
+  if (c.attribute) bits.push(c.attribute);
+  if (c.color) bits.push(c.color === "red" ? "紅" : "藍");
+  $("detail-meta").textContent = bits.join("　·　");
+  $("detail-eff").textContent = effectLines(c).join("\n") || "（無效果）";  // .detail-eff 為 pre-wrap
+  $("detail-ja").textContent = (c.effect_ja && c.effect_ja !== c.effect) ? "原文：" + c.effect_ja : "";
+  $("card-detail").classList.remove("hidden");
+}
+function hideCardDetail() { $("card-detail").classList.add("hidden"); }
 
 function showResult(snap) {
   const box = $("result").querySelector(".result-box");
@@ -209,10 +478,22 @@ function showResult(snap) {
 // ---------- 綁定 ----------
 
 $("start-btn").onclick = startMatch;
+$("skip-btn").onclick = () => { state.skip = true; };
 $("again-btn").onclick = () => {
   $("result").classList.add("hidden");
   $("battle").classList.add("hidden");
   $("start").classList.remove("hidden");
   $("log").innerHTML = "";
 };
+$("detail-close").onclick = hideCardDetail;
+$("card-detail").onclick = (e) => { if (e.target === $("card-detail")) hideCardDetail(); };
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { hideCardDetail(); return; }
+  if (state.playing) return;
+  const snap = state.snapshot;
+  if (!snap || !snap.awaiting_you) return;
+  const n = parseInt(e.key, 10);
+  const cand = n >= 1 ? state.slotted[n - 1] : null;   // 數字鍵對應「視覺槽位」而非伺服器順序
+  if (cand) pick(cand.index, cand.page, $("hand").querySelector(`.cand[data-slot="${n - 1}"]`));
+});
 loadMeta().catch((e) => { $("start-hint").textContent = "載入失敗：" + e.message; });

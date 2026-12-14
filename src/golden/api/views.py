@@ -35,8 +35,15 @@ def card_view(card) -> dict:
         "exclusive": card.exclusive,
         "effect_ja": card.effect_ja,
         "effect": tr.get("effect") or card.effect_ja,
+        "effect_icon": card.effect_icon,   # "set" 等；前端據此把 SET 的效果與條件分行
         "image": f"/assets/cards/{card.number}.jpg",
     }
+
+
+def catalog() -> dict:
+    """全卡目錄：卡號 → 卡面資料（公開遊戲資料，供前端渲染任何卡號；不含牌組歸屬）。"""
+    from ..engine.cards import card_db
+    return {no: card_view(card) for no, card in card_db().items()}
 
 
 def page_view(page: Page | None) -> dict | None:

@@ -73,7 +73,16 @@ class Game:
         return 1 - i
 
     def emit(self, kind: str, **data) -> None:
-        self.log.append({"round": self.round, "kind": kind, **data})
+        # 每則事件附上當下完整盤面快照，供前端逐步重播（呼叫端若傳同名欄位則以其為準）。
+        board = {
+            "hps": [p.hp for p in self.players],
+            "hearts": [p.heart for p in self.players],
+            "shields": [p.shield for p in self.players],
+            "atks": [p.current_atk for p in self.players],
+            "sets": [p.set_slot is not None for p in self.players],
+        }
+        board.update(data)
+        self.log.append({"round": self.round, "kind": kind, **board})
 
     @property
     def max_rounds(self) -> int:

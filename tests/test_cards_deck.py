@@ -88,10 +88,12 @@ def test_page_lock_position_violation():
     assert any("指定頁面" in e for e in validate_deck(bad))
 
 
-def test_deck_too_short():
+def test_deck_must_be_fixed_twelve_pages():
     db = _db([_card("01-001L", "red"), _card("01-002R", "red")])
-    deck = Deck("t", [make_page("01-001L", "01-002R", db) for _ in range(5)])
-    assert any("不足" in e for e in validate_deck(deck))
+    page = lambda: make_page("01-001L", "01-002R", db)
+    assert any("12" in e for e in validate_deck(Deck("t", [page() for _ in range(5)])))   # 過短
+    assert any("12" in e for e in validate_deck(Deck("t", [page() for _ in range(15)])))  # 過長
+    assert not validate_deck(Deck("t", [page() for _ in range(12)]))                      # 恰 12 合法
 
 
 def test_make_page_unknown_card():

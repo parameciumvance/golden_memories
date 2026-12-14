@@ -18,8 +18,11 @@ from ..paths import data_dir
 from .cards import Card, card_db
 
 MAX_ROUNDS = 10
-# 牌組頁面數下限。首版起始牌組為 9 頁，第 10 回合以空頁進行（引擎支援），仍可打到第 10 回合。
-MIN_DECK_PAGES = 8
+CANDIDATES_PER_ROUND = 3
+# 牌組固定 12 對頁、依牌組順序抽：開局手上為前 3 對頁，每回合打出 1 頁後依序補 1 頁，
+# 故 12 = 初始 3 + 第 1~9 回合各補 1（共 9）；可讓 10 回合全程維持 3 個候選。
+# 一般式：DECK_PAGES = CANDIDATES_PER_ROUND + MAX_ROUNDS - 1。
+DECK_PAGES = CANDIDATES_PER_ROUND + MAX_ROUNDS - 1  # = 12
 CONSECUTIVE_BONUS = 2
 
 _NUM_RE = re.compile(r"^(\d+)-(\d+)")
@@ -123,8 +126,8 @@ def validate_deck(deck: Deck) -> list[str]:
     """回傳錯誤訊息清單；空清單表示合法。"""
     errors: list[str] = []
     n = len(deck.pages)
-    if n < MIN_DECK_PAGES:
-        errors.append(f"牌組只有 {n} 個頁面，不足（至少 {MIN_DECK_PAGES} 頁）")
+    if n != DECK_PAGES:
+        errors.append(f"牌組須固定 {DECK_PAGES} 對頁，目前 {n} 頁")
     for i, page in enumerate(deck.pages):
         if not page.color_ok:
             errors.append(

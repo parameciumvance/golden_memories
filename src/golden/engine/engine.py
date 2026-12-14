@@ -11,11 +11,9 @@ from __future__ import annotations
 
 import random
 
-from .deck import MAX_ROUNDS, Deck
+from .deck import CANDIDATES_PER_ROUND, MAX_ROUNDS, Deck
 from .effects import resolve_set, run_use_effect, apply_action
 from .state import GAME_OVER, Game, PlayerState
-
-CANDIDATES_PER_ROUND = 3
 
 
 class IllegalCommand(ValueError):
@@ -26,8 +24,9 @@ def new_game(deck0: Deck, deck1: Deck, seed: int = 0, names: tuple[str, str] = (
     rng = random.Random(seed)
     players = []
     for name, deck in zip(names, (deck0, deck1)):
+        # 依牌組順序抽牌（不洗牌）：開局手上為前 3 對頁，每回合打出後依序補下一對頁，
+        # 固定 12 對頁即可讓 10 回合全程維持 3 個候選（見 deck.py DECK_PAGES）。
         pool = list(range(len(deck.pages)))
-        rng.shuffle(pool)
         players.append(PlayerState(name=name, deck=deck, hp=deck.base_hp, pool=pool))
     game = Game(players=players, seed=seed, rng=rng)
     game.first = -1  # 由 _start_round 決定（第 1 回合隨機）
@@ -133,7 +132,7 @@ def _resolve_round(game: Game) -> None:
         _apply_pick(game, i)
     order = [game.first, game.opponent(game.first)]
     game.emit("reveal", order=order,
-              pages=[p.current_page.left.number + "+" + p.current_page.right.number
+              pages=[[p.current_page.left.number, p.current_page.right.number]
                      if p.current_page else None for p in game.players],
               atks=[p.current_atk for p in game.players])
 

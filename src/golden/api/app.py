@@ -20,7 +20,7 @@ from ..engine.state import GAME_OVER
 from .. import npc
 from ..paths import frontend_dir, resolve_assets
 from ..version import app_version
-from .views import snapshot
+from .views import catalog, snapshot
 
 mimetypes.add_type("image/webp", ".webp")
 
@@ -70,6 +70,7 @@ def meta():
         "version": app_version(),
         "decks": _deck_list(),
         "assets_installed": resolve_assets().installed,
+        "cards": catalog(),
     }
 
 
