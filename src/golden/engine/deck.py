@@ -3,7 +3,7 @@
 規則（見 openspec specs/card-model、design 決策 5）：
 - 頁面 = 左右各一張卡，左右顏色 MUST 一致（紅配紅 / 藍配藍）。
 - 卡號尾碼決定位置：L 只能放左頁、R 只能放右頁，不可對調。
-- 頁面攻擊力 = 左右卡 effective_atk 之和；左右卡號連號時額外 +2。
+- 頁面攻擊力 = 左右卡 effective_atk 之和；左右為原生搭檔（nL + (n+1)R）時額外 +2。
 - 指定頁面：卡的 page_lock（"R7"=第7回合頁、"FR"=最後一頁）限制其在牌組中的位置。
 - 牌組 = 頁面序列，對戰最多 10 回合；頁面數需足以撐到第 10 回合。
 """
@@ -26,26 +26,33 @@ CANDIDATES_PER_ROUND = 3
 DECK_PAGES = CANDIDATES_PER_ROUND + MAX_ROUNDS - 1  # = 12
 CONSECUTIVE_BONUS = 2
 
-_NUM_RE = re.compile(r"^(\d+)-(\d+)")
+_NUM_RE = re.compile(r"^(\d+)-(\d+)([LR])?")
 
 
 class DeckError(ValueError):
     """牌組不合法。"""
 
 
-def _num_parts(number: str) -> tuple[str, int] | None:
+def _num_parts(number: str) -> tuple[str, int, str | None] | None:
     m = _NUM_RE.match(number)
     if not m:
         return None
-    return m.group(1), int(m.group(2))
+    return m.group(1), int(m.group(2)), m.group(3)
 
 
-def is_consecutive(a: str, b: str) -> bool:
-    """兩張卡號是否連號（同彈、數字差 1）。連號頁面額外 +2（design 決策 5，可事後校正）。"""
-    pa, pb = _num_parts(a), _num_parts(b)
-    if not pa or not pb:
+def is_consecutive(left_no: str, right_no: str) -> bool:
+    """左右兩卡是否為「原生搭檔」：同彈、左為 nL 且右為 (n+1)R。
+
+    卡池中每張 L 卡都與緊接的下一號 R 卡成對（001L+002R、019L+020R…），連号 +2 即是
+    給這組原生搭檔的獎勵。故本判定有方向性：數字相鄰但方向相反的組合（如 093L+092R、
+    179L+178R）不算連号。（使用者 2026-12-15 拍板；見 design Resolved。）
+    """
+    pl, pr = _num_parts(left_no), _num_parts(right_no)
+    if not pl or not pr:
         return False
-    return pa[0] == pb[0] and abs(pa[1] - pb[1]) == 1
+    if pl[2] != "L" or pr[2] != "R":
+        return False
+    return pl[0] == pr[0] and pr[1] == pl[1] + 1
 
 
 @dataclass(frozen=True)

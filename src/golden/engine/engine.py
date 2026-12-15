@@ -134,6 +134,9 @@ def _resolve_round(game: Game) -> None:
     game.emit("reveal", order=order,
               pages=[[p.current_page.left.number, p.current_page.right.number]
                      if p.current_page else None for p in game.players],
+              # 連号加成是規則判定，一併帶給前端，前端不自行重算（引擎為唯一規則權威）
+              consecutives=[bool(p.current_page and p.current_page.consecutive)
+                            for p in game.players],
               atks=[p.current_atk for p in game.players])
 
     # 使用效果：先攻方(左→右) → 後攻方(左→右)

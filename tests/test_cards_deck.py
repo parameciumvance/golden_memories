@@ -99,6 +99,23 @@ def test_consecutive_bonus():
     assert page2.base_atk == 20
 
 
+def test_consecutive_bonus_only_for_native_pair():
+    """連号加成僅限原生搭檔 nL + (n+1)R：數字相鄰但方向相反者不算。"""
+    db = _db([_card("01-093L", "blue", atk=10), _card("01-092R", "blue", atk=10),
+              _card("01-094R", "blue", atk=10)])
+    native = make_page("01-093L", "01-094R", db)          # 093L 的原生搭檔
+    assert native.consecutive is True
+    assert native.base_atk == 22
+
+    reversed_pair = make_page("01-093L", "01-092R", db)   # 數字差 1 但方向相反
+    assert reversed_pair.consecutive is False
+    assert reversed_pair.base_atk == 20
+
+    # 跨彈不算（同數字但不同彈號）
+    db3 = _db([_card("01-001L", "red", atk=10), _card("02-002R", "red", atk=10)])
+    assert make_page("01-001L", "02-002R", db3).consecutive is False
+
+
 def test_page_lock_position_violation():
     db = _db([_card("01-010L", "red"), _card("01-011R", "red"),            # filler pair, no lock
               _card("01-001L", "red"), _card("01-002R", "red", page_lock="R7")])

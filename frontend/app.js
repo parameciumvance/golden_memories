@@ -28,18 +28,11 @@ const state = {
 
 // ---------- 卡號工具 ----------
 
-function numParts(no) {
-  const m = /^(\d+)-(\d+)/.exec(no || "");
-  return m ? [m[1], parseInt(m[2], 10)] : null;
-}
-function isConsecutive(a, b) {
-  const pa = numParts(a), pb = numParts(b);
-  return !!(pa && pb && pa[0] === pb[0] && Math.abs(pa[1] - pb[1]) === 1);
-}
-function pageFromNumbers(nums, atk) {
+/* 由卡號組出可渲染的頁面。連号加成是規則判定，一律用伺服器給的旗標，前端不自行判斷。 */
+function pageFromNumbers(nums, atk, consecutive) {
   if (!nums) return null;
   const [l, r] = nums;
-  return { left: CARDS[l], right: CARDS[r], atk, consecutive: isConsecutive(l, r) };
+  return { left: CARDS[l], right: CARDS[r], atk, consecutive: !!consecutive };
 }
 
 // ---------- 開始畫面 ----------
@@ -337,9 +330,11 @@ async function step(ev) {
     case "reveal": {
       updateBoard(ev);
       const [first, second] = ev.order;
-      renderPageSlot(sideOf(first) + "-page", pageFromNumbers(ev.pages[first], ev.atks[first]), { flip: true });
+      renderPageSlot(sideOf(first) + "-page",
+        pageFromNumbers(ev.pages[first], ev.atks[first], ev.consecutives?.[first]), { flip: true });
       await d(260);
-      renderPageSlot(sideOf(second) + "-page", pageFromNumbers(ev.pages[second], ev.atks[second]), { flip: true });
+      renderPageSlot(sideOf(second) + "-page",
+        pageFromNumbers(ev.pages[second], ev.atks[second], ev.consecutives?.[second]), { flip: true });
       logLine("雙方開牌");
       await d(460);
       break;
@@ -432,7 +427,9 @@ async function pick(pageIndex, page, pickedEl) {
   if (state.playing) return;
   // 選牌才是換卡的時機：清掉上一回合留在場上的對手頁，自己的頁換成剛選的這組
   renderPageSlot("opp-page", null);
-  renderPageSlot("you-page", page ? pageFromNumbers([page.left.number, page.right.number], page.atk) : null);
+  renderPageSlot("you-page", page
+    ? pageFromNumbers([page.left.number, page.right.number], page.atk, page.consecutive)
+    : null);
   setHandBusy("對手出牌中…", pickedEl);
   try {
     const data = await api(`/api/pick/${state.matchId}`, {
