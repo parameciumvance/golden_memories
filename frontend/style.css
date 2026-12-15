@@ -92,8 +92,9 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 /* 本回合合計攻擊力：輔助欄的主角，放大顯示；配色對齊血條（對手紅、我方綠） */
 .atk-total { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.1; }
 .atk-who { font-size: 11px; color: #a08a5a; }
-.atk-num { font-size: 30px; font-weight: 900; letter-spacing: -1px;
+.atk-num { font-size: 32px; font-weight: 900; letter-spacing: -1px;
   text-shadow: 0 2px 0 #000, 0 0 10px rgba(0,0,0,.55); }
+.atk-num.bump { display: inline-block; animation: bump .32s ease-out; }
 .atk-total.opp .atk-num { color: #e8775e; }
 .atk-total.you .atk-num { color: #7fd36b; }
 .combo { font-size: 11px; color: #ffcf6a; border: 1px solid var(--gold2); border-radius: 6px; padding: 0 4px; }
@@ -272,6 +273,8 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
     margin: 0; min-height: 0;
   }
   #battle > .field > .fieldaux .skip { padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+  #battle > .field > .fieldaux .atk-num { font-size: 52px; letter-spacing: -2px; }
+  #battle > .field > .fieldaux .atk-who { font-size: 12px; }
   #battle > .field > .pages { flex: 1 1 auto; }
 
   /* 卡寬取「直向可用空間」與「對頁欄可用寬度」兩者的較小值：

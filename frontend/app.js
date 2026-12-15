@@ -142,19 +142,33 @@ function pageInner(page, opts) {
 
 /* 本回合合計攻擊力顯示在輔助欄（對手在 VS 上、我方在 VS 下，對應上下兩個對頁）。
  * 「連号+2」標籤永遠佔位、只切換可見性，避免有無加成時版面高度改變。 */
-function renderAtkTotal(side, page) {
+function renderAtkTotal(side) {
+  const idx = side === "opp" ? OPP : PLAYER;
+  const b = state.board;
   const el = $("atk-" + side);
-  const combo = page && page.consecutive ? "" : " invisible";
+  const shown = b && b.shown[idx];
+  const val = shown ? String(b.atks[idx]) : "–";
+  const combo = shown && b.consecutives[idx] ? "" : " invisible";
+  const changed = el.dataset.val !== undefined && el.dataset.val !== val && shown;
+  el.dataset.val = val;
   el.innerHTML =
     `<span class="atk-who">${side === "opp" ? "對手" : "你"}</span>` +
-    `<span class="atk-num">${page ? page.atk : "–"}</span>` +
+    `<span class="atk-num">${val}</span>` +
     `<span class="combo${combo}">連号+2</span>`;
+  if (changed) pulse(el.querySelector(".atk-num"), "bump");
 }
 
 function renderPageSlot(slotId, page, { flip = false } = {}) {
   const slot = $(slotId);
+  const side = slotId.startsWith("opp") ? "opp" : "you";
+  const idx = side === "opp" ? OPP : PLAYER;
+  if (state.board) {
+    state.board.shown[idx] = !!page;
+    state.board.consecutives[idx] = !!(page && page.consecutive);
+    if (page) state.board.atks[idx] = page.atk;
+  }
+  renderAtkTotal(side);
   slot.innerHTML = "";
-  renderAtkTotal(slotId.startsWith("opp") ? "opp" : "you", page);
   if (!page) return;  // 空頁面槽留白（不畫框）
   const wrap = document.createElement("div");
   wrap.className = "page" + (flip ? " flip-in" : "");
@@ -189,11 +203,16 @@ function renderBars() {
 /* 把某欄位的變化套到畫面，並在數值變動時給視覺反饋 */
 function pulse(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 
-function updateBoard(ev) {
+/* skipAtks：round_start 的 atks 是引擎「尚未套用本回合選頁」的歸零值，不具顯示意義，
+ * 套用它會讓場上保留的對頁攻擊力瞬間掉成 0。其餘事件的 atks 則要即時反映效果造成的增減。 */
+function updateBoard(ev, { skipAtks = false } = {}) {
   const b = state.board;
   const prev = { hearts: b.hearts.slice(), shields: b.shields.slice(), hps: b.hps.slice() };
-  for (const k of ["hps", "hearts", "shields", "atks", "sets"]) if (ev[k]) b[k] = ev[k].slice();
+  const keys = skipAtks ? ["hps", "hearts", "shields", "sets"]
+                        : ["hps", "hearts", "shields", "atks", "sets"];
+  for (const k of keys) if (ev[k]) b[k] = ev[k].slice();
   renderBars();
+  if (!skipAtks) { renderAtkTotal("opp"); renderAtkTotal("you"); }
   for (const [side, idx] of [["you", PLAYER], ["opp", OPP]]) {
     if (prev.hearts[idx] !== b.hearts[idx]) pulse($(`heart-${side}`), "bump");
     if (prev.shields[idx] !== b.shields[idx] && b.shields[idx]) pulse($(`shield-${side}`), "bump");
@@ -220,12 +239,16 @@ function hit(side) {
 
 function applySnapshot(snap, { resetBoard = false } = {}) {
   state.snapshot = snap;
+  const prev = resetBoard ? null : state.board;
   state.board = {
     hps: [snap.you.hp, snap.opponent.hp],
     hearts: [snap.you.heart, snap.opponent.heart],
     shields: [snap.you.shield, snap.opponent.shield],
     atks: [snap.you.current_atk, snap.opponent.current_atk],
     sets: [snap.you.has_set, snap.opponent.has_set],
+    // 對頁與其合計攻擊力都保留到下次選牌，故沿用上一輪的顯示狀態
+    shown: prev ? prev.shown.slice() : [false, false],
+    consecutives: prev ? prev.consecutives.slice() : [false, false],
     first: snap.first,
     round: snap.round,
   };
@@ -235,9 +258,13 @@ function applySnapshot(snap, { resetBoard = false } = {}) {
     renderPageSlot("opp-page", null);
     renderPageSlot("you-page", null);
   } else {
-    // 引擎在進下一回合時已把 current_page 清掉；場上的對頁要留著，等玩家下次選牌才換新卡
-    if (snap.opponent.current_page) renderPageSlot("opp-page", snap.opponent.current_page);
-    if (snap.you.current_page) renderPageSlot("you-page", snap.you.current_page);
+    // 引擎在進下一回合時已把 current_page 與 current_atk 清掉；場上的對頁與攻擊力
+    // 要留著，等玩家下次選牌才換新。故快照為空時沿用上一輪的值而非歸零。
+    for (const [side, idx, cur] of [["opp", OPP, snap.opponent.current_page],
+                                    ["you", PLAYER, snap.you.current_page]]) {
+      if (cur) renderPageSlot(side + "-page", cur);
+      else if (prev) { state.board.atks[idx] = prev.atks[idx]; renderAtkTotal(side); }
+    }
   }
   renderHand(snap);
   if (snap.over) showResult(snap);
@@ -329,7 +356,7 @@ async function step(ev) {
       state.board.round = ev.round;
       state.board.first = ev.first;
       $("roundinfo").textContent = `第 ${ev.round} 回合`;
-      updateBoard(ev);   // 不清場：上一回合的對頁留到玩家選牌時才換掉
+      updateBoard(ev, { skipAtks: true });   // 不清場：上一回合的對頁留到玩家選牌時才換掉
       logLine(`── 第 ${ev.round} 回合（${who(ev.first)}先攻）`, null, true);
       await d(420);
       break;
