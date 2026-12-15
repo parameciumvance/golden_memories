@@ -8,6 +8,7 @@ from golden.engine.deck import (
     list_decks, load_deck, validate_deck,
 )
 from golden.engine.engine import legal_picks, new_game, submit_pick
+from golden.api.views import card_view
 
 
 def _all_action_types(card):
@@ -54,6 +55,25 @@ def test_decks_are_fixed_twelve_pages():
     for name in list_decks():
         deck = load_deck(name)
         assert len(deck.pages) == DECK_PAGES == 12, f"{name} 須固定 12 對頁"
+
+
+def test_translation_covers_every_card():
+    """每張卡都要有非空的中譯卡名與效果文（效果文空字串代表漏翻）。"""
+    cards = card_db()
+    missing_name = [no for no, c in cards.items() if not card_view(c)["name"]]
+    assert not missing_name, f"缺中譯卡名：{missing_name}"
+    no_effect = [no for no, c in cards.items()
+                 if c.effect_ja and not card_view(c)["effect"]]
+    assert not no_effect, f"有日文效果文卻無中譯：{no_effect}"
+
+
+def test_one_translation_per_japanese_name():
+    """同一個日文卡名 SHALL 只對應一種中譯（沿用姊妹專案 card-data 的翻譯規範）。"""
+    by_ja: dict[str, set[str]] = {}
+    for card in card_db().values():
+        by_ja.setdefault(card.name_ja, set()).add(card_view(card)["name"])
+    clashes = {ja: sorted(zh) for ja, zh in by_ja.items() if len(zh) > 1}
+    assert not clashes, f"同一日文名有多種中譯：{clashes}"
 
 
 def _vanilla_deck(name):
