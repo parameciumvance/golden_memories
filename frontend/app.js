@@ -140,19 +140,25 @@ function pageInner(page, opts) {
   return row;
 }
 
+/* 本回合合計攻擊力顯示在輔助欄（對手在 VS 上、我方在 VS 下，對應上下兩個對頁）。
+ * 「連号+2」標籤永遠佔位、只切換可見性，避免有無加成時版面高度改變。 */
+function renderAtkTotal(side, page) {
+  const el = $("atk-" + side);
+  const combo = page && page.consecutive ? "" : " invisible";
+  el.innerHTML =
+    `<span class="atk-who">${side === "opp" ? "對手" : "你"}</span>` +
+    `<span class="atk-num">${page ? page.atk : "–"}</span>` +
+    `<span class="combo${combo}">連号+2</span>`;
+}
+
 function renderPageSlot(slotId, page, { flip = false } = {}) {
   const slot = $(slotId);
   slot.innerHTML = "";
+  renderAtkTotal(slotId.startsWith("opp") ? "opp" : "you", page);
   if (!page) return;  // 空頁面槽留白（不畫框）
   const wrap = document.createElement("div");
   wrap.className = "page" + (flip ? " flip-in" : "");
   wrap.appendChild(pageInner(page));
-  if (page) {
-    const tot = document.createElement("div");
-    tot.className = "page-atk";
-    tot.innerHTML = `攻 <b>${page.atk}</b>` + (page.consecutive ? ` <span class="combo">連号+2</span>` : "");
-    wrap.appendChild(tot);
-  }
   slot.appendChild(wrap);
 }
 

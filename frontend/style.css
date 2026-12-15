@@ -32,6 +32,8 @@ body {
 
 .screen { max-width: 920px; margin: 0 auto; padding: 18px; }
 .hidden { display: none !important; }
+/* 佔位但不顯示：用於切換可見性時不可改變版面高度的元素 */
+.invisible { visibility: hidden; }
 
 /* 開始畫面 */
 #start { text-align: center; padding-top: 6vh; }
@@ -79,16 +81,21 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .field { margin: 12px 0; }
 /* 輔助文字（回合／VS／跳過）集中一區，不夾在兩個對頁之間佔直向空間 */
 .fieldaux { display: flex; align-items: center; justify-content: center; gap: 16px;
-  min-height: 34px; margin-bottom: 6px; }
+  min-height: 62px; margin-bottom: 6px; }
 .roundinfo { text-align: center; color: var(--gold); font-weight: 700; }
-.pages { --cw: 116px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+.pages { --cw: 120px; display: flex; flex-direction: column; align-items: center; gap: 6px;
   position: relative; }
-.page-slot { height: calc(var(--cw) * 1.45 + 28px); display: flex; gap: 6px;
+.page-slot { height: calc(var(--cw) * 1.45 + 8px); display: flex; gap: 6px;
   justify-content: center; align-items: center; }
 .page { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .cardrow { display: flex; gap: 6px; justify-content: center; }
-.page-atk { font-size: 13px; color: #d9c79a; }
-.page-atk b { color: var(--gold); font-size: 15px; }
+/* 本回合合計攻擊力：輔助欄的主角，放大顯示；配色對齊血條（對手紅、我方綠） */
+.atk-total { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.1; }
+.atk-who { font-size: 11px; color: #a08a5a; }
+.atk-num { font-size: 30px; font-weight: 900; letter-spacing: -1px;
+  text-shadow: 0 2px 0 #000, 0 0 10px rgba(0,0,0,.55); }
+.atk-total.opp .atk-num { color: #e8775e; }
+.atk-total.you .atk-num { color: #7fd36b; }
 .combo { font-size: 11px; color: #ffcf6a; border: 1px solid var(--gold2); border-radius: 6px; padding: 0 4px; }
 .vs { font-weight: 900; color: var(--gold2); font-size: 22px; }
 .flip-in { animation: flipin .28s ease-out; }
@@ -228,8 +235,6 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .skip { display: block; margin: 0; background: transparent; color: #c9b98f;
   border: 1px solid #4a3a1a; border-radius: 8px; padding: 4px 14px; font-size: 13px; cursor: pointer; }
 .skip:hover { border-color: var(--gold); color: var(--gold); }
-/* 演出時才可點，但永遠佔位——否則選牌/演出切換會把下方整區上下推動 */
-.skip.invisible { visibility: hidden; }
 
 .log .rhead { color: var(--gold); border-top: 1px solid #2a2012; margin-top: 4px; padding-top: 4px; font-weight: 700; }
 
@@ -237,7 +242,7 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   .flip-in, .stat.bump, .float, .shake, .card.flash { animation: none !important; }
 }
 @media (max-width: 620px) {
-  .pages { --cw: 104px; gap: 4px; } .handrow { --cw: 76px; }
+  .pages { --cw: 108px; gap: 4px; } .handrow { --cw: 76px; }
   .vs { font-size: 16px; } .fieldaux { gap: 10px; }
   .deckpick { gap: 10px; }
   /* 手機候選頁會換成多列，讓選牌區可以長高而非被切掉 */
@@ -270,10 +275,10 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   #battle > .field > .pages { flex: 1 1 auto; }
 
   /* 卡寬取「直向可用空間」與「對頁欄可用寬度」兩者的較小值：
-     直向＝(100vh − 上下資訊列與留白 286px) ÷ 2 個對頁 ÷ 比例 1.45
+     直向＝(100vh − 上下資訊列與留白 246px) ÷ 2 個對頁 ÷ 比例 1.45
      橫向＝(版面寬 − 側欄 480 − 間距 − 輔助欄 124 − 卡間距) ÷ 2 張卡 */
   #battle > .field > .pages {
-    --cw: clamp(96px, min((100vh - 286px) / 2.9, (min(1104px, 100vw - 36px) - 632px) / 2), 230px);
+    --cw: clamp(96px, min((100vh - 246px) / 2.9, (min(1104px, 100vw - 36px) - 632px) / 2), 230px);
   }
   #battle > .sidebar .handrow { --cw: 106px; }
   #battle > .sidebar {
