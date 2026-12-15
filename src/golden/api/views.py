@@ -22,6 +22,18 @@ def _i18n() -> dict:
         return {}
 
 
+def attr_table() -> dict:
+    """屬性譯名表：日文原值 → 繁中譯名（cards.zh-TW.json 的保留鍵 `_attributes`）。"""
+    return _i18n().get("_attributes", {})
+
+
+def attr_zh(attribute: str | None) -> str | None:
+    """屬性中譯：日文原值（如「格闘」）→ 繁中（「格鬥」）。查無對應時原樣回傳。"""
+    if not attribute:
+        return attribute
+    return attr_table().get(attribute) or attribute
+
+
 def card_view(card) -> dict:
     tr = _i18n().get(card.number, {})
     return {
@@ -31,7 +43,7 @@ def card_view(card) -> dict:
         "color": card.color,
         "atk": card.effective_atk,
         "rarity": card.rarity,
-        "attribute": card.attribute,
+        "attribute": attr_zh(card.attribute),
         "exclusive": card.exclusive,
         "effect_ja": card.effect_ja,
         "effect": tr.get("effect") or card.effect_ja,

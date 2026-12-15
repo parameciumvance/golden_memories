@@ -8,7 +8,7 @@ from golden.engine.deck import (
     list_decks, load_deck, validate_deck,
 )
 from golden.engine.engine import legal_picks, new_game, submit_pick
-from golden.api.views import card_view
+from golden.api.views import attr_table, attr_zh, card_view
 
 
 def _all_action_types(card):
@@ -74,6 +74,18 @@ def test_one_translation_per_japanese_name():
         by_ja.setdefault(card.name_ja, set()).add(card_view(card)["name"])
     clashes = {ja: sorted(zh) for ja, zh in by_ja.items() if len(zh) > 1}
     assert not clashes, f"同一日文名有多種中譯：{clashes}"
+
+
+def test_every_attribute_is_declared_in_translation_table():
+    """卡池用到的每個日文屬性都要在 _attributes 表中有明確對應，
+
+    即使譯名與日文字形相同（如「雷」）也要列出——缺漏時表示沒人判斷過該屬性，
+    日文字形（如「格闘」）就會直接漏到繁中介面上。
+    """
+    table = attr_table()
+    used = {c.attribute for c in card_db().values() if c.attribute}
+    assert not (used - set(table)), f"屬性未列入譯名表：{sorted(used - set(table))}"
+    assert attr_zh("格闘") == "格鬥"      # 日文新字體須轉為繁中字形
 
 
 def _vanilla_deck(name):
