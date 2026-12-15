@@ -57,12 +57,11 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .playerbar { display: flex; align-items: center; gap: 14px; padding: 8px 12px;
   background: var(--panel); border: 1px solid var(--gold2); border-radius: 10px;
   position: relative; }
-.opponent .playerbar { border-color: #7a3b2e; }
 .pname { font-weight: 700; min-width: 54px; }
 .hpwrap { flex: 1; }
 .hpbar { height: 14px; background: #3a2a1a; border-radius: 8px; overflow: hidden; border: 1px solid #000; }
+/* 血條與合計攻擊力都不以顏色分敵我：靠位置（對手在上、我方在下）與標籤區分即可 */
 .hpfill { height: 100%; background: linear-gradient(90deg,#64d36b,#2a9d4a); transition: width .4s; }
-.opponent .hpfill { background: linear-gradient(90deg,#e0634c,#a7331f); }
 .hpnum { font-size: 12px; color: #d9c79a; }
 .stat { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 2px 8px;
   background: #0e0b07; border-radius: 20px; border: 1px solid #4a3a1a; }
@@ -89,14 +88,12 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   justify-content: center; align-items: center; }
 .page { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .cardrow { display: flex; gap: 6px; justify-content: center; }
-/* 本回合合計攻擊力：輔助欄的主角，放大顯示；配色對齊血條（對手紅、我方綠） */
+/* 本回合合計攻擊力：輔助欄的主角，放大顯示。雙方同為主題金色，不以顏色分敵我 */
 .atk-total { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.1; }
 .atk-who { font-size: 11px; color: #a08a5a; }
-.atk-num { font-size: 32px; font-weight: 900; letter-spacing: -1px;
+.atk-num { font-size: 32px; font-weight: 900; letter-spacing: -1px; color: var(--gold);
   text-shadow: 0 2px 0 #000, 0 0 10px rgba(0,0,0,.55); }
 .atk-num.bump { display: inline-block; animation: bump .32s ease-out; }
-.atk-total.opp .atk-num { color: #e8775e; }
-.atk-total.you .atk-num { color: #7fd36b; }
 .combo { font-size: 11px; color: #ffcf6a; border: 1px solid var(--gold2); border-radius: 6px; padding: 0 4px; }
 .vs { font-weight: 900; color: var(--gold2); font-size: 22px; }
 .flip-in { animation: flipin .28s ease-out; }
