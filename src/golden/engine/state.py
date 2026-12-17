@@ -25,7 +25,7 @@ class PlayerState:
     hp: int
     heart: int = 0
 
-    # 牌組剩餘頁面（以 index 指向 deck.pages）；pool 的順序即「手牌」順序（開局 seeded 洗牌）
+    # 牌組剩餘頁面（以 index 指向 deck.pages）；不洗牌，順序即牌組順序，候選取剩餘前 3 頁
     pool: list[int] = field(default_factory=list)
 
     # 本回合開啟的頁面與其攻擊力（含修正）

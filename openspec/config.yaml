@@ -25,7 +25,8 @@ context: |
     SET效果(滿足條件的回合結束才發動,覆蓋舊SET)、屬性(雷/重力/格鬥/守護…)、
     幸運/不幸(隨機擇一效果)、金色化(+1攻擊、+4基本HP)。
   - 稀有度：Legend=彩, SR=桃紅, R=青綠, C=灰；星框=角色專用, 圓框=通用。
-  - 指定頁面：如 R7=放第7回合頁、FR=放最後一頁。
+  - 指定頁面：卡圖右下的 R6/R7 標記（僅見於 legend）。語意待定（第n回合限定 or 第n回合起），
+    見 design Open Questions；判定只在執行期、與牌組位置無關（design 決策 10）。
 
   技術慣例（鏡像 ../gash_card_battle）：
   - Python 3.12+、FastAPI+uvicorn；佈局 src/golden/{engine,npc,api}、paths.py、version.py。

@@ -59,7 +59,7 @@
       {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 7},
        "do": [{"type": "perN", "stat": "atk", "n": 2, "each": {"type": "heart", "op": "add", "value": 1, "of": "self"}}]}
     ],
-    "page_lock": null, "notes": null
+    "page_lock": null, "notes": "原卡 R6（暫不套用，見 TODO）。"
   },
   {
     "number": "01-038R", "name_ja": "ゴウ・バウレン", "color": "red", "atk": 20,

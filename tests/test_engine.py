@@ -179,6 +179,39 @@ def test_illegal_pick_rejected():
         submit_pick(g, 0, 999)  # 非候選
 
 
+# ---- 指定頁面（page_lock）----
+
+def _deck_with_lock_at(pos, lock, n=12):
+    """第 pos 頁鎖定 lock，其餘為無鎖填充頁。"""
+    pages = [page(card("f-L"), card("f-R")) for _ in range(n)]
+    locked = card("k-L")
+    object.__setattr__(locked, "page_lock", lock)
+    pages[pos] = page(locked, card("k-R"))
+    return Deck("locked", pages)
+
+
+@pytest.mark.parametrize("pos", [0, 6, 11])
+def test_page_lock_offered_at_its_round_whatever_the_deck_position(pos):
+    """指定頁面在它的回合提權進候選，與它排在牌組第幾頁無關。
+
+    這是「組牌期不驗證位置」的依據（見 design 決策 10）。
+    """
+    g = new_game(_deck_with_lock_at(pos, "R7"), vanilla_deck("b", 0), seed=3)
+    offered = []
+    for rnd in range(1, 11):
+        g.round = rnd
+        offered.append(pos in legal_picks(g, 0))
+    assert offered == [r == 7 for r in range(1, 11)]
+
+
+def test_page_lock_fr_means_final_round():
+    g = new_game(_deck_with_lock_at(3, "FR"), vanilla_deck("b", 0), seed=3)
+    g.round = 9
+    assert 3 not in legal_picks(g, 0)
+    g.round = 10
+    assert 3 in legal_picks(g, 0)
+
+
 def test_event_log_emitted():
     g = new_game(vanilla_deck("a", 10), vanilla_deck("b", 10), seed=11)
     submit_pick(g, 0, legal_picks(g, 0)[0])

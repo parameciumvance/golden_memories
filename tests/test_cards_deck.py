@@ -8,7 +8,7 @@ import pytest
 
 from golden.engine import cards as cards_mod
 from golden.engine.cards import CardDataError, card_from_dict, load_cards
-from golden.engine.deck import Deck, DeckError, Page, make_page, validate_deck
+from golden.engine.deck import DECK_PAGES, Deck, DeckError, Page, make_page, validate_deck
 
 
 def _card(number, color, atk=10, rarity="r", **kw):
@@ -116,16 +116,35 @@ def test_consecutive_bonus_only_for_native_pair():
     assert make_page("01-001L", "02-002R", db3).consecutive is False
 
 
-def test_page_lock_position_violation():
-    db = _db([_card("01-010L", "red"), _card("01-011R", "red"),            # filler pair, no lock
-              _card("01-001L", "red"), _card("01-002R", "red", page_lock="R7")])
+def _lock_db():
+    return _db([_card("01-010L", "red"), _card("01-011R", "red"),          # filler pair, no lock
+                _card("01-001L", "red"), _card("01-002R", "red", page_lock="R7"),
+                _card("01-003L", "red"), _card("01-004R", "red", page_lock="R7")])
+
+
+def test_page_lock_position_is_not_a_deck_rule():
+    """牌組位置 ≠ 打出的回合（抽牌是「剩餘前 3 頁選 1」），故指定頁面放哪一頁都合法。
+
+    規則只在 engine.legal_picks 判定（見 test_engine 的提權測試）。
+    """
+    db = _lock_db()
     filler = lambda: make_page("01-010L", "01-011R", db)
-    locked = make_page("01-001L", "01-002R", db)  # page_lock=R7
-    good = Deck("t", [filler() for _ in range(6)] + [locked] + [filler() for _ in range(3)])
-    # R7 放在 index 6（第7回合）→ 合法
-    assert not any("指定頁面" in e for e in validate_deck(good))
-    bad = Deck("t", [locked] + [filler() for _ in range(9)])
-    assert any("指定頁面" in e for e in validate_deck(bad))
+    locked = lambda: make_page("01-001L", "01-002R", db)  # page_lock=R7
+    for pos in (0, 6, 11):
+        pages = [filler() for _ in range(DECK_PAGES)]
+        pages[pos] = locked()
+        assert not any("指定頁面" in e for e in validate_deck(Deck("t", pages))), f"位置 {pos}"
+
+
+def test_page_lock_rejects_two_pages_on_the_same_round():
+    """同一指定回合只打得出一頁，第二頁在該回合之外會被候選過濾掉而成為死頁。"""
+    db = _lock_db()
+    filler = lambda: make_page("01-010L", "01-011R", db)
+    pages = [filler() for _ in range(DECK_PAGES)]
+    pages[2] = make_page("01-001L", "01-002R", db)   # R7
+    pages[9] = make_page("01-003L", "01-004R", db)   # 同樣 R7
+    errs = [e for e in validate_deck(Deck("t", pages)) if "指定頁面" in e]
+    assert len(errs) == 1 and "R7" in errs[0] and "死頁" in errs[0]
 
 
 def test_deck_must_be_fixed_twelve_pages():

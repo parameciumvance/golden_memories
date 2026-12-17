@@ -55,6 +55,10 @@ def _start_round(game: Game) -> None:
 
 
 def _lock_allows(lock: str | None, round_no: int) -> bool:
+    """指定頁面（R{n}=第 n 回合、FR=最後一回合）是否允許在本回合打出。
+
+    這裡是指定頁面規則的唯一判定處：牌組位置不參與（見 deck.py 與 design 決策 10）。
+    """
     if lock is None:
         return True
     if lock == "FR":
@@ -70,7 +74,8 @@ def legal_picks(game: Game, actor: int) -> list[int]:
         return []
     p = game.players[actor]
     legal = [idx for idx in p.pool if _lock_allows(p.deck.pages[idx].page_lock, game.round)]
-    # 若當回合有「必須放本回合」的指定頁（如 R{round}），優先把它放進候選
+    # 指定頁面在它的回合提權到候選最前面，跳過「剩餘前 3 頁」的視窗。
+    # 這正是牌組位置與指定頁面無關的原因：即使它排在牌組最後一頁，該回合也一定進候選。
     forced = [idx for idx in legal if p.deck.pages[idx].page_lock not in (None,)]
     ordered = forced + [idx for idx in legal if idx not in forced]
     return ordered[:CANDIDATES_PER_ROUND]
