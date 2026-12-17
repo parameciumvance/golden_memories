@@ -63,6 +63,24 @@ def test_020R_atk_diff_direct_damage():
     assert g2.players[1].hp == 180
 
 
+def test_020R_shield_minus_four_per_heart():
+    """心1につき相手の盾-4：心 3 → 盾 -12，且盾不會變成負數。"""
+    g = mkgame(heart=(3, 1), atk=(30, 10))
+    g.players[1].shield = 20
+    run_card(g, "01-020R")
+    assert g.players[1].shield == 20 - 12
+    # 盾不足以扣完 → 夾在 0，不得為負（否則攻擊傷害會超過攻擊力）
+    g2 = mkgame(heart=(3, 1), atk=(30, 10))
+    g2.players[1].shield = 5
+    run_card(g2, "01-020R")
+    assert g2.players[1].shield == 0
+    # 條件不成立（攻不高於對手）→ 盾不動
+    g3 = mkgame(heart=(3, 1), atk=(10, 30))
+    g3.players[1].shield = 20
+    run_card(g3, "01-020R")
+    assert g3.players[1].shield == 20
+
+
 def test_037L_atk_to_heart():
     g = mkgame(heart=(7, 1), atk=(8, 0))
     run_card(g, "01-037L")

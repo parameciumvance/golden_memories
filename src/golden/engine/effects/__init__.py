@@ -112,8 +112,11 @@ def _act_direct(game, actor, a):
 
 
 def _act_shield(game, actor, a):
+    """盾增減。value 可為負（如「相手の盾-4」）；盾不得為負，否則 _do_attack 的
+    max(0, atk - shield) 會讓傷害反而超過攻擊力。"""
     for i in _targets(game, actor, a.get("of", "self")):
-        game.players[i].shield += a["value"]
+        p = game.players[i]
+        p.shield = max(0, p.shield + a["value"])
 
 
 def _act_heal(game, actor, a):

@@ -43,10 +43,12 @@
     "effect_icon": null,
     "effects": [
       {"timing": "onUse", "cond": {"stat": "atk", "cmp": "self_gt_opp"},
-       "do": [{"type": "atkDiffDamage", "of": "opponent"}]}
+       "do": [{"type": "perN", "stat": "heart", "n": 1,
+               "each": {"type": "shield", "op": "add", "value": -4, "of": "opponent"}},
+              {"type": "atkDiffDamage", "of": "opponent"}]}
     ],
     "page_lock": null,
-    "notes": "原卡 R6（暫不套用）。首版僅實作『攻差直接傷害』；『心1につき相手の盾-4』部分未實作（待校正，見 design）。"
+    "notes": "原卡 R6 指定頁面（暫不套用，見 TODO）。"
   },
   {
     "number": "01-037L", "name_ja": "ゴウ・バウレン", "color": "red", "atk": 8,
