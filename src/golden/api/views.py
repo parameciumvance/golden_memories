@@ -39,7 +39,11 @@ def character_view(ch) -> dict:
         "name_ja": ch.name_ja,
         "name": character_table().get(ch.name_ja) or ch.name_ja,
         "partner_ja": ch.partner_ja,
+        "partner": character_table().get(ch.partner_ja) or ch.partner_ja,
         "base_hp": ch.base_hp,
+        # 頭像出處（卡號 + 卡圖上的比例區塊）；介面自行裁切，見 Character.avatar
+        "avatar": ch.avatar,
+        "partner_avatar": ch.partner_avatar,
     }
 
 

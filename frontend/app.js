@@ -14,6 +14,7 @@ const api = (path, opts) => fetch(path, opts).then(async (r) => {
 
 const PLAYER = 0, OPP = 1;
 let CARDS = {};  // 卡號 → 卡面資料（/api/meta 提供，公開遊戲資料）
+let HAS_ART = true;  // 卡圖是否安裝；沒有時頭像退回文字圓片
 
 const state = {
   matchId: null,
@@ -53,7 +54,8 @@ async function loadMeta() {
     }
   }
   if (meta.decks.length > 1) $("ai-deck").selectedIndex = 1;
-  $("start-hint").textContent = meta.assets_installed ? "" : "（未安裝卡圖，將以卡面文字呈現）";
+  HAS_ART = !!meta.assets_installed;
+  $("start-hint").textContent = HAS_ART ? "" : "（未安裝卡圖，將以卡面文字呈現）";
 }
 
 async function startMatch() {
@@ -194,25 +196,130 @@ function barHtml(side, b, idx) {
     <span class="stat shield ${b.shields[idx] ? "" : "off"}" id="shield-${side}">盾 ${b.shields[idx]}</span>
     <span class="stat set ${b.sets[idx] ? "" : "off"}" id="set-${side}">SET</span>
     <span class="firsttag ${isFirst ? "first" : "second"}">${isFirst ? "先攻" : "後攻"}</span>
-    ${skillsHtml(idx)}`;
+    ${avatarsHtml(idx)}`;
 }
 
-/* 掛在該方牌組上的角色能力（魔物側＋搭檔側各一）。滑鼠移上去看日文原文。 */
-function skillsHtml(idx) {
-  const snap = state.snapshot;
-  if (!snap) return "";
-  const view = idx === PLAYER ? snap.you : snap.opponent;
-  const skills = view?.skills || [];
-  if (!skills.length) return "";
-  return `<span class="skills">` + skills.map(sk =>
-    `<span class="stat skill" title="${esc(sk.name_ja)}：${esc(sk.text_ja)}">${esc(sk.name)}</span>`
-  ).join("") + `</span>`;
+/* 原作的做法：資訊列放魔物與搭檔兩個頭像，點下去才看能力（教學2「點擊角色頭像能確認角色效果」）。
+ * 頭像沒有獨立素材，是專用卡卡面角落星框裡的那張臉，故以卡圖裁切呈現（見 Character.avatar）。 */
+function avatarsHtml(idx) {
+  const view = idx === PLAYER ? state.snapshot?.you : state.snapshot?.opponent;
+  const ch = view?.character;
+  if (!ch) return "";
+  const slots = [
+    ["mamodo", ch.avatar, ch.name || ch.name_ja],
+    ["partner", ch.partner_avatar, ch.partner || ch.partner_ja],
+  ];
+  return `<span class="avatars">` + slots.map(([side, av, nm]) => {
+    if (!nm) return "";
+    const art = HAS_ART && av ? avatarStyle(av) : "";
+    return `<button type="button" class="avatar${art ? "" : " noart"}" style="${art}"
+      data-actor="${idx}" data-skillside="${side}"
+      title="${esc(nm)}　點擊看能力" aria-label="${esc(nm)}的角色能力"
+      ><span class="initial">${esc(nm.slice(0, 1))}</span></button>`;
+  }).join("") + `</span>`;
 }
+
+/* 把「卡圖的哪一塊」換成 CSS 背景定位。rect 是 0〜1 的比例，與卡圖解析度無關。 */
+function avatarStyle(av) {
+  const [x, y, w, h] = av.rect;
+  if (!(w > 0 && h > 0)) return "";
+  const px = w < 1 ? (x / (1 - w)) * 100 : 0;
+  const py = h < 1 ? (y / (1 - h)) * 100 : 0;
+  return `background-image:url(assets/cards/${encodeURIComponent(av.card)}.jpg);`
+       + `background-size:${(100 / w).toFixed(2)}% ${(100 / h).toFixed(2)}%;`
+       + `background-position:${px.toFixed(2)}% ${py.toFixed(2)}%;`;
+}
+
+// ---------- 角色能力浮層 ----------
+
+/* 浮層刻意掛在 <body> 上、絕對定位：資訊列是固定高度的區域，能力不能把它撐開。
+ * 也因此 renderBars() 重繪資訊列時浮層不會被清掉，只需重新對位。 */
+let popFor = null;   // 目前展開的頭像識別 `${actor}:${side}`，再點一次就收起
+
+function skillPop() {
+  let el = $("skillpop");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "skillpop";
+    el.className = "skillpop";
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
+function hideSkillPop() {
+  popFor = null;
+  const el = $("skillpop");
+  if (el) el.classList.remove("show");
+  for (const b of document.querySelectorAll(".avatar.open")) b.classList.remove("open");
+}
+
+function showSkillPop(btn) {
+  const actor = Number(btn.dataset.actor);
+  const side = btn.dataset.skillside;
+  const key = `${actor}:${side}`;
+  if (popFor === key) { hideSkillPop(); return; }
+  hideSkillPop();
+
+  const view = actor === PLAYER ? state.snapshot?.you : state.snapshot?.opponent;
+  const ch = view?.character;
+  const owner = side === "mamodo" ? (ch?.name || ch?.name_ja) : (ch?.partner || ch?.partner_ja);
+  const mine = (view?.skills || []).filter((sk) => sk.side === side);
+
+  const body = mine.length
+    ? mine.map((sk) => `<div class="sk">
+        <div class="sk-name">${esc(sk.name)}<span class="sk-ja">${esc(sk.name_ja)}</span></div>
+        <div class="sk-text">${esc(sk.text || "")}</div>
+        <div class="sk-ja-text">${esc(sk.text_ja)}</div>
+      </div>`).join("")
+    : `<div class="sk-none">這一側沒有掛能力</div>`;
+
+  const el = skillPop();
+  el.innerHTML = `<div class="sk-owner">${esc(owner || "")}</div>${body}`;
+  el.classList.add("show");
+  btn.classList.add("open");
+  popFor = key;
+  placeSkillPop(btn);
+}
+
+/* 對準頭像，但夾在視窗內，避免貼邊時被切掉。 */
+function placeSkillPop(btn) {
+  const el = $("skillpop");
+  if (!el || !btn) return;
+  const r = btn.getBoundingClientRect();
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const margin = 8;
+  let left = r.left + r.width / 2 - w / 2;
+  left = Math.max(margin, Math.min(left, window.innerWidth - w - margin));
+  // 預設放在頭像下方；下方空間不夠就翻到上方
+  let top = r.bottom + 6;
+  if (top + h > window.innerHeight - margin) top = Math.max(margin, r.top - h - 6);
+  el.style.left = `${Math.round(left + window.scrollX)}px`;
+  el.style.top = `${Math.round(top + window.scrollY)}px`;
+}
+
+function currentPopButton() {
+  if (!popFor) return null;
+  const [actor, side] = popFor.split(":");
+  return document.querySelector(`.avatar[data-actor="${actor}"][data-skillside="${side}"]`);
+}
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest?.(".avatar");
+  if (btn) { showSkillPop(btn); return; }
+  if (!e.target.closest?.("#skillpop")) hideSkillPop();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideSkillPop(); });
+window.addEventListener("resize", () => placeSkillPop(currentPopButton()));
 
 function renderBars() {
   const b = state.board;
   $("opp-bar").innerHTML = barHtml("opp", b, OPP);
   $("you-bar").innerHTML = barHtml("you", b, PLAYER);
+  // 資訊列整段重繪會換掉頭像元素：把展開中的那顆標記回去，浮層本身不受影響。
+  const btn = currentPopButton();
+  if (popFor && !btn) hideSkillPop();
+  else if (btn) { btn.classList.add("open"); placeSkillPop(btn); }
 }
 
 /* 把某欄位的變化套到畫面，並在數值變動時給視覺反饋 */

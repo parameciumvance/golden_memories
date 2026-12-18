@@ -69,9 +69,31 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .stat.shield { color: #9ad36b; }
 .stat.set { color: #e8b84b; }
 .stat.off { opacity: .28; }
-/* 角色能力：掛在牌組上的魔物側／搭檔側各一，整場有效，故與回合數值分開一組並低調呈現 */
-.stat.skill { color: #c9a3f0; border-style: dashed; cursor: help; }
-.skills { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+/* 角色頭像：魔物＋搭檔各一，點擊看該側能力（原作教學2 的做法）。
+ * 頭像是卡圖上星框那一塊，以 background-position 裁切，故不需要獨立素材。 */
+.avatars { display: inline-flex; gap: 6px; flex: 0 0 auto; }
+.avatar { width: 34px; height: 34px; padding: 0; border-radius: 50%;
+  border: 2px solid #4a3a1a; background-color: #0e0b07; background-repeat: no-repeat;
+  cursor: pointer; overflow: hidden; position: relative; transition: border-color .15s, transform .15s; }
+.avatar:hover, .avatar:focus-visible { border-color: var(--gold2); transform: scale(1.08); outline: none; }
+.avatar.open { border-color: #c9a3f0; box-shadow: 0 0 0 2px rgba(201,163,240,.35); }
+/* 有卡圖時背景蓋住首字；沒卡圖就看得到它 */
+.avatar .initial { position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 15px; font-weight: 800; color: #d9c79a; }
+.avatar:not(.noart) .initial { display: none; }
+
+/* 能力浮層：掛在 body 上絕對定位，資訊列的固定高度不會被撐開 */
+.skillpop { position: absolute; z-index: 60; display: none; width: 290px; max-width: calc(100vw - 16px);
+  padding: 10px 12px; border-radius: 10px; background: #15100a;
+  border: 1px solid #c9a3f0; box-shadow: 0 8px 26px rgba(0,0,0,.6); }
+.skillpop.show { display: block; }
+.sk-owner { font-weight: 800; color: #c9a3f0; margin-bottom: 6px; }
+.sk + .sk { margin-top: 10px; border-top: 1px solid #3a2e1a; padding-top: 8px; }
+.sk-name { font-weight: 700; font-size: 14px; color: #e8d9b0; }
+.sk-ja { font-weight: 400; font-size: 12px; color: #9b8a63; margin-left: 6px; }
+.sk-text { font-size: 13px; color: #d9c79a; margin-top: 3px; }
+.sk-ja-text { font-size: 12px; color: #8d7a52; margin-top: 2px; }
+.sk-none { font-size: 13px; color: #8d7a52; }
 .stat.bump { animation: bump .32s ease-out; }
 @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.4); } 100% { transform: scale(1); } }
 #hpnum-you.bump, #hpnum-opp.bump { display: inline-block; animation: bump .32s ease-out; color: #8fe08f; }

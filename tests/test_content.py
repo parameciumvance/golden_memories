@@ -94,6 +94,42 @@ def test_character_names_have_translations():
     assert not missing, f"角色未列入譯名表：{missing}"
 
 
+def test_every_character_has_both_avatars():
+    """每位角色 SHALL 有魔物側與搭檔側兩個頭像出處，且都指向自己的專用卡。
+
+    原作沒有獨立的頭像素材，頭像就是專用卡角落星框裡的那張臉，所以頭像出處
+    必然是一張該角色的專用卡（見 Character.avatar）。指到別人的卡就是資料錯誤。
+    """
+    cards = card_db()
+    for ch in character_db().values():
+        for field in ("avatar", "partner_avatar"):
+            av = getattr(ch, field)
+            assert av, f"{ch.id} 缺少 {field}"
+            card = cards.get(av["card"])
+            assert card, f"{ch.id}.{field} 指向不存在的卡 {av['card']}"
+            assert card.exclusive and card.character == ch.name_ja, (
+                f"{ch.id}.{field} 指向 {av['card']}，那不是 {ch.name_ja} 的專用卡")
+            x, y, w, h = av["rect"]
+            assert 0 <= x and 0 <= y and w > 0 and h > 0 and x + w <= 1 and y + h <= 1
+
+
+def test_the_two_avatars_of_a_character_differ():
+    """魔物與搭檔 SHALL 取自不同的卡：原生搭檔是一對 L/R 卡，各畫一個人。"""
+    for ch in character_db().values():
+        assert ch.avatar["card"] != ch.partner_avatar["card"], (
+            f"{ch.id} 的兩個頭像取自同一張卡，其中一個必定是錯的")
+
+
+def test_character_view_exposes_avatars():
+    """介面 SHALL 取得到頭像出處與搭檔譯名，否則資訊列畫不出頭像。"""
+    from golden.api.views import character_view
+    for ch in character_db().values():
+        view = character_view(ch)
+        assert view["avatar"] == ch.avatar
+        assert view["partner_avatar"] == ch.partner_avatar
+        assert view["partner"], f"{ch.id} 的搭檔沒有可顯示的名字"
+
+
 def test_preset_decks_equip_one_skill_per_side():
     """每套預設牌組 SHALL 魔物側與搭檔側各掛一個該角色的已實作能力。"""
     for name in list_decks():

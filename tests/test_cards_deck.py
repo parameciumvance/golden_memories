@@ -192,6 +192,42 @@ def test_deck_must_be_fixed_twelve_pages():
     assert not validate_deck(_deck([page() for _ in range(12)]))                      # 恰 12 合法
 
 
+# ---- 角色頭像出處 ----
+
+@pytest.mark.parametrize("rect", [
+    [0.5, 0.5, 0.6, 0.1],    # x + w 超出卡圖右緣
+    [0.5, 0.9, 0.1, 0.2],    # y + h 超出卡圖下緣
+    [0.5, 0.5, 0.0, 0.1],    # 寬度 0
+    [-0.1, 0.5, 0.1, 0.1],   # 負座標
+    [0.5, 0.5, 0.1],         # 長度不足 4
+])
+def test_avatar_rect_outside_the_card_is_a_data_error(rect):
+    """頭像的 rect SHALL 是落在卡圖內的比例值；資料錯了要當場報。
+
+    放過去只會讓介面默默顯示一塊錯的卡圖，比壞掉還難發現。
+    """
+    from golden.engine.characters import CharacterDataError, character_from_dict
+    d = {"id": "t", "name_ja": "テスト", "base_hp": 100,
+         "avatar": {"card": "01-001L", "rect": rect}}
+    with pytest.raises(CharacterDataError):
+        character_from_dict(d)
+
+
+def test_avatar_without_a_card_is_a_data_error():
+    from golden.engine.characters import CharacterDataError, character_from_dict
+    d = {"id": "t", "name_ja": "テスト", "base_hp": 100,
+         "avatar": {"rect": [0.1, 0.1, 0.1, 0.1]}}
+    with pytest.raises(CharacterDataError):
+        character_from_dict(d)
+
+
+def test_character_without_avatars_still_loads():
+    """頭像是呈現用的，不是規則的一部分：沒有頭像的角色仍 SHALL 可載入。"""
+    from golden.engine.characters import character_from_dict
+    ch = character_from_dict({"id": "t", "name_ja": "テスト", "base_hp": 100})
+    assert ch.avatar is None and ch.partner_avatar is None
+
+
 # ---- 角色與基本 HP ----
 
 def _char_db():

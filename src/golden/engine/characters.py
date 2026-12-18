@@ -58,6 +58,11 @@ class Character:
     base_hp: int               # 角色基本 HP（牌組初始 HP 的底）
     partner_ja: str | None = None   # 書之持有者（供介面顯示，不影響規則）
     skills: tuple = ()              # tuple[Skill, ...]，兩側混在一起，以 side 區分
+    # 頭像出處：原作沒有獨立的頭像素材，頭像就是專用卡卡面角落星框裡的那張臉。
+    # 因此記成「哪張卡的哪一塊」：{"card": 卡號, "rect": [x, y, w, h]}，
+    # rect 是相對卡圖寬高的比例（0〜1），與卡圖解析度無關，介面據此裁切顯示。
+    avatar: dict | None = None          # 魔物側
+    partner_avatar: dict | None = None  # 搭檔側
     notes: str | None = None
 
     def skills_of(self, side: str) -> tuple:
@@ -91,6 +96,21 @@ def skill_from_dict(d: dict, owner_default: str) -> Skill:
     )
 
 
+def _avatar_from_dict(a: dict | None, cid: str, field: str) -> dict | None:
+    """驗證頭像出處。資料錯了要當場報，不能讓介面默默顯示一塊錯的卡圖。"""
+    if a is None:
+        return None
+    card = a.get("card")
+    rect = a.get("rect")
+    if not card or not isinstance(rect, (list, tuple)) or len(rect) != 4:
+        raise CharacterDataError(f"{cid}.{field}: 需要 card 與長度 4 的 rect，得到 {a!r}")
+    rect = [float(v) for v in rect]
+    x, y, w, h = rect
+    if not (0 <= x < 1 and 0 <= y < 1 and 0 < w <= 1 and 0 < h <= 1 and x + w <= 1 and y + h <= 1):
+        raise CharacterDataError(f"{cid}.{field}: rect 必須是落在卡圖內的比例值，得到 {rect!r}")
+    return {"card": card, "rect": rect}
+
+
 def character_from_dict(d: dict) -> Character:
     missing = [k for k in REQUIRED_FIELDS if k not in d or d[k] is None]
     if missing:
@@ -112,6 +132,8 @@ def character_from_dict(d: dict) -> Character:
         base_hp=d["base_hp"],
         partner_ja=d.get("partner_ja"),
         skills=tuple(skills),
+        avatar=_avatar_from_dict(d.get("avatar"), d["id"], "avatar"),
+        partner_avatar=_avatar_from_dict(d.get("partner_avatar"), d["id"], "partner_avatar"),
         notes=d.get("notes"),
     )
 
