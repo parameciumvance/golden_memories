@@ -20,7 +20,7 @@ from ..engine.state import GAME_OVER
 from .. import npc
 from ..paths import frontend_dir, resolve_assets
 from ..version import app_version
-from .views import catalog, snapshot
+from .views import catalog, character_view, snapshot
 
 mimetypes.add_type("image/webp", ".webp")
 
@@ -42,8 +42,8 @@ AI = 1
 
 
 class NewMatch(BaseModel):
-    deck: str = "raikou"
-    opponent_deck: str = "shugo"
+    deck: str = "gash"
+    opponent_deck: str = "tio"
     seed: int | None = None
 
 
@@ -82,7 +82,13 @@ def _deck_list() -> list[dict]:
             d = load_deck(name)
         except (DeckError, OSError):
             continue
-        out.append({"id": name, "name": d.name, "pages": len(d.pages), "hp": d.base_hp})
+        out.append({
+            "id": name,
+            "name": d.name,
+            "character": character_view(d.character),
+            "pages": len(d.pages),
+            "hp": d.base_hp,
+        })
     return out
 
 

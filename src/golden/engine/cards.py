@@ -18,12 +18,12 @@ RARITIES = ("legend", "sr", "r", "c")
 # 卡號尾碼 = 該卡在見開き中的固定位置：L 只能放左頁、R 只能放右頁（見 specs/card-model）。
 SIDES = ("L", "R")
 
-# 稀有度基本 HP 貢獻（見 openspec design 決策 5：初始 HP 以教學畫面 180-220 量級校準）。
-# 每張卡依稀有度提供基本 HP，一副牌組初始 HP = 各卡貢獻總和(+金色化)。
-# 一副 ~12 頁(24 張)約落在 170-220，符合教學畫面的 182 / 222。
-RARITY_BASE_HP = {"legend": 10, "sr": 9, "r": 8, "c": 7}
-GOLDEN_HP_BONUS = 4   # 金色化：基本 HP +4
+# 基本 HP 屬於**角色**而非卡片（見 engine/characters.py、design 決策 11）：
+# 牌組初始 HP = 角色基本 HP + 金色化加成，卡片本身不提供基本 HP。
+GOLDEN_HP_BONUS = 4   # 金色化：每張金色化卡讓持有方基本 HP +4
 GOLDEN_ATK_BONUS = 1  # 金色化：攻擊力 +1
+# 本復刻拿掉練級要素 → 所有卡固定金色化（使用者 2026-12-18 拍板）。
+GOLDEN_BY_DEFAULT = True
 
 
 class CardDataError(ValueError):
@@ -38,13 +38,15 @@ class Card:
     atk: int                 # 基礎攻擊力（未含金色化）
     rarity: str              # legend | sr | r | c
     exclusive: bool          # True=星框角色專用，False=圓框通用
+    # 所屬角色（日文名）。exclusive=True 時決定這張卡只能進哪位角色的牌組；
+    # exclusive=False 的通用卡即使標了角色也只是卡面出場人物，不限制牌組。
     character: str | None
     attribute: str | None    # 雷 | 重力 | 格鬥 | 守護 | ... | None
     effect_ja: str           # 權威效果文
     effect_icon: str | None
     effects: tuple = field(default=())  # 效果 DSL（list[dict]）
     page_lock: str | None = None        # "R7" | "FR" | None（指定頁面）
-    golden: bool = False
+    golden: bool = GOLDEN_BY_DEFAULT
     notes: str | None = None
 
     @property
@@ -54,9 +56,9 @@ class Card:
         return s if s in SIDES else None
 
     @property
-    def base_hp(self) -> int:
-        hp = RARITY_BASE_HP.get(self.rarity, 12)
-        return hp + (GOLDEN_HP_BONUS if self.golden else 0)
+    def hp_bonus(self) -> int:
+        """這張卡對持有方基本 HP 的貢獻：只有金色化加成，沒有稀有度基本值。"""
+        return GOLDEN_HP_BONUS if self.golden else 0
 
     @property
     def effective_atk(self) -> int:
@@ -94,7 +96,7 @@ def card_from_dict(d: dict) -> Card:
         effect_icon=d.get("effect_icon"),
         effects=tuple(d.get("effects", ())),
         page_lock=d.get("page_lock"),
-        golden=bool(d.get("golden", False)),
+        golden=bool(d.get("golden", GOLDEN_BY_DEFAULT)),
         notes=d.get("notes"),
     )
 

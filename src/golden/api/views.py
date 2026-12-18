@@ -27,6 +27,22 @@ def attr_table() -> dict:
     return _i18n().get("_attributes", {})
 
 
+def character_table() -> dict:
+    """角色譯名表：日文角色名 → 繁中譯名（cards.zh-TW.json 的保留鍵 `_characters`）。"""
+    return _i18n().get("_characters", {})
+
+
+def character_view(ch) -> dict:
+    """角色卡面資料（供牌組選單與對戰畫面顯示；base_hp 不含金色化加成）。"""
+    return {
+        "id": ch.id,
+        "name_ja": ch.name_ja,
+        "name": character_table().get(ch.name_ja) or ch.name_ja,
+        "partner_ja": ch.partner_ja,
+        "base_hp": ch.base_hp,
+    }
+
+
 def attr_zh(attribute: str | None) -> str | None:
     """屬性中譯：日文原值（如「格闘」）→ 繁中（「格鬥」）。查無對應時原樣回傳。"""
     if not attribute:
@@ -75,6 +91,7 @@ def _self_view(game: Game, idx: int) -> dict:
     return {
         "index": idx,
         "name": p.name,
+        "character": character_view(p.deck.character),
         "hp": p.hp,
         "heart": p.heart,
         "shield": p.shield,
@@ -90,6 +107,7 @@ def _opponent_view(game: Game, idx: int) -> dict:
     return {
         "index": idx,
         "name": p.name,
+        "character": character_view(p.deck.character),
         "hp": p.hp,
         "heart": p.heart,
         "shield": p.shield,

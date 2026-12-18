@@ -46,7 +46,8 @@ async function loadMeta() {
     for (const d of meta.decks) {
       const o = document.createElement("option");
       o.value = d.id;
-      o.textContent = `${d.name}（${d.pages}頁 · HP${d.hp}）`;
+      const who = d.character ? `${d.character.name}・` : "";
+      o.textContent = `${d.name}（${who}${d.pages}頁 · HP${d.hp}）`;
       sel.appendChild(o);
     }
   }

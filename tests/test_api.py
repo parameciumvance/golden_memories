@@ -10,7 +10,7 @@ client = TestClient(app)
 
 
 def _new():
-    r = client.post("/api/new", json={"deck": "raikou", "opponent_deck": "shugo", "seed": 1})
+    r = client.post("/api/new", json={"deck": "gash", "opponent_deck": "tio", "seed": 1})
     assert r.status_code == 200, r.text
     return r.json()
 

@@ -1,0 +1,42 @@
+[
+  {
+    "id": "gash",
+    "name_ja": "ガッシュ",
+    "partner_ja": "高嶺清麿",
+    "base_hp": 150,
+    "skill": null,
+    "notes": "特殊能力待轉錄（參考資料夾 SKILL/）。"
+  },
+  {
+    "id": "brago",
+    "name_ja": "ブラゴ",
+    "partner_ja": "シェリー",
+    "base_hp": 150,
+    "skill": null,
+    "notes": "特殊能力待轉錄（參考資料夾 SKILL/）。"
+  },
+  {
+    "id": "wonrei",
+    "name_ja": "ウォンレイ",
+    "partner_ja": "リィエン",
+    "base_hp": 150,
+    "skill": null,
+    "notes": "特殊能力待轉錄（參考資料夾 SKILL/）。"
+  },
+  {
+    "id": "tio",
+    "name_ja": "ティオ",
+    "partner_ja": "ココ",
+    "base_hp": 100,
+    "skill": null,
+    "notes": "特殊能力待轉錄（參考資料夾 SKILL/）。"
+  },
+  {
+    "id": "kyanchome",
+    "name_ja": "キャンチョメ",
+    "partner_ja": "フォルゴレ",
+    "base_hp": 100,
+    "skill": null,
+    "notes": "特殊能力待轉錄（參考資料夾 SKILL/）。"
+  }
+]

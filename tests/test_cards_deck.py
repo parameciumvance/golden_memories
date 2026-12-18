@@ -8,8 +8,12 @@ import pytest
 
 from golden.engine import cards as cards_mod
 from golden.engine.cards import CardDataError, card_from_dict, load_cards
+from golden.engine.characters import Character
 from golden.engine.deck import (DECK_PAGES, Deck, DeckError, Page, draw_round_of, make_page,
                                 required_index_for, validate_deck)
+
+# 測試用角色：基本 HP 100，與真實角色表解耦。
+TEST_CHAR = Character(id="t", name_ja="テスト", base_hp=100)
 
 
 def _card(number, color, atk=10, rarity="r", **kw):
@@ -19,6 +23,10 @@ def _card(number, color, atk=10, rarity="r", **kw):
 
 def _db(cards):
     return {c["number"]: card_from_dict(c) for c in cards}
+
+
+def _deck(pages, name="t", character=TEST_CHAR):
+    return Deck(name, pages, character)
 
 
 # ---- schema ----
@@ -43,10 +51,22 @@ def test_card_number_must_declare_side():
     assert card_from_dict(_card("01-002R", "red")).side == "R"
 
 
+def test_cards_are_golden_by_default():
+    """本復刻拿掉練級要素 → 卡片資料沒寫 golden 時即視為金色化（使用者 2026-12-18 拍板）。"""
+    assert cards_mod.GOLDEN_BY_DEFAULT is True
+    c = card_from_dict(_card("01-001L", "red", atk=10, rarity="legend"))
+    assert c.golden is True
+
+
 def test_golden_bonus():
-    c = card_from_dict(_card("01-001L", "red", atk=10, rarity="legend", golden=True))
-    assert c.effective_atk == 11      # +1
-    assert c.base_hp == cards_mod.RARITY_BASE_HP["legend"] + 4
+    """金色化＝攻擊 +1、對持有方基本 HP +4；基本 HP 本身屬於角色，卡片不提供。"""
+    gold = card_from_dict(_card("01-001L", "red", atk=10, rarity="legend", golden=True))
+    assert gold.effective_atk == 11                       # +1
+    assert gold.hp_bonus == cards_mod.GOLDEN_HP_BONUS     # +4
+    plain = card_from_dict(_card("01-001L", "red", atk=10, rarity="legend", golden=False))
+    assert plain.effective_atk == 10
+    assert plain.hp_bonus == 0
+    assert not hasattr(plain, "base_hp")                  # 稀有度不再貢獻基本 HP
 
 
 def test_load_cards_rejects_duplicates(tmp_path):
@@ -68,7 +88,7 @@ def test_same_color_page_accepted():
 def test_mixed_color_page_flagged_by_validation():
     db = _db([_card("01-001L", "red"), _card("01-002R", "blue")])
     page = Page(db["01-001L"], db["01-002R"])
-    deck = Deck("t", [page] * 10)
+    deck = _deck([page] * 10)
     errs = validate_deck(deck)
     assert any("顏色不一致" in e for e in errs)
 
@@ -78,26 +98,26 @@ def test_swapped_sides_flagged_by_validation():
     db = _db([_card("01-001L", "red"), _card("01-002R", "red")])
     ok = Page(db["01-001L"], db["01-002R"])
     assert ok.side_ok is True
-    assert not any("左右位置" in e for e in validate_deck(Deck("t", [ok] * 12)))
+    assert not any("左右位置" in e for e in validate_deck(_deck([ok] * 12)))
 
     swapped = Page(db["01-002R"], db["01-001L"])          # R 在左、L 在右
     assert swapped.side_ok is False
-    assert any("左右位置" in e for e in validate_deck(Deck("t", [swapped] * 12)))
+    assert any("左右位置" in e for e in validate_deck(_deck([swapped] * 12)))
 
     two_lefts = Page(db["01-001L"], db["01-001L"])        # 右頁放了 L 卡
-    assert any("左右位置" in e for e in validate_deck(Deck("t", [two_lefts] * 12)))
+    assert any("左右位置" in e for e in validate_deck(_deck([two_lefts] * 12)))
 
 
 def test_consecutive_bonus():
     db = _db([_card("01-001L", "red", atk=10), _card("01-002R", "red", atk=10)])
     page = make_page("01-001L", "01-002R", db)
     assert page.consecutive is True
-    assert page.base_atk == 22  # 10+10+2
+    assert page.base_atk == 24  # (10+1)+(10+1)+2，兩張卡都金色化
 
     db2 = _db([_card("01-001L", "red", atk=10), _card("01-050R", "red", atk=10)])
     page2 = make_page("01-001L", "01-050R", db2)
     assert page2.consecutive is False
-    assert page2.base_atk == 20
+    assert page2.base_atk == 22
 
 
 def test_consecutive_bonus_only_for_native_pair():
@@ -106,11 +126,11 @@ def test_consecutive_bonus_only_for_native_pair():
               _card("01-094R", "blue", atk=10)])
     native = make_page("01-093L", "01-094R", db)          # 093L 的原生搭檔
     assert native.consecutive is True
-    assert native.base_atk == 22
+    assert native.base_atk == 24
 
     reversed_pair = make_page("01-093L", "01-092R", db)   # 數字差 1 但方向相反
     assert reversed_pair.consecutive is False
-    assert reversed_pair.base_atk == 20
+    assert reversed_pair.base_atk == 22
 
     # 跨彈不算（同數字但不同彈號）
     db3 = _db([_card("01-001L", "red", atk=10), _card("02-002R", "red", atk=10)])
@@ -144,12 +164,12 @@ def test_page_lock_checked_at_deck_build():
 
     good = [filler() for _ in range(DECK_PAGES)]
     good[8] = locked()                                     # 第 9 對頁 → 第 7 回合抽到
-    assert not any("指定頁面" in e for e in validate_deck(Deck("t", good)))
+    assert not any("指定頁面" in e for e in validate_deck(_deck(good)))
 
     for wrong in (0, 6, 11):                               # 含舊實作誤判為合法的 index 6
         pages = [filler() for _ in range(DECK_PAGES)]
         pages[wrong] = locked()
-        errs = [e for e in validate_deck(Deck("t", pages)) if "指定頁面" in e]
+        errs = [e for e in validate_deck(_deck(pages)) if "指定頁面" in e]
         assert len(errs) == 1 and "第 9 對頁" in errs[0], f"位置 {wrong}: {errs}"
 
 
@@ -160,16 +180,72 @@ def test_page_lock_two_pages_cannot_share_a_round():
     pages = [filler() for _ in range(DECK_PAGES)]
     pages[8] = make_page("01-001L", "01-002R", db)   # R7，位置正確
     pages[2] = make_page("01-003L", "01-004R", db)   # 同樣 R7，位置必然錯
-    errs = [e for e in validate_deck(Deck("t", pages)) if "指定頁面" in e]
+    errs = [e for e in validate_deck(_deck(pages)) if "指定頁面" in e]
     assert len(errs) == 1 and "第 3 對頁" in errs[0]
 
 
 def test_deck_must_be_fixed_twelve_pages():
     db = _db([_card("01-001L", "red"), _card("01-002R", "red")])
     page = lambda: make_page("01-001L", "01-002R", db)
-    assert any("12" in e for e in validate_deck(Deck("t", [page() for _ in range(5)])))   # 過短
-    assert any("12" in e for e in validate_deck(Deck("t", [page() for _ in range(15)])))  # 過長
-    assert not validate_deck(Deck("t", [page() for _ in range(12)]))                      # 恰 12 合法
+    assert any("12" in e for e in validate_deck(_deck([page() for _ in range(5)])))   # 過短
+    assert any("12" in e for e in validate_deck(_deck([page() for _ in range(15)])))  # 過長
+    assert not validate_deck(_deck([page() for _ in range(12)]))                      # 恰 12 合法
+
+
+# ---- 角色與基本 HP ----
+
+def _char_db():
+    """一張星框（角色專用）卡 + 一張圓框（通用）卡，兩者可組成合法頁面。"""
+    return _db([_card("01-001L", "red", exclusive=True, character="テスト"),
+                _card("01-002R", "red", exclusive=False),
+                _card("01-003L", "red", exclusive=True, character="よその子"),
+                _card("01-004R", "red", exclusive=True)])   # 專用卻沒標角色 → 資料錯
+
+
+def test_deck_base_hp_is_character_hp_plus_golden():
+    """初始 HP = 角色基本 HP + 每張金色化卡 +4；卡片本身不提供基本 HP。"""
+    db = _db([_card("01-001L", "red"), _card("01-002R", "red")])      # 兩張都預設金色化
+    pages = [make_page("01-001L", "01-002R", db) for _ in range(DECK_PAGES)]
+    deck = _deck(pages)
+    assert deck.base_hp == 100 + cards_mod.GOLDEN_HP_BONUS * 2 * DECK_PAGES   # 100 + 96
+
+    lean = Character(id="t2", name_ja="テスト2", base_hp=150)
+    assert _deck(pages, character=lean).base_hp == 150 + 96
+
+
+def test_exclusive_card_only_fits_its_own_character():
+    db = _char_db()
+    mine = make_page("01-001L", "01-002R", db)                  # テスト 專用 + 通用
+    assert not validate_deck(_deck([mine] * DECK_PAGES))
+
+    theirs = make_page("01-003L", "01-002R", db)                # よその子 專用
+    errs = validate_deck(_deck([theirs] * DECK_PAGES))
+    assert len(errs) == DECK_PAGES
+    assert "よその子 的專用卡" in errs[0] and "テスト 的牌組" in errs[0]
+
+
+def test_generic_cards_fit_any_character():
+    """圓框通用卡不限角色，即使卡面標了出場人物。"""
+    db = _db([_card("01-005L", "red", exclusive=False, character="よその子"),
+              _card("01-002R", "red", exclusive=False)])
+    page = make_page("01-005L", "01-002R", db)
+    assert not validate_deck(_deck([page] * DECK_PAGES))
+
+
+def test_exclusive_card_without_character_is_a_data_error():
+    db = _char_db()
+    page = make_page("01-001L", "01-004R", db)                  # 004R 專用卻未標角色
+    errs = validate_deck(_deck([page] * DECK_PAGES))
+    assert len(errs) == DECK_PAGES
+    assert all("未標示所屬角色" in e for e in errs)
+
+
+def test_load_deck_requires_a_character(tmp_path):
+    p = tmp_path / "x.json"
+    p.write_text(json.dumps({"name": "x", "pages": []}), encoding="utf-8")
+    with pytest.raises(DeckError):
+        from golden.engine.deck import load_deck
+        load_deck("x", p)
 
 
 def test_make_page_unknown_card():

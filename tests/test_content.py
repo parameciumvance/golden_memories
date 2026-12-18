@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from golden.engine.cards import Card, card_db
+from golden.engine.cards import GOLDEN_HP_BONUS, Card, card_db
+from golden.engine.characters import Character, character_db
 from golden.engine.deck import (
     CANDIDATES_PER_ROUND, DECK_PAGES, MAX_ROUNDS, Deck, Page,
     list_decks, load_deck, validate_deck,
 )
 from golden.engine.engine import legal_picks, new_game, submit_pick
-from golden.api.views import attr_table, attr_zh, card_view
+from golden.api.views import attr_table, attr_zh, card_view, character_table
 
 
 def _all_action_types(card):
@@ -49,6 +50,35 @@ def test_preset_decks_exist_and_valid():
         deck = load_deck(name)
         errs = validate_deck(deck)
         assert not errs, f"牌組 {name} 不合法：{errs}"
+
+
+def test_every_character_has_a_preset_deck():
+    """每位角色 SHALL 有一套可直接對戰的預設牌組（且 HP 來自角色）。"""
+    by_char = {load_deck(n).character.id: n for n in list_decks()}
+    assert set(by_char) == set(character_db()), f"角色與預設牌組未對齊：{by_char}"
+    for cid, name in by_char.items():
+        deck = load_deck(name)
+        assert deck.base_hp == character_db()[cid].base_hp + GOLDEN_HP_BONUS * 2 * DECK_PAGES
+
+
+def test_exclusive_cards_name_a_known_character():
+    """星框卡 SHALL 標示所屬角色，且該角色 SHALL 在角色表中。"""
+    known = {ch.name_ja for ch in character_db().values()}
+    for card in card_db().values():
+        if not card.exclusive:
+            continue
+        assert card.character, f"{card.number} 是角色專用卡卻未標示所屬角色"
+        assert card.character in known, f"{card.number} 的角色 {card.character} 不在角色表"
+
+
+def test_character_names_have_translations():
+    """角色表與卡面出場人物 SHALL 都有繁中譯名（cards.zh-TW.json 的 `_characters`）。"""
+    table = character_table()
+    used = {ch.name_ja for ch in character_db().values()}
+    used |= {ch.partner_ja for ch in character_db().values() if ch.partner_ja}
+    used |= {c.character for c in card_db().values() if c.character}
+    missing = sorted(n for n in used if n not in table)
+    assert not missing, f"角色未列入譯名表：{missing}"
 
 
 def test_decks_are_fixed_twelve_pages():
@@ -93,7 +123,8 @@ def _vanilla_deck(name):
         return Card(number=no, name_ja="v", color="red", atk=0, rarity="c",
                     exclusive=False, character=None, attribute=None, effect_ja="", effect_icon=None)
     page = Page(c("V-L"), c("V-R"))   # 左頁 L 卡、右頁 R 卡（卡號尾碼決定位置）
-    return Deck(name, [page for _ in range(DECK_PAGES)])
+    return Deck(name, [page for _ in range(DECK_PAGES)],
+                Character(id="t", name_ja="テスト", base_hp=100))
 
 
 def test_three_candidates_maintained_all_ten_rounds():

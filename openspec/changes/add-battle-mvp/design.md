@@ -63,7 +63,7 @@ Dockerfile, docker-compose.yml, .github/workflows/{test,deploy}.yml
 
 ### 決策 4：卡片資料 schema（鏡像 gash 欄位，加 Golden Memories 專屬欄位）
 
-`data/cards.json` 為卡物件陣列，每物件：`number`(如 `01-002R`)、`name_ja`、`color`(red/blue，由尾碼 L/R 衍生)、`atk`(基礎攻擊力)、`rarity`(legend/sr/r/c)、`exclusive`(星框 bool)、`character`、`attribute`(雷/重力/格鬥/守護/…/none)、`effect_ja`、`effect_icon`、`effects`(效果樹)、`page_lock`(R7/FR/null)、`golden`(bool)、`notes`。i18n 文字另存（`cards.zh-TW.json` 等）供閱讀。
+`data/cards.json` 為卡物件陣列，每物件：`number`(如 `01-002R`)、`name_ja`、`color`(red/blue，由尾碼 L/R 衍生)、`atk`(基礎攻擊力)、`rarity`(legend/sr/r/c)、`exclusive`(星框 bool)、`character`(所屬角色日文名；`exclusive` 時決定牌組歸屬)、`attribute`(雷/重力/格鬥/守護/…/none)、`effect_ja`、`effect_icon`、`effects`(效果樹)、`page_lock`(R7/FR/null)、`golden`(bool，省略視為 true，見決策 11)、`notes`。角色另存 `data/characters.json`；i18n 文字另存（`cards.zh-TW.json` 等）供閱讀。
 
 ### 決策 5：牌組與供選回憶模型（補足教學未明處）
 
@@ -71,7 +71,7 @@ Dockerfile, docker-compose.yml, .github/workflows/{test,deploy}.yml
 - **牌組 = 固定 12 對頁的有序序列**（不洗牌，依序抽）。一般式 `DECK_PAGES = CANDIDATES_PER_ROUND + MAX_ROUNDS - 1 = 3 + 10 - 1 = 12`。
 - **每回合供選 = 手上 3 對頁擇一**：開局手上為前 3 對頁（第 1、2、3 對頁）；每回合打出 1 頁後，依牌組順序補入下一對頁，故 10 回合開始時手上恆為 3 對頁。引擎實作為「取剩餘 pool 前 3」（`legal_picks`），補牌即隱含其中。
 - 無合法頁可選的極端情況（如全被指定頁面鎖死）仍以 0 攻擊空頁進行（不當機）。
-- **基本 HP** 由牌組卡片基本 HP 總和（含金色化 +4）決定；教學畫面初始 HP 約 180–220，首版以此量級校準（暫定 12 頁牌組約 230）。
+- **基本 HP** 屬於角色而非卡片，見決策 11（2026-12-18 修正；原本以稀有度當代理，已移除）。
 - 以上與連號 +2 的精確判定、精確抽取規則，均資料化並集中於此，待更多原作資料再校正。
 
 ### 決策 6：卡圖資產走 volume，不進 git/映像檔（鏡像 gash）
@@ -127,6 +127,22 @@ Dockerfile, docker-compose.yml, .github/workflows/{test,deploy}.yml
 
 `page_lock` 資料面仍維持全 `null`（機制關閉），原因見 Resolved 的卡池限制。
 
+### 決策 11：角色是牌組的歸屬單位，基本 HP 屬於角色（2026-12-18）
+
+使用者指出的原作規則：**卡牌沒有基本 HP，角色才有**；賈修（ガッシュ）／布拉葛（ブラゴ）／黃雷（ウォンレイ）= 150，蒂歐（ティオ）／凱喬美（キャンチョメ）= 100。組牌要先選一個角色，**只能用該角色的限定牌和通用牌**。另因本復刻拿掉練級要素，**所有卡固定啟用金色化**。
+
+落地：
+
+- 新增 `data/characters.json` 與 `engine/characters.py`。角色欄位：`id`（ascii 代號，牌組檔與 API 以此指涉）、`name_ja`（卡片 `character` 欄位即存此值）、`base_hp`、`partner_ja`（書之持有者，純顯示）、`skill`（特殊能力，**尚未轉錄，一律 null**）。
+- `Deck` 多一個必填的 `character`；`data/decks/*.json` 多一個 `character` 欄位，缺了就是牌組資料錯誤（不預設代入）。
+- **初始 HP = 角色基本 HP + 每張金色化卡 +4**。這個公式能解釋教學畫面的兩個數字：`182 = 150 + 4×8`、`222 = 150 + 4×18`（即牌組中金色化卡數分別為 8 與 18）。全金色化的 12 頁（24 張）牌組 → 150 + 96 = **246**／100 + 96 = **196**。卡片端的稀有度基本 HP（舊 `RARITY_BASE_HP`，legend 10 / sr 9 / r 8 / c 7）整個移除。
+- 組牌驗證多一條：星框（`exclusive`）卡只能進它所屬角色的牌組；圓框通用卡不限，**即使卡面畫著某角色**（如 `01-091L`「ヨポポの踊り」）。標 `exclusive` 卻沒寫 `character` 視為資料錯誤。
+- 卡面「星框＝角色專用／圓框＝通用」是這條規則的唯一判準。本次逐張比對 20 張卡圖頭像框，修正了資料與卡面不符之處：`01-091L`／`01-092R`／`01-093L`／`01-094R` 其實是**圓框通用**（原本誤標 `exclusive: true`）。
+- 同時依卡面頭像補齊／更正所屬角色：`01-037L`+`01-038R`（ゴウ・バウレン，頭像為リィエン與ウォンレイ）→ ウォンレイ；`01-073L`+`01-074R`（マ・セシルド，頭像為ココ與ティオ）→ ティオ；`01-055L`+`01-056R` 原記為搭檔フォルゴレ → 改記魔物 **キャンチョメ**（與 `01-001L`=清麿／`01-002R`=ガッシュ 同樣記魔物的慣例一致）。
+- 預設牌組改為**每位角色一套**（`gash`/`brago`/`wonrei`/`kyanchome`/`tio`），取代原本混用多角色專用卡的 `raikou`/`shugo`（那兩套在新規則下不合法）。
+
+未決：**角色特殊能力尚未實作**。參考資料夾的 `SKILL` 目錄有 18 張圖，但 Drive 連接器讀不出圖片內容、本機也沒有副本，故 `skill` 全為 `null`，引擎不施加任何角色能力。見 TODO.md。
+
 ## Risks / Trade-offs
 
 - [效果詮釋偏離原作] → 權威取日文效果文，詮釋集中寫 design 並告知、不悄悄簡化；單張卡校正不動引擎核心。
@@ -142,7 +158,8 @@ Dockerfile, docker-compose.yml, .github/workflows/{test,deploy}.yml
 
 ## Open Questions
 
-- （目前無待決項。）
+- **角色特殊能力的內容**：參考資料夾 `SKILL/` 的 18 張圖尚未取得可讀副本（Drive 連接器讀不出圖片內容），能力效果、發動時機與是否受心之力門檻限制都未知。在取得前 `skill` 維持 `null`。
+- **金色化在新 HP 模型下的確切算式**待原作畫面再確認：目前採「角色基本 HP + 4×金色化卡數」，依據是教學畫面的 182／222 都能整除吻合（見決策 11）。若原作其實是「金色化只加攻擊、HP 固定等於角色基本 HP」，改動僅是 `Deck.base_hp` 一行。
 
 ## Resolved
 

@@ -4,7 +4,9 @@
 - 頁面 = 左右各一張卡，左右顏色 MUST 一致（紅配紅 / 藍配藍）。
 - 卡號尾碼決定位置：L 只能放左頁、R 只能放右頁，不可對調。
 - 頁面攻擊力 = 左右卡 effective_atk 之和；左右為原生搭檔（nL + (n+1)R）時額外 +2。
-- 牌組 = 頁面序列，對戰最多 10 回合；頁面數需足以撐到第 10 回合。
+- 牌組 = 頁面序列 + 一名**角色**，對戰最多 10 回合；頁面數需足以撐到第 10 回合。
+  角色決定基本 HP，也決定可用卡：只能用該角色的專用卡（星框）＋通用卡（圓框）。
+  見 characters.py 與 design 決策 11。
 - 指定頁面（page_lock）是**組牌期的位置規則**：R{n} 標記的頁面須放在「第 n 回合抽到」的
   那一對頁。不洗牌 → 抽到的回合完全由位置決定，故這條在組牌時就能驗完，執行期不需再管。
   見 design 決策 10。
@@ -19,6 +21,7 @@ from pathlib import Path
 
 from ..paths import data_dir
 from .cards import Card, card_db
+from .characters import Character, get_character
 
 MAX_ROUNDS = 10
 CANDIDATES_PER_ROUND = 3
@@ -87,8 +90,13 @@ class Page:
         return atk
 
     @property
-    def base_hp(self) -> int:
-        return self.left.base_hp + self.right.base_hp
+    def hp_bonus(self) -> int:
+        """本頁兩張卡帶給持有方的基本 HP 加成（金色化）。"""
+        return self.left.hp_bonus + self.right.hp_bonus
+
+    @property
+    def cards(self) -> tuple[Card, Card]:
+        return (self.left, self.right)
 
     @property
     def effects(self) -> list:
@@ -147,10 +155,16 @@ def make_page(left_no: str, right_no: str, db: dict[str, Card] | None = None) ->
 class Deck:
     name: str
     pages: list[Page]
+    character: Character
 
     @property
     def base_hp(self) -> int:
-        return sum(p.base_hp for p in self.pages)
+        """對戰初始 HP = 角色基本 HP + 牌組中每張金色化卡的 +4。
+
+        卡片本身沒有基本 HP（見 cards.GOLDEN_HP_BONUS 與 design 決策 11）。
+        本復刻所有卡固定金色化 → 24 張全金 = +96。
+        """
+        return self.character.base_hp + sum(p.hp_bonus for p in self.pages)
 
 
 def validate_deck(deck: Deck) -> list[str]:
@@ -160,6 +174,17 @@ def validate_deck(deck: Deck) -> list[str]:
     if n != DECK_PAGES:
         errors.append(f"牌組須固定 {DECK_PAGES} 對頁，目前 {n} 頁")
     for i, page in enumerate(deck.pages):
+        # 角色限定：星框（exclusive）卡只能進它所屬角色的牌組；圓框通用卡不限。
+        for card in page.cards:
+            if not card.exclusive:
+                continue
+            if card.character is None:
+                errors.append(f"第 {i + 1} 頁 {card.number} 是角色專用卡卻未標示所屬角色")
+            elif card.character != deck.character.name_ja:
+                errors.append(
+                    f"第 {i + 1} 頁 {card.number} 是 {card.character} 的專用卡，"
+                    f"不能放進 {deck.character.name_ja} 的牌組"
+                )
         if not page.color_ok:
             errors.append(
                 f"第 {i + 1} 頁顏色不一致：{page.left.number}({page.left.color}) "
@@ -183,17 +208,28 @@ def validate_deck(deck: Deck) -> list[str]:
     return errors
 
 
-def deck_from_pairs(name: str, pairs: list[list[str]], db: dict[str, Card] | None = None) -> Deck:
+def deck_from_pairs(
+    name: str,
+    pairs: list[list[str]],
+    character: Character | str,
+    db: dict[str, Card] | None = None,
+) -> Deck:
     db = card_db() if db is None else db
+    ch = character if isinstance(character, Character) else get_character(character)
     pages = [make_page(a, b, db) for a, b in pairs]
-    return Deck(name=name, pages=pages)
+    return Deck(name=name, pages=pages, character=ch)
 
 
 def load_deck(name: str, path: Path | None = None, db: dict[str, Card] | None = None) -> Deck:
-    """載入 data/decks/<name>.json：{"name": str, "pages": [["01-001L","01-002R"], ...]}。"""
+    """載入 data/decks/<name>.json。
+
+    格式：{"name": str, "character": "<角色 id>", "pages": [["01-001L","01-002R"], ...]}
+    """
     path = path or (data_dir() / "decks" / f"{name}.json")
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
-    return deck_from_pairs(raw.get("name", name), raw["pages"], db)
+    if "character" not in raw:
+        raise DeckError(f"牌組 {name} 未指定 character（角色 id）")
+    return deck_from_pairs(raw.get("name", name), raw["pages"], raw["character"], db)
 
 
 def list_decks(path: Path | None = None) -> list[str]:

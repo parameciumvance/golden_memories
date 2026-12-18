@@ -8,15 +8,20 @@ from __future__ import annotations
 import pytest
 
 from golden.engine.cards import Card
+from golden.engine.characters import Character
 from golden.engine.deck import Deck, Page
 from golden.engine.engine import (IllegalCommand, legal_picks, new_game, submit_pick)
 from golden.engine.state import GAME_OVER
 
+# 測試用角色：基本 HP 100，與真實角色表解耦。
+TEST_CHAR = Character(id="t", name_ja="テスト", base_hp=100)
+
 
 def card(number, color="red", atk=10, effects=(), rarity="r"):
+    """合成卡。刻意 golden=False，讓 atk 就是帳面數字（金色化本身另有測試）。"""
     return Card(number=number, name_ja=number, color=color, atk=atk, rarity=rarity,
                 exclusive=False, character=None, attribute=None, effect_ja="", effect_icon=None,
-                effects=tuple(effects))
+                effects=tuple(effects), golden=False)
 
 
 def page(left, right):
@@ -26,7 +31,7 @@ def page(left, right):
 def deck(name, a_card, b_card, n=12):
     """n 個相同頁面的牌組（便於決定論驅動）。頁面左右同色。"""
     pages = [page(a_card, b_card) for _ in range(n)]
-    return Deck(name, pages)
+    return Deck(name, pages, TEST_CHAR)
 
 
 def vanilla_deck(name, atk=10, color="red", n=12):
@@ -87,7 +92,7 @@ def test_condition_gates_effect():
     # heart>=10 才 +攻；第1回合 heart=1 不發動
     eff = [{"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10},
             "do": [{"type": "atk", "op": "add", "value": 100, "of": "self"}]}]
-    d0 = Deck("x", [page(card("x-L", "red", 10, eff), card("x-R", "red", 10))] * 12)
+    d0 = Deck("x", [page(card("x-L", "red", 10, eff), card("x-R", "red", 10))] * 12, TEST_CHAR)
     g = new_game(d0, vanilla_deck("b", 10), seed=2)
     # 強制 p0 心之力不足：直接檢查第一回合 reveal 時 atk 未暴衝
     submit_pick(g, 0, legal_picks(g, 0)[0])
@@ -98,7 +103,7 @@ def test_condition_gates_effect():
 
 def test_shield_blocks_attack_and_clears():
     shield_eff = [{"timing": "onUse", "do": [{"type": "shield", "value": 8, "of": "self"}]}]
-    d_def = Deck("def", [page(card("d-L", "red", 0, shield_eff), card("d-R", "red", 0))] * 12)
+    d_def = Deck("def", [page(card("d-L", "red", 0, shield_eff), card("d-R", "red", 0))] * 12, TEST_CHAR)
     d_atk = vanilla_deck("atk", atk=10)  # 每頁 20 攻
     g = new_game(d_atk, d_def, seed=3)
     submit_pick(g, 0, legal_picks(g, 0)[0])
@@ -118,7 +123,7 @@ def test_shield_applies_before_damage_cap():
     """
     guard = [{"timing": "onUse", "do": [{"type": "shield", "value": 20, "of": "self"},
                                         {"type": "damageCap", "value": 40, "of": "self"}]}]
-    d_def = Deck("def", [page(card("d-L", "red", 0, guard), card("d-R", "red", 0))] * 12)
+    d_def = Deck("def", [page(card("d-L", "red", 0, guard), card("d-R", "red", 0))] * 12, TEST_CHAR)
     d_atk = vanilla_deck("atk", atk=50)          # 每頁 100 攻
     g = new_game(d_atk, d_def, seed=3)
     submit_pick(g, 0, legal_picks(g, 0)[0])
@@ -138,9 +143,9 @@ def test_shield_strip_depends_on_who_acts_first(first, want_shield):
     """
     strip = [{"timing": "onUse", "do": [{"type": "shield", "op": "add", "value": -99,
                                          "of": "opponent"}]}]
-    d_atk = Deck("atk", [page(card("a-L", "red", 10, strip), card("a-R", "red", 10))] * 12)
+    d_atk = Deck("atk", [page(card("a-L", "red", 10, strip), card("a-R", "red", 10))] * 12, TEST_CHAR)
     guard = [{"timing": "onUse", "do": [{"type": "shield", "value": 5, "of": "self"}]}]
-    d_def = Deck("def", [page(card("d-L", "red", 0, guard), card("d-R", "red", 0))] * 12)
+    d_def = Deck("def", [page(card("d-L", "red", 0, guard), card("d-R", "red", 0))] * 12, TEST_CHAR)
     g = new_game(d_atk, d_def, seed=3)
     g.first = first                                   # 第 1 回合先後攻由 seed 決定，這裡固定
     submit_pick(g, 0, legal_picks(g, 0)[0])
@@ -155,7 +160,7 @@ def test_direct_damage_bypasses_shield():
     both = [{"timing": "onUse", "do": [{"type": "shield", "value": 50, "of": "self"},
                                        {"type": "directDamage", "value": 7, "of": "self"}]}]
     # 自己給自己 50 盾 + 對自己 7 直接傷害：直接傷害不被盾擋
-    d = Deck("s", [page(card("s-L", "red", 0, both), card("s-R", "red", 0))] * 12)
+    d = Deck("s", [page(card("s-L", "red", 0, both), card("s-R", "red", 0))] * 12, TEST_CHAR)
     g = new_game(d, vanilla_deck("b", 0), seed=4)
     hp0 = g.players[0].hp
     submit_pick(g, 0, legal_picks(g, 0)[0])
@@ -168,7 +173,7 @@ def test_direct_damage_bypasses_shield():
 def test_set_delayed_then_fires_at_round_end():
     set_eff = [{"timing": "set", "setCond": None,
                 "do": [{"type": "heart", "op": "add", "value": 10, "of": "self"}]}]
-    d = Deck("set", [page(card("se-L", "red", 0, set_eff), card("se-R", "red", 0))] * 12)
+    d = Deck("set", [page(card("se-L", "red", 0, set_eff), card("se-R", "red", 0))] * 12, TEST_CHAR)
     g = new_game(d, vanilla_deck("b", 0), seed=6)
     h_before = g.players[0].heart
     submit_pick(g, 0, legal_picks(g, 0)[0])
@@ -184,7 +189,7 @@ def test_set_override():
     set10 = {"timing": "set", "setCond": None, "do": [{"type": "heart", "op": "add", "value": 10, "of": "self"}]}
     set1 = {"timing": "set", "setCond": None, "do": [{"type": "heart", "op": "add", "value": 1, "of": "self"}]}
     # 一頁內兩張都登錄 SET：右卡覆蓋左卡，回合結束只發動 +1
-    d = Deck("ov", [page(card("o-L", "red", 0, [set10]), card("o-R", "red", 0, [set1]))] * 12)
+    d = Deck("ov", [page(card("o-L", "red", 0, [set10]), card("o-R", "red", 0, [set1]))] * 12, TEST_CHAR)
     g = new_game(d, vanilla_deck("b", 0), seed=7)
     h0 = g.players[0].heart
     submit_pick(g, 0, legal_picks(g, 0)[0])
@@ -239,7 +244,7 @@ def test_page_lock_has_no_runtime_effect():
     locked = card("k-L")
     object.__setattr__(locked, "page_lock", "R7")
     pages[8] = page(locked, card("k-R"))           # 第 9 對頁 = 合法位置
-    g = new_game(Deck("locked", pages), vanilla_deck("b", 0), seed=3)
+    g = new_game(Deck("locked", pages, TEST_CHAR), vanilla_deck("b", 0), seed=3)
     # 第 7 回合才抽到（純粹因為位置），抽到後不會再被鎖走
     for rnd, want in ((6, False), (7, True), (8, True)):
         g.round = rnd
