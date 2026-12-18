@@ -86,16 +86,28 @@ def test_020R_shield_minus_four_per_heart():
     assert g3.players[1].shield == 20
 
 
-def test_037L_atk_to_heart():
+def test_037L_atk_per_two_atk():
+    """攻2につき攻+1：倍數取自結算前的攻擊力，不會自我疊加。"""
     g = mkgame(heart=(7, 1), atk=(8, 0))
     run_card(g, "01-037L")
-    assert g.players[0].heart == 7 + 8 // 2
+    assert g.players[0].current_atk == 8 + 8 // 2
+    assert g.players[0].heart == 7            # 心之力不動
+    # 條件不成立 → 不發動
+    g2 = mkgame(heart=(6, 1), atk=(8, 0))
+    run_card(g2, "01-037L")
+    assert g2.players[0].current_atk == 8
 
 
-def test_038R_schedule_scaled():
-    g = mkgame(heart=(9, 1))
+def test_038R_schedule_scaled_by_atk():
+    """攻3につき 次のラウンド中 攻+1：倍數取自攻擊力而非心之力。"""
+    g = mkgame(heart=(9, 1), atk=(30, 0))
     run_card(g, "01-038R")
-    assert len(g.players[0].pending_round) == 9 // 3  # 心3につき → 3 份排程
+    assert len(g.players[0].pending_round) == 30 // 3   # 攻3につき → 10 份排程
+    assert g.players[0].current_atk == 30               # 本回合不變，是下一回合才加
+    # 心之力高但攻擊力低時只排得出少少幾份（確認看的不是心）
+    g2 = mkgame(heart=(12, 1), atk=(6, 0))
+    run_card(g2, "01-038R")
+    assert len(g2.players[0].pending_round) == 6 // 3
 
 
 def test_055L_guarantee_lucky():
@@ -162,18 +174,35 @@ def test_091L_atk_equal_opponent():
 
 
 def test_092R_set_on_big_hit():
-    g = mkgame()
+    """SET：♡+20 心+1 當場生效，攻+15 排到下一回合；造成 40 以上攻擊傷害時發動。"""
+    g = mkgame(hp=(100, 180))
     run_card(g, "01-092R")
     g.players[0].dmg_dealt_attack = 40
     resolve_set(g, 0)
-    assert g.players[0].heart == 1 + 1
-    assert g.players[0].pending_round
+    assert g.players[0].hp == 100 + 20       # ♡+20
+    assert g.players[0].heart == 1 + 1       # 心+1
+    assert g.players[0].pending_round        # 次のラウンド中 攻+15
 
 
-def test_093L_both_atk_set_five():
-    g = mkgame(hp=(50, 180), atk=(30, 40))
+def test_092R_set_not_fire_below_threshold():
+    g = mkgame(hp=(100, 180))
+    run_card(g, "01-092R")
+    g.players[0].dmg_dealt_attack = 39
+    resolve_set(g, 0)
+    assert g.players[0].hp == 100 and g.players[0].heart == 1
+    assert not g.players[0].pending_round
+
+
+def test_093L_both_heart_set_five():
+    """お互いの心を5にする：歸 5 的是心之力，攻擊力不動。"""
+    g = mkgame(hp=(50, 180), heart=(1, 12), atk=(30, 40))
     run_card(g, "01-093L")
-    assert g.players[0].current_atk == 5 and g.players[1].current_atk == 5
+    assert g.players[0].heart == 5 and g.players[1].heart == 5
+    assert g.players[0].current_atk == 30 and g.players[1].current_atk == 40
+    # ♡ 高於 50 → 不發動
+    g2 = mkgame(hp=(51, 180), heart=(1, 12))
+    run_card(g2, "01-093L")
+    assert g2.players[0].heart == 1 and g2.players[1].heart == 12
 
 
 def test_094R_damage_cap():

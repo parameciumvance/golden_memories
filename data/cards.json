@@ -54,22 +54,22 @@
   {
     "number": "01-037L", "name_ja": "ゴウ・バウレン", "color": "red", "atk": 8,
     "rarity": "legend", "exclusive": true, "character": null, "attribute": "格闘",
-    "effect_ja": "【心7以上のとき】攻2につき心+1。",
+    "effect_ja": "【心7以上のとき】攻2につき攻+1。",
     "effect_icon": null,
     "effects": [
       {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 7},
-       "do": [{"type": "perN", "stat": "atk", "n": 2, "each": {"type": "heart", "op": "add", "value": 1, "of": "self"}}]}
+       "do": [{"type": "perN", "stat": "atk", "n": 2, "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}]}
     ],
     "page_lock": null, "notes": "原卡 R6（暫不套用，見 TODO）。"
   },
   {
     "number": "01-038R", "name_ja": "ゴウ・バウレン", "color": "red", "atk": 20,
     "rarity": "legend", "exclusive": true, "character": null, "attribute": "格闘",
-    "effect_ja": "【心7以上のとき】心3につき 次のラウンド中 攻+1。",
+    "effect_ja": "【心7以上のとき】攻3につき 次のラウンド中 攻+1。",
     "effect_icon": null,
     "effects": [
       {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 7},
-       "do": [{"type": "perN", "stat": "heart", "n": 3,
+       "do": [{"type": "perN", "stat": "atk", "n": 3,
                "each": {"type": "scheduleNextRound", "phase": "round",
                         "do": [{"type": "atk", "op": "add", "value": 1, "of": "self"}]}}]}
     ],
@@ -138,25 +138,26 @@
   {
     "number": "01-092R", "name_ja": "ありがとうヨポポ", "color": "blue", "atk": 0,
     "rarity": "legend", "exclusive": true, "character": "ヨポポ", "attribute": null,
-    "effect_ja": "SET：攻+20 心+1。次のラウンド中 40以上の攻撃ダメージを与えたとき発動。",
+    "effect_ja": "SET：♡+20 心+1。次のラウンド中 攻+15。40以上の攻撃ダメージを与えたとき発動。",
     "effect_icon": "set",
     "effects": [
       {"timing": "set", "setCond": {"stat": "dmgDealtAttack", "op": ">=", "value": 40},
-       "do": [{"type": "heart", "op": "add", "value": 1, "of": "self"},
+       "do": [{"type": "heal", "value": 20, "of": "self"},
+              {"type": "heart", "op": "add", "value": 1, "of": "self"},
               {"type": "scheduleNextRound", "phase": "round",
-               "do": [{"type": "atk", "op": "add", "value": 20, "of": "self"}]}]}
+               "do": [{"type": "atk", "op": "add", "value": 15, "of": "self"}]}]}
     ],
     "page_lock": null,
-    "notes": "SET 發動的『攻+20』首版實作為排程至下一回合攻+20（回合結束已攻擊完畢；待校正）。"
+    "notes": null
   },
   {
     "number": "01-093L", "name_ja": "我が息子", "color": "blue", "atk": 7,
     "rarity": "legend", "exclusive": true, "character": null, "attribute": null,
-    "effect_ja": "【♡50以下のとき】お互いの攻を5にする。",
+    "effect_ja": "【♡50以下のとき】お互いの心を5にする。",
     "effect_icon": null,
     "effects": [
       {"timing": "onUse", "cond": {"stat": "hp", "op": "<=", "value": 50, "of": "self"},
-       "do": [{"type": "atk", "op": "set", "value": 5, "of": "both"}]}
+       "do": [{"type": "heart", "op": "set", "value": 5, "of": "both"}]}
     ],
     "page_lock": null, "notes": null
   },
