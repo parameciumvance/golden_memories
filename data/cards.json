@@ -248,6 +248,36 @@
     "page_lock": null, "notes": "排到下一回合的那次扣攻，是把 _apply_pending_round 從 _apply_pick 搬出來的起因——原本它會在對手開牌前套用、接著被 current_atk 覆寫。見 tests/test_engine.py 的 test_a_scheduled_debuff_on_the_opponent_survives_their_reveal。"
   },
   {
+    "number": "01-026R", "name_ja": "マシな人間", "color": "blue", "atk": 8,
+    "rarity": "sr", "exclusive": true, "character": "ブラゴ", "attribute": null,
+    "effect_ja": "SET：次のラウンド中 相手の攻-15。心6以上で重力見開きを使用すると発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"all": [{"stat": "heart", "op": ">=", "value": 6}, {"stat": "pageAttribute", "has": "重力"}]}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": -15, "of": "opponent"}]}]}
+    ],
+    "page_lock": null, "notes": "SET 的發動條件是「心6以上」且「打出的見開き是重力見開き」兩個一起，故用複合條件 all。SET 在回合結束結算，排程的扣攻於下一回合開牌後套用。"
+  },
+  {
+    "number": "01-027L", "name_ja": "グラビレイ", "color": "red", "atk": 4,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "自分に直接ダメージ5。相手の攻-10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "directDamage", "value": 5, "of": "self"}, {"type": "atk", "op": "add", "value": -10, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-028R", "name_ja": "グラビレイ", "color": "red", "atk": 7,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "【相手より攻が高いとき】相手に直接ダメージ10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "atk", "cmp": "self_gt_opp"}, "do": [{"type": "directDamage", "value": 10, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
     "number": "01-037L", "name_ja": "ゴウ・バウレン", "color": "red", "atk": 8,
     "rarity": "legend", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
     "effect_ja": "【心7以上のとき】攻2につき攻+1。",
