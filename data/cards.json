@@ -162,6 +162,16 @@
     "page_lock": null, "notes": "效果未實作：排程到下回合的攻擊力加成要附帶「該頁是雷屬性」的條件，但排程佇列裡存的是裸動作，apply_action 不看 cond。需要一個帶條件的動作包裝。見 TODO 1.7。"
   },
   {
+    "number": "01-018R", "name_ja": "せいぎのみかた作戦", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": null,
+    "effect_ja": "SET：心+1。雷見開きを使用すると発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "雷"}, "do": [{"type": "heart", "op": "add", "value": 1, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "SET 的發動條件是「自己打出的見開き是雷見開き」，正是 eval_cond 的 pageAttribute（讀 actor 的 current_page）。SET 在回合結束結算，故打出這張的那一回合若該頁就是雷見開き，當場即發動。"
+  },
+  {
     "number": "01-019L", "name_ja": "アイアン・グラビレイ", "color": "red", "atk": 15,
     "rarity": "legend", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
     "effect_ja": "【心7以上のとき】心-2。相手の攻を半分にする。",
@@ -186,6 +196,26 @@
     ],
     "page_lock": null,
     "notes": "原卡 R6 指定頁面（暫不套用，見 TODO）。"
+  },
+  {
+    "number": "01-021L", "name_ja": "ギガノ・レイス", "color": "red", "atk": 10,
+    "rarity": "sr", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "【心6以上のとき】自分に直接ダメージ10。相手の攻-20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "directDamage", "value": 10, "of": "self"}, {"type": "atk", "op": "add", "value": -20, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "原卡 R6（暫不套用）。"
+  },
+  {
+    "number": "01-022R", "name_ja": "ギガノ・レイス", "color": "red", "atk": 15,
+    "rarity": "sr", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "【相手より攻が高いとき】心-2。相手に直接ダメージ20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "atk", "cmp": "self_gt_opp"}, "do": [{"type": "heart", "op": "add", "value": -2, "of": "self"}, {"type": "directDamage", "value": 20, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "原卡 R6（暫不套用）。卡面的「心-2」沒有「相手の」前綴，依原作慣例＝自己（同 01-137R）。"
   },
   {
     "number": "01-037L", "name_ja": "ゴウ・バウレン", "color": "red", "atk": 8,

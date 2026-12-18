@@ -8,7 +8,9 @@ from golden.engine.deck import (
     CANDIDATES_PER_ROUND, DECK_PAGES, MAX_ROUNDS, Deck, Page,
     list_decks, load_deck, validate_deck,
 )
+from golden.engine.effects import _ACTIONS, _OPS, _stat_value
 from golden.engine.engine import legal_picks, new_game, submit_pick
+from golden.engine.state import PlayerState
 from golden.api.views import attr_table, attr_zh, card_view, character_table, skill_table
 
 
@@ -239,3 +241,106 @@ def test_three_candidates_maintained_all_ten_rounds():
         submit_pick(g, 0, legal_picks(g, 0)[0])
         submit_pick(g, 1, legal_picks(g, 1)[0])
     assert seen_rounds == MAX_ROUNDS == 10
+
+
+# --- 效果 DSL 的靜態檢查 -------------------------------------------------
+#
+# 轉錄卡池時，`effects` 是手寫的 JSON。打錯一個動作型別或 stat 名稱，引擎要到
+# 那張卡真的被打出來才會丟 ValueError——而且是在對局中途。卡池有 180 張（最終 603 張），
+# 不可能靠對局覆蓋到每一張。這幾條在載入時就把整個卡池與角色能力掃過一遍。
+
+_NESTED_ACTION_KEYS = ("do", "each", "lucky", "unlucky")
+
+
+def _walk_actions(actions):
+    """展開巢狀動作：scheduleNextRound.do、perN.each、luck.lucky/unlucky。"""
+    for act in actions:
+        yield act
+        for key in _NESTED_ACTION_KEYS:
+            nested = act.get(key)
+            if isinstance(nested, dict):
+                yield from _walk_actions([nested])
+            elif isinstance(nested, list):
+                yield from _walk_actions(nested)
+
+
+def _cond_errors(cond, where):
+    """條件的結構錯誤。stat 是否存在交給引擎的 _stat_value 自己認，避免清單在測試裡走樣。"""
+    if not cond:
+        return []
+    if "all" in cond or "any" in cond:
+        errs = []
+        for sub in list(cond.get("all", [])) + list(cond.get("any", [])):
+            errs += _cond_errors(sub, where)
+        return errs
+    stat = cond.get("stat")
+    if stat is None:
+        return [f"{where}：條件沒有 stat：{cond}"]
+    if cond.get("of", "self") not in ("self", "opponent", "both"):
+        return [f"{where}：條件的 of 不合法：{cond}"]
+    if stat == "round":
+        if cond.get("op") not in _OPS:
+            return [f"{where}：round 條件的 op 不合法：{cond}"]
+        value = cond.get("value")
+        if value != "final" and not isinstance(value, int):
+            return [f"{where}：round 條件的 value 不合法：{cond}"]
+        return []
+    if stat == "pageAttribute":
+        if not cond.get("has"):
+            return [f"{where}：pageAttribute 條件缺 has：{cond}"]
+        return []
+    try:
+        _stat_value(PlayerState(name="", deck=None, hp=0), stat)
+    except ValueError:
+        return [f"{where}：未知 stat「{stat}」：{cond}"]
+    cmp = cond.get("cmp")
+    if cmp is not None:
+        if cmp not in ("self_gt_opp", "self_lt_opp"):
+            return [f"{where}：未知 cmp「{cmp}」：{cond}"]
+        return []
+    if cond.get("op") not in _OPS:
+        return [f"{where}：條件的 op 不合法：{cond}"]
+    if not isinstance(cond.get("value"), int):
+        return [f"{where}：條件的 value 不是整數：{cond}"]
+    return []
+
+
+def _effect_errors(effects, where):
+    errs = []
+    for eff in effects:
+        timing = eff.get("timing", "onUse")
+        if timing not in ("onUse", "set", "battleStart", "roundStart", "onReveal"):
+            errs.append(f"{where}：未知 timing「{timing}」")
+        errs += _cond_errors(eff.get("cond"), where)
+        errs += _cond_errors(eff.get("setCond"), where)
+        if timing != "set" and eff.get("setCond"):
+            errs.append(f"{where}：非 SET 效果卻有 setCond，永遠不會被判定")
+        for act in _walk_actions(eff.get("do", [])):
+            kind = act.get("type")
+            if kind not in _ACTIONS:
+                errs.append(f"{where}：未知動作型別「{kind}」")
+                continue
+            if act.get("of", "self") not in ("self", "opponent", "both"):
+                errs.append(f"{where}：動作的 of 不合法：{act}")
+    return errs
+
+
+def test_every_card_effect_uses_a_mechanism_the_engine_has():
+    """每張卡的 `effects` SHALL 只用引擎認得的動作型別、timing、stat 與運算子。
+
+    留空的 `effects`（機制還沒做）不在此列——那由
+    `test_preset_decks_only_use_cards_whose_effects_are_implemented` 擋在牌組外。
+    """
+    errs = []
+    for card in sorted(card_db().values(), key=lambda c: c.number):
+        errs += _effect_errors(card.effects, card.number)
+    assert not errs, "卡片效果 DSL 有誤：\n" + "\n".join(errs)
+
+
+def test_every_character_skill_uses_a_mechanism_the_engine_has():
+    """角色能力與卡片效果共用同一套 DSL，所以同樣要掃。"""
+    errs = []
+    for char in character_db().values():
+        for skill in char.skills:
+            errs += _effect_errors(skill.effects, f"{char.id}／{skill.name_ja}")
+    assert not errs, "角色能力 DSL 有誤：\n" + "\n".join(errs)
