@@ -38,8 +38,8 @@ class Card:
     atk: int                 # 基礎攻擊力（未含金色化）
     rarity: str              # legend | sr | r | c
     exclusive: bool          # True=星框角色專用，False=圓框通用
-    # 所屬角色（日文名）。exclusive=True 時決定這張卡只能進哪位角色的牌組；
-    # exclusive=False 的通用卡即使標了角色也只是卡面出場人物，不限制牌組。
+    # 所屬角色（日文名）＝牌組歸屬，只有專用卡（星框，exclusive=True）才有。
+    # 通用卡（圓框）SHALL 為 None：卡面上畫了誰不構成歸屬，標上去只會誤導。
     character: str | None
     attribute: str | None    # 雷 | 重力 | 格鬥 | 守護 | ... | None
     effect_ja: str           # 權威效果文

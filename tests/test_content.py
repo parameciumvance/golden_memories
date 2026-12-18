@@ -71,12 +71,25 @@ def test_exclusive_cards_name_a_known_character():
         assert card.character in known, f"{card.number} 的角色 {card.character} 不在角色表"
 
 
+def test_generic_cards_do_not_name_a_character():
+    """圓框通用卡 SHALL NOT 標示角色。
+
+    character 欄位的意思是牌組歸屬，只有星框專用卡才有。卡面上畫了誰
+    （ヨポポ、水野スズメ…）不構成歸屬，標上去會讓人誤以為那張卡進不了別的牌組。
+    """
+    offenders = [c.number for c in card_db().values() if not c.exclusive and c.character]
+    assert not offenders, f"通用卡不該標角色：{offenders}"
+
+
 def test_character_names_have_translations():
-    """角色表與卡面出場人物 SHALL 都有繁中譯名（cards.zh-TW.json 的 `_characters`）。"""
+    """角色表的魔物與搭檔 SHALL 都有繁中譯名（cards.zh-TW.json 的 `_characters`）。
+
+    卡片端不再單獨檢查：character 只有專用卡才有，而
+    test_exclusive_cards_name_a_known_character 已保證它必在角色表內。
+    """
     table = character_table()
     used = {ch.name_ja for ch in character_db().values()}
     used |= {ch.partner_ja for ch in character_db().values() if ch.partner_ja}
-    used |= {c.character for c in card_db().values() if c.character}
     missing = sorted(n for n in used if n not in table)
     assert not missing, f"角色未列入譯名表：{missing}"
 

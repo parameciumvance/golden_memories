@@ -127,7 +127,7 @@
   },
   {
     "number": "01-091L", "name_ja": "ヨポポの踊り", "color": "blue", "atk": 0,
-    "rarity": "legend", "exclusive": false, "character": "ヨポポ", "attribute": null,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "相手と同じ攻になる。このラウンド中 自分の攻は変化しない。",
     "effect_icon": null,
     "effects": [
@@ -137,7 +137,7 @@
   },
   {
     "number": "01-092R", "name_ja": "ありがとうヨポポ", "color": "blue", "atk": 0,
-    "rarity": "legend", "exclusive": false, "character": "ヨポポ", "attribute": null,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "SET：♡+20 心+1。次のラウンド中 攻+15。40以上の攻撃ダメージを与えたとき発動。",
     "effect_icon": "set",
     "effects": [
@@ -234,7 +234,7 @@
   },
   {
     "number": "01-140L", "name_ja": "水野スズメ", "color": "blue", "atk": 6,
-    "rarity": "r", "exclusive": false, "character": "水野スズメ", "attribute": null,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "心+1。相手の心+2。",
     "effect_icon": null,
     "effects": [
