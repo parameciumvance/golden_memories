@@ -109,7 +109,18 @@ def _apply_pick(game: Game, actor: int) -> None:
         # 角色能力對「尚未打出的見開き」的長期加值在此計入（見 effects._act_page_atk）
         p.current_atk = page_atk_for(game, actor, pick)
         p.pool.remove(pick)
-    # 上一回合排程到本回合的效果（多為攻擊力加成），在開牌後、卡片效果前套用
+
+
+def _apply_pending_round(game: Game, actor: int) -> None:
+    """上一回合排程到本回合的效果（多為攻擊力加成），在開牌後、卡片效果前套用。
+
+    必須等**雙方**都開完牌才跑：`_apply_pick` 會把 current_atk 整個設成該頁的攻擊力，
+    所以在對手開牌之前對他做「相手の攻-10」（如 01-013L、01-025L），加完就被覆寫掉。
+    放在 _apply_pick 裡時，效果只在排程者是玩家 1 時生效——照玩家編號決定成敗，
+    連先後攻都不是。見 tests/test_engine.py 的
+    test_a_scheduled_debuff_on_the_opponent_survives_their_reveal。
+    """
+    p = game.players[actor]
     pend, p.pending_round = p.pending_round, []
     for act in pend:
         apply_action(game, actor, act)
@@ -137,6 +148,9 @@ def _resolve_round(game: Game) -> None:
     for i in (0, 1):
         _apply_pick(game, i)
     order = [game.first, game.opponent(game.first)]
+    # 雙方都開完牌之後才跑排程效果，且照先攻→後攻（見 _apply_pending_round）
+    for idx in order:
+        _apply_pending_round(game, idx)
     game.emit("reveal", order=order,
               pages=[[p.current_page.left.number, p.current_page.right.number]
                      if p.current_page else None for p in game.players],

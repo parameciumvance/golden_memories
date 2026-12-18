@@ -218,6 +218,36 @@
     "page_lock": null, "notes": "原卡 R6（暫不套用）。卡面的「心-2」沒有「相手の」前綴，依原作慣例＝自己（同 01-137R）。"
   },
   {
+    "number": "01-023L", "name_ja": "ブラゴの変化", "color": "blue", "atk": 9,
+    "rarity": "sr", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "【心3以上のとき】手札・山札の攻+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "pageAtk", "scope": "both", "value": 2, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "「手札・山札の」＝ pageAtk 的 scope both。沒有屬性前綴，故不分屬性。"
+  },
+  {
+    "number": "01-024R", "name_ja": "王たる風格", "color": "blue", "atk": 9,
+    "rarity": "sr", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "【心3以上のとき】相手の手札・山札の攻-2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "pageAtk", "scope": "both", "value": -2, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-025L", "name_ja": "二人一緒に", "color": "blue", "atk": 5,
+    "rarity": "sr", "exclusive": true, "character": "ブラゴ", "attribute": null,
+    "effect_ja": "【心5以上のとき】相手の攻-8。次のラウンド中、相手の攻-8。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "atk", "op": "add", "value": -8, "of": "opponent"}, {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": -8, "of": "opponent"}]}]}
+    ],
+    "page_lock": null, "notes": "排到下一回合的那次扣攻，是把 _apply_pending_round 從 _apply_pick 搬出來的起因——原本它會在對手開牌前套用、接著被 current_atk 覆寫。見 tests/test_engine.py 的 test_a_scheduled_debuff_on_the_opponent_survives_their_reveal。"
+  },
+  {
     "number": "01-037L", "name_ja": "ゴウ・バウレン", "color": "red", "atk": 8,
     "rarity": "legend", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
     "effect_ja": "【心7以上のとき】攻2につき攻+1。",

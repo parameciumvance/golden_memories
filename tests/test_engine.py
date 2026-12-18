@@ -301,3 +301,31 @@ def test_event_log_emitted():
     submit_pick(g, 1, legal_picks(g, 1)[0])
     kinds = {e["kind"] for e in g.log}
     assert {"round_start", "reveal", "attack"} <= kinds
+
+
+@pytest.mark.parametrize("scheduler", [0, 1])
+def test_a_scheduled_debuff_on_the_opponent_survives_their_reveal(scheduler):
+    """排到下一回合的「相手の攻-X」SHALL 不因對手開牌而被抹掉。
+
+    `_apply_pick` 把 current_atk 整個設成該頁的攻擊力。排程效果一度跟著 `_apply_pick`
+    跑，於是玩家 0 的扣攻會在玩家 1 開牌前套用、接著被覆寫，而玩家 1 的不會——
+    同一張卡的成敗取決於玩家編號，連先後攻都不是。01-013L 與 01-025L 都是這個寫法。
+    """
+    debuff = [{"timing": "onUse", "do": [
+        {"type": "scheduleNextRound", "phase": "round",
+         "do": [{"type": "atk", "op": "add", "value": -10, "of": "opponent"}]}]}]
+    decks = [
+        Deck(n, [page(card(f"{n}-L", "red", 0, debuff if i == scheduler else ()),
+                      card(f"{n}-R", "red", 10))] * 12, TEST_CHAR)
+        for i, n in enumerate(("a", "b"))
+    ]
+    g = new_game(decks[0], decks[1], seed=3)
+    for _ in range(2):
+        submit_pick(g, 0, legal_picks(g, 0)[0])
+        submit_pick(g, 1, legal_picks(g, 1)[0])
+
+    victim = 1 - scheduler
+    atks = [e["atk"] for e in g.log if e["kind"] == "attack" and e["attacker"] == victim]
+    # 見開き基礎 0+10＝10（合成卡 golden=False、卡號不連号）。
+    # 第 1 回合還沒有人排程，第 2 回合應少 10。
+    assert atks == [10, 0], f"排程者為玩家 {scheduler} 時扣攻失效：{atks}"
