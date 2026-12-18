@@ -105,9 +105,29 @@ def test_055L_guarantee_lucky():
 
 
 def test_056R_lucky_branch_when_guaranteed():
-    g = mkgame(heart=(1, 1), hp=(180, 100), lucky0=True)  # hp self>opp 且常幸運
+    g = mkgame(heart=(1, 1), hp=(180, 100), atk=(20, 0), lucky0=True)  # hp self>opp 且常幸運
     run_card(g, "01-056R")
-    assert g.players[0].heart == 1 + 3  # 幸運：心+3
+    assert g.players[0].current_atk == 20 + 80   # 幸運：お互いの♡の差(80)1につき攻+1
+    assert g.players[0].heart == 1               # 心之力不動
+
+
+def test_056R_unlucky_branch_costs_hp():
+    g = mkgame(heart=(1, 1), hp=(180, 100), atk=(20, 0), seed=0)
+    # 不運時走自傷 30；用固定種子抓到不運的那一局
+    for seed in range(8):
+        g = mkgame(heart=(1, 1), hp=(180, 100), atk=(20, 0), seed=seed)
+        run_card(g, "01-056R")
+        if g.players[0].hp != 180:
+            assert g.players[0].hp == 180 - 30 and g.players[0].current_atk == 20
+            break
+    else:
+        raise AssertionError("8 個種子都沒抽到不運")
+
+
+def test_056R_not_triggered_when_behind_on_hp():
+    g = mkgame(heart=(1, 1), hp=(100, 180), atk=(20, 0), lucky0=True)
+    run_card(g, "01-056R")
+    assert g.players[0].current_atk == 20 and g.players[0].hp == 100
 
 
 def test_073L_shield_per_heart_and_immunity():
@@ -201,3 +221,32 @@ def test_140L_heart_both():
     g = mkgame(heart=(2, 2))
     run_card(g, "01-140L")
     assert g.players[0].heart == 3 and g.players[1].heart == 4
+
+
+# ---- 效果 DSL 原語：perN 的「お互いの○の差」----
+
+def _per_n_diff(stat, n=1):
+    return {"type": "perN", "stat": stat, "diff": True, "n": n,
+            "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}
+
+
+def test_per_n_diff_uses_the_gap_between_both_players():
+    """「お互いの○の差1につき」取雙方差額，且落後時也算得出來（取絕對值）。"""
+    for hp, want in (((180, 100), 80), ((100, 180), 80), ((150, 150), 0)):
+        g = mkgame(hp=hp, atk=(0, 0))
+        run_use_effect(g, 0, {"timing": "onUse", "do": [_per_n_diff("hp")]})
+        assert g.players[0].current_atk == want, f"hp={hp}"
+
+
+def test_per_n_diff_divides_by_n():
+    g = mkgame(hp=(180, 100), atk=(0, 0))
+    run_use_effect(g, 0, {"timing": "onUse", "do": [_per_n_diff("hp", n=10)]})
+    assert g.players[0].current_atk == 8            # 差 80，每 10 點 +1
+
+
+def test_per_n_without_diff_still_uses_own_stat():
+    g = mkgame(heart=(5, 9), atk=(0, 0))
+    run_use_effect(g, 0, {"timing": "onUse", "do": [
+        {"type": "perN", "stat": "heart", "n": 1,
+         "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}]})
+    assert g.players[0].current_atk == 5            # 自己的心，不是差額 4

@@ -56,7 +56,7 @@ Dockerfile, docker-compose.yml, .github/workflows/{test,deploy}.yml
   - `timing`：`onUse` | `onAttack` | `onRoundEnd` | `set`。
   - `condition`：如 `{ stat:"heart", op:">=", value:10 }`、`{ cmp:"hp_self_gt_opp" }`；不滿足則不發動。
   - `target`：`self` | `opponent` | `both`。
-  - `action`：`{ type:"heart", delta:+2 }`、`{ type:"atk", op:"mul|half|add", value }`、`{ type:"directDamage", value }`、`{ type:"shield", value }`、`{ type:"guaranteeLucky" }`、`{ type:"perN", n, each:{…} }`。
+  - `action`：`{ type:"heart", delta:+2 }`、`{ type:"atk", op:"mul|half|add", value }`、`{ type:"directDamage", value }`、`{ type:"shield", value }`、`{ type:"guaranteeLucky" }`、`{ type:"perN", stat, n, each:{…}[, diff:true] }`（`diff` = 以雙方該 stat 的差額而非自己的值換算，對應「お互いの♡の差1につき」）。
   - `set` 另帶 `setCondition`（滿足的回合結束才發動，覆蓋舊 SET）。
   - 幸運/不幸：`{ type:"luck", lucky:{…}, unlucky:{…} }`，受 `guaranteeLucky` 影響。
 - **測試紀律**：每張非香草卡至少一個「依日文效果文」寫的行為測試，驗證可觀察結果（HP/心之力/盾/SET/事件），涵蓋條件成立/不成立、幸運/不幸兩分支、非法選擇被拒。

@@ -13,6 +13,8 @@
 SET 條件另有：{"stat":"dmgTakenAttack","op":"<=","value":15}、{"stat":"dmgDealtAttack","op":">=","value":40}
 
 動作（action）= dict，型別見下方 _ACTIONS。of ∈ {self,opponent,both}（預設 self）。
+  perN 預設以 actor 自己的 stat 計算倍數；加 "diff": true 則改用雙方該 stat 的差額
+  （絕對值），對應「お互いの♡の差1につき」這類寫法。
 權威來源為日文效果文；無法 1:1 對應時取可結算詮釋並於卡片 notes / design 記錄（見 AGENTS 風格）。
 """
 
@@ -158,10 +160,20 @@ def _act_atk_diff_damage(game, actor, a):
 
 def _act_per_n(game, actor, a):
     """心/攻 N につき … ：以 actor 的 stat 計算倍數。
-    each 有 value → 放大 value；each 無 value（如 scheduleNextRound）→ 重複套用 scale 次。"""
+
+    `diff: true` 則改用「お互いの○の差」——雙方該 stat 的差額（取絕對值，如 01-056R 的
+    「お互いの♡の差1につき」）。
+    each 有 value → 放大 value；each 無 value（如 scheduleNextRound）→ 重複套用 scale 次。
+    """
     stat = a.get("stat", "heart")
     n = a.get("n", 1)
-    scale = _stat_value(game.players[actor], stat) // n
+    me = game.players[actor]
+    if a.get("diff"):
+        opp = game.players[game.opponent(actor)]
+        base = abs(_stat_value(me, stat) - _stat_value(opp, stat))
+    else:
+        base = _stat_value(me, stat)
+    scale = base // n
     if scale <= 0:
         return
     each = a["each"]

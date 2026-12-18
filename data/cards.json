@@ -89,16 +89,17 @@
   {
     "number": "01-056R", "name_ja": "無敵の英雄", "color": "red", "atk": 20,
     "rarity": "legend", "exclusive": true, "character": "フォルゴレ", "attribute": null,
-    "effect_ja": "【相手より♡が多いとき】幸運:お互いの♡の差1につき心+1。不運:自分に直接ダメージ30。",
+    "effect_ja": "【相手より♡が多いとき】幸運:お互いの♡の差1につき攻+1。不運:自分に直接ダメージ30。",
     "effect_icon": null,
     "effects": [
       {"timing": "onUse", "cond": {"stat": "hp", "cmp": "self_gt_opp"},
        "do": [{"type": "luck",
-               "lucky": [{"type": "heart", "op": "add", "value": 3, "of": "self"}],
+               "lucky": [{"type": "perN", "stat": "hp", "diff": true, "n": 1,
+                          "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}],
                "unlucky": [{"type": "directDamage", "value": 30, "of": "self"}]}]}
     ],
     "page_lock": null,
-    "notes": "幸運原文為『♡差1につき心+1』，因 HP 差過大易失衡，首版暫以 心+3 代替（待校正，見 design）。"
+    "notes": null
   },
   {
     "number": "01-073L", "name_ja": "マ・セシルド", "color": "blue", "atk": 0,
