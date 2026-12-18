@@ -10,8 +10,12 @@
 `character` 欄位在卡片資料中存日文角色名（與卡面一致，權威來源），中文譯名另放在
 `data/cards.zh-TW.json` 的保留鍵 `_characters`。
 
-角色特殊能力（skill）尚未轉錄：參考資料夾的 SKILL 目錄只有圖片、尚未取得本機副本，
-故此處 `skill` 一律為 None，引擎不施加任何角色能力。見 TODO.md。
+角色特殊能力（skill，見 docs/skills-ja.md 的逐字轉錄）：
+- 能力分兩側：`mamodo`（魔物）與 `partner`（書之持有者）。
+- **一副牌組掛兩個能力：每側各一**（由原作操作畫面截圖還原），於 `Deck.skills` 指定。
+- 能力本身就是效果 DSL，timing 為 `battleStart` / `roundStart` / `onReveal`（見 effects/）。
+- 需要引擎尚未實作的機制者（如「会心」），資料照卡面原文保留，但標 `unimplemented`
+  並禁止掛上牌組——不靜默當成無效果。
 """
 
 from __future__ import annotations
@@ -24,8 +28,27 @@ from pathlib import Path
 from ..paths import data_dir
 
 
+SIDES = ("mamodo", "partner")
+
+
 class CharacterDataError(ValueError):
     """角色資料不合法（缺必填欄位、重複 id 等）。"""
+
+
+@dataclass(frozen=True)
+class Skill:
+    """角色特殊能力。`text_ja` 是權威原文，`effects` 是引擎實際解讀的效果 DSL。"""
+    name_ja: str
+    side: str                       # "mamodo" | "partner"
+    owner_ja: str                   # 擁有者日文名（魔物名或搭檔名），供顯示
+    text_ja: str                    # 權威來源：卡面／截圖原文
+    effects: tuple = ()
+    unimplemented: str | None = None   # 非 None＝需要引擎尚無的機制，不可掛上牌組
+    notes: str | None = None
+
+    @property
+    def implemented(self) -> bool:
+        return self.unimplemented is None
 
 
 @dataclass(frozen=True)
@@ -34,11 +57,38 @@ class Character:
     name_ja: str               # 日文角色名；卡片 `character` 欄位即存此值
     base_hp: int               # 角色基本 HP（牌組初始 HP 的底）
     partner_ja: str | None = None   # 書之持有者（供介面顯示，不影響規則）
-    skill: dict | None = None       # 角色特殊能力；尚未轉錄，目前一律 None
+    skills: tuple = ()              # tuple[Skill, ...]，兩側混在一起，以 side 區分
     notes: str | None = None
+
+    def skills_of(self, side: str) -> tuple:
+        return tuple(s for s in self.skills if s.side == side)
+
+    def find_skill(self, name_ja: str) -> Skill | None:
+        for s in self.skills:
+            if s.name_ja == name_ja:
+                return s
+        return None
 
 
 REQUIRED_FIELDS = ("id", "name_ja", "base_hp")
+SKILL_REQUIRED_FIELDS = ("name_ja", "side", "text_ja")
+
+
+def skill_from_dict(d: dict, owner_default: str) -> Skill:
+    missing = [k for k in SKILL_REQUIRED_FIELDS if k not in d or d[k] is None]
+    if missing:
+        raise CharacterDataError(f"能力缺少必填欄位 {missing}: {d.get('name_ja', d)!r}")
+    if d["side"] not in SIDES:
+        raise CharacterDataError(f"{d['name_ja']}: side 必須是 {SIDES}，得到 {d['side']!r}")
+    return Skill(
+        name_ja=d["name_ja"],
+        side=d["side"],
+        owner_ja=d.get("owner_ja") or owner_default,
+        text_ja=d["text_ja"],
+        effects=tuple(d.get("effects") or ()),
+        unimplemented=d.get("unimplemented"),
+        notes=d.get("notes"),
+    )
 
 
 def character_from_dict(d: dict) -> Character:
@@ -47,12 +97,21 @@ def character_from_dict(d: dict) -> Character:
         raise CharacterDataError(f"角色缺少必填欄位 {missing}: {d.get('id', d)!r}")
     if not isinstance(d["base_hp"], int) or d["base_hp"] <= 0:
         raise CharacterDataError(f"{d['id']}: base_hp 必須是正整數，得到 {d['base_hp']!r}")
+    skills = []
+    seen: set[str] = set()
+    for sd in d.get("skills") or ():
+        owner_default = d["name_ja"] if sd.get("side") == "mamodo" else (d.get("partner_ja") or "")
+        skill = skill_from_dict(sd, owner_default)
+        if skill.name_ja in seen:
+            raise CharacterDataError(f"{d['id']}: 重複能力名 {skill.name_ja}")
+        seen.add(skill.name_ja)
+        skills.append(skill)
     return Character(
         id=d["id"],
         name_ja=d["name_ja"],
         base_hp=d["base_hp"],
         partner_ja=d.get("partner_ja"),
-        skill=d.get("skill"),
+        skills=tuple(skills),
         notes=d.get("notes"),
     )
 

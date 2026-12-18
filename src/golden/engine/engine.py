@@ -12,7 +12,7 @@ from __future__ import annotations
 import random
 
 from .deck import CANDIDATES_PER_ROUND, MAX_ROUNDS, Deck
-from .effects import resolve_set, run_use_effect, apply_action
+from .effects import apply_action, resolve_set, run_skills, run_use_effect
 from .state import GAME_OVER, Game, PlayerState
 
 
@@ -30,6 +30,10 @@ def new_game(deck0: Deck, deck1: Deck, seed: int = 0, names: tuple[str, str] = (
         players.append(PlayerState(name=name, deck=deck, hp=deck.base_hp, pool=pool))
     game = Game(players=players, seed=seed, rng=rng)
     game.first = -1  # 由 _start_round 決定（第 1 回合隨機）
+    # 角色能力「バトル開始時…」：第 1 回合開始之前，依玩家順序 0 → 1
+    # （此時尚未決定先後攻，故以 index 為序；能力多為對自己牌組的長期加值，順序不影響結果）
+    for i in (0, 1):
+        run_skills(game, i, "battleStart")
     _start_round(game)
     return game
 
@@ -52,6 +56,9 @@ def _start_round(game: Game) -> None:
     game.phase = "await_pick"
     game.emit("round_start", first=game.first,
               hearts=[p.heart for p in game.players], hps=[p.hp for p in game.players])
+    # 角色能力「ラウンド開始時…」：心之力+1、回合暫時狀態重置與延遲效果之後，先攻方 → 後攻方
+    for idx in (game.first, game.opponent(game.first)):
+        run_skills(game, idx, "roundStart")
 
 
 def legal_picks(game: Game, actor: int) -> list[int]:
@@ -90,7 +97,8 @@ def _apply_pick(game: Game, actor: int) -> None:
     else:
         page = p.deck.pages[pick]
         p.current_page = page
-        p.current_atk = page.base_atk
+        # 角色能力對「尚未打出的見開き」的長期加值在此計入（見 effects._act_page_atk）
+        p.current_atk = max(0, page.base_atk + p.page_atk_mod.get(pick, 0))
         p.pool.remove(pick)
     # 上一回合排程到本回合的效果（多為攻擊力加成），在開牌後、卡片效果前套用
     pend, p.pending_round = p.pending_round, []
@@ -127,6 +135,10 @@ def _resolve_round(game: Game) -> None:
               consecutives=[bool(p.current_page and p.current_page.consecutive)
                             for p in game.players],
               atks=[p.current_atk for p in game.players])
+
+    # 角色能力「ラウンドN の…」等開牌後才判定得了的：在卡片效果之前，先攻方 → 後攻方
+    for idx in order:
+        run_skills(game, idx, "onReveal")
 
     # 使用效果：先攻方(左→右) → 後攻方(左→右)
     for idx in order:

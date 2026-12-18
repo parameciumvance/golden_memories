@@ -5,11 +5,18 @@
   - onUse：cond 滿足時立即依序執行 do（左→右由頁面/引擎決定）。
   - set：把 {do, setCond} 登錄到 SET 格，滿足 setCond 的回合結束才發動，覆蓋舊的。
 
+角色能力（見 characters.Skill）另有三個 timing，由引擎在對應時點呼叫 run_skill_effect：
+  - battleStart：開場一次（new_game，玩家 0 → 1）。
+  - roundStart：每回合開始（心之力+1、延遲效果之後；先攻方 → 後攻方）。
+  - onReveal：雙方開牌後、卡片效果之前（先攻方 → 後攻方），此時 current_page 已知。
+
 條件（cond）= dict：
   {"stat":"heart","op":">=","value":10[,"of":"self"]}
   {"stat":"hp","cmp":"self_gt_opp"}            # 相手より♡が多いとき
   {"stat":"hp","op":"<=","value":50,"of":"self"}
   {"stat":"atk","cmp":"self_gt_opp"}           # 相手より攻が高いとき
+  {"stat":"round","op":"==","value":7}         # ラウンド7（value 可為 "final"＝最終回合）
+  {"stat":"pageAttribute","has":"雷"}          # 自分が開いた見開きが「雷見開き」のとき
 SET 條件另有：{"stat":"dmgTakenAttack","op":"<=","value":15}、{"stat":"dmgDealtAttack","op":">=","value":40}
 
 動作（action）= dict，型別見下方 _ACTIONS。of ∈ {self,opponent,both}（預設 self）。
@@ -22,10 +29,14 @@ from __future__ import annotations
 
 import operator
 
+from ..deck import CANDIDATES_PER_ROUND, MAX_ROUNDS
 from ..state import Game, PlayerState, SetSlot
 
 _OPS = {">=": operator.ge, "<=": operator.le, ">": operator.gt,
         "<": operator.lt, "==": operator.eq}
+
+# 肉体強化Lv 的上限（卡面寫「Lv 0〜5」）。
+BODY_LEVEL_MAX = 5
 
 
 def _targets(game: Game, actor: int, of: str) -> list[int]:
@@ -49,16 +60,41 @@ def _stat_value(p: PlayerState, stat: str) -> int:
         return p.dmg_dealt_attack
     if stat == "prevDmgTakenAttack":
         return p.prev_dmg_taken_attack
+    if stat == "bodyLevel":
+        return p.body_level
     raise ValueError(f"未知 stat: {stat}")
+
+
+def page_attributes(page) -> set[str]:
+    """一個見開き算哪些屬性：左右兩卡的屬性集合（None 不算）。
+
+    「雷見開き」等寫法在原作只見於角色能力，未見到左右屬性不同時的判例；本實作採
+    「左右任一張是該屬性就算」（見 design 決策 12）。實際卡池中成對的專用卡左右同屬性，
+    混搭頁才可能同時算兩種屬性。
+    """
+    if page is None:
+        return set()
+    return {c.attribute for c in page.cards if c.attribute}
 
 
 def eval_cond(cond: dict | None, game: Game, actor: int) -> bool:
     if not cond:
         return True
+    # 複合條件：{"all":[...]} / {"any":[...]}，對應「ラウンド7の雷見開きの」這種雙重限定
+    if "all" in cond:
+        return all(eval_cond(c, game, actor) for c in cond["all"])
+    if "any" in cond:
+        return any(eval_cond(c, game, actor) for c in cond["any"])
     of = cond.get("of", "self")
     idx = _targets(game, actor, of)[0]
     p = game.players[idx]
     stat = cond["stat"]
+    if stat == "round":
+        value = cond["value"]
+        value = MAX_ROUNDS if value == "final" else value   # ファイナルラウンド
+        return _OPS[cond["op"]](game.round, value)
+    if stat == "pageAttribute":
+        return cond["has"] in page_attributes(p.current_page)
     cmp = cond.get("cmp")
     if cmp == "self_gt_opp":
         opp = game.players[game.opponent(idx)]
@@ -158,6 +194,45 @@ def _act_atk_diff_damage(game, actor, a):
         game.emit("direct_damage", target=i, value=diff, hp=target.hp, kind2="atkdiff")
 
 
+def _act_page_atk(game, actor, a):
+    """對「還沒打出的見開き」加／減攻擊力（角色能力用）。
+
+    對應「バトル開始時、手札・山札の雷見開きの攻+2」這類寫法：
+      scope: "hand"（手札＝候選的前 3 頁）/ "deck"（山札＝其餘未抽頁）/ "both"（預設，兩者）
+      attribute: 只對該屬性的見開き生效；null＝不分屬性
+    修正寫進 PlayerState.page_atk_mod，整場有效，打出該頁時由 engine._apply_pick 計入。
+    """
+    scope = a.get("scope", "both")
+    attribute = a.get("attribute")
+    value = a["value"]
+    for i in _targets(game, actor, a.get("of", "self")):
+        p = game.players[i]
+        if scope == "hand":
+            indices = p.pool[:CANDIDATES_PER_ROUND]
+        elif scope == "deck":
+            indices = p.pool[CANDIDATES_PER_ROUND:]
+        else:
+            indices = list(p.pool)
+        hit = 0
+        for idx in indices:
+            if attribute and attribute not in page_attributes(p.deck.pages[idx]):
+                continue
+            p.page_atk_mod[idx] = p.page_atk_mod.get(idx, 0) + value
+            hit += 1
+        game.emit("page_atk_mod", target=i, scope=scope, attribute=attribute,
+                  value=value, pages=hit)
+
+
+def _act_body_level(game, actor, a):
+    """肉体強化Lv 增減（0〜BODY_LEVEL_MAX，整場累積）。"""
+    for i in _targets(game, actor, a.get("of", "self")):
+        p = game.players[i]
+        op = a.get("op", "add")
+        level = p.body_level + a["value"] if op == "add" else a["value"]
+        p.body_level = max(0, min(BODY_LEVEL_MAX, level))
+        game.emit("body_level", target=i, level=p.body_level)
+
+
 def _act_per_n(game, actor, a):
     """心/攻 N につき … ：以 actor 的 stat 計算倍數。
 
@@ -216,6 +291,8 @@ _ACTIONS = {
     "perN": _act_per_n,
     "scheduleNextRound": _act_schedule,
     "luck": _act_luck,
+    "pageAtk": _act_page_atk,
+    "bodyLevel": _act_body_level,
 }
 
 
@@ -243,6 +320,23 @@ def run_use_effect(game: Game, actor: int, effect: dict) -> None:
     for action in effect.get("do", []):
         apply_action(game, actor, action)
     game.emit("effect_applied", actor=actor, source=effect.get("_source", ""))
+
+
+def run_skills(game: Game, actor: int, timing: str) -> None:
+    """跑 actor 掛在牌組上的角色能力中、timing 相符且條件滿足的那些。
+
+    角色能力與卡片效果共用同一套 cond/action；差別只在誰在什麼時點呼叫。
+    """
+    for skill in game.players[actor].deck.skills:
+        for effect in skill.effects:
+            if effect.get("timing") != timing:
+                continue
+            if not eval_cond(effect.get("cond"), game, actor):
+                continue
+            for action in effect.get("do", []):
+                apply_action(game, actor, action)
+            game.emit("skill_applied", actor=actor, skill=skill.name_ja,
+                      side=skill.side, timing=timing)
 
 
 def resolve_set(game: Game, actor: int) -> None:

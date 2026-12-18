@@ -9,7 +9,7 @@ from golden.engine.deck import (
     list_decks, load_deck, validate_deck,
 )
 from golden.engine.engine import legal_picks, new_game, submit_pick
-from golden.api.views import attr_table, attr_zh, card_view, character_table
+from golden.api.views import attr_table, attr_zh, card_view, character_table, skill_table
 
 
 def _all_action_types(card):
@@ -79,6 +79,36 @@ def test_character_names_have_translations():
     used |= {c.character for c in card_db().values() if c.character}
     missing = sorted(n for n in used if n not in table)
     assert not missing, f"角色未列入譯名表：{missing}"
+
+
+def test_preset_decks_equip_one_skill_per_side():
+    """每套預設牌組 SHALL 魔物側與搭檔側各掛一個該角色的已實作能力。"""
+    for name in list_decks():
+        deck = load_deck(name)
+        sides = sorted(s.side for s in deck.skills)
+        assert sides == ["mamodo", "partner"], f"{name} 的能力側別：{sides}"
+        for s in deck.skills:
+            assert s.implemented, f"{name} 掛了未實作的能力 {s.name_ja}"
+            assert deck.character.find_skill(s.name_ja) is s
+
+
+def test_skill_names_and_texts_have_translations():
+    """每個角色能力 SHALL 有中譯名與中譯效果文（cards.zh-TW.json 的 `_skills`）。"""
+    table = skill_table()
+    missing = []
+    for ch in character_db().values():
+        for s in ch.skills:
+            tr = table.get(s.name_ja)
+            if not tr or not tr.get("name") or not tr.get("text"):
+                missing.append(f"{ch.id}/{s.name_ja}")
+    assert not missing, f"能力未列入譯名表或譯文不全：{missing}"
+
+
+def test_skill_text_is_authoritative_japanese():
+    """能力的 text_ja 是權威來源：不可為空，且與中譯分離。"""
+    for ch in character_db().values():
+        for s in ch.skills:
+            assert s.text_ja.strip(), f"{ch.id}/{s.name_ja} 缺日文原文"
 
 
 def test_decks_are_fixed_twelve_pages():

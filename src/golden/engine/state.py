@@ -32,6 +32,14 @@ class PlayerState:
     current_page: Page | None = None
     current_atk: int = 0
 
+    # 對「尚未打出的頁面」的長期攻擊力修正：{牌組頁面 index: 修正值}。
+    # 由角色能力（如「バトル開始時、手札・山札の雷見開きの攻+2」）寫入，打出該頁時計入，
+    # 整場有效、不隨回合清除。見 effects._act_page_atk 與 engine._apply_pick。
+    page_atk_mod: dict = field(default_factory=dict)
+
+    # 肉体強化Lv（0〜BODY_LEVEL_MAX）：角色能力用的對局資源，整場累積、不隨回合清除。
+    body_level: int = 0
+
     # 本回合暫時狀態（回合結束清除）
     shield: int = 0
     damage_cap: int | None = None       # 本回合受到的攻擊傷害上限

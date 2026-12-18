@@ -69,6 +69,9 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .stat.shield { color: #9ad36b; }
 .stat.set { color: #e8b84b; }
 .stat.off { opacity: .28; }
+/* 角色能力：掛在牌組上的魔物側／搭檔側各一，整場有效，故與回合數值分開一組並低調呈現 */
+.stat.skill { color: #c9a3f0; border-style: dashed; cursor: help; }
+.skills { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .stat.bump { animation: bump .32s ease-out; }
 @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.4); } 100% { transform: scale(1); } }
 #hpnum-you.bump, #hpnum-opp.bump { display: inline-block; animation: bump .32s ease-out; color: #8fe08f; }
@@ -293,3 +296,5 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   /* 候選頁 2 欄排列：2×(2×106 卡寬 + 間距與內距 18) + 列距 8 = 468px，收在 480px 側欄內 */
   #battle > .sidebar .handrow { gap: 8px; }
 }
+
+.log .skill { color: #c9a3f0; }

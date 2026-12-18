@@ -21,7 +21,7 @@ from pathlib import Path
 
 from ..paths import data_dir
 from .cards import Card, card_db
-from .characters import Character, get_character
+from .characters import Character, Skill, get_character
 
 MAX_ROUNDS = 10
 CANDIDATES_PER_ROUND = 3
@@ -156,6 +156,8 @@ class Deck:
     name: str
     pages: list[Page]
     character: Character
+    # 掛在這副牌組上的角色能力：每側（mamodo／partner）至多一個，見 characters.Skill
+    skills: tuple = ()
 
     @property
     def base_hp(self) -> int:
@@ -173,6 +175,17 @@ def validate_deck(deck: Deck) -> list[str]:
     n = len(deck.pages)
     if n != DECK_PAGES:
         errors.append(f"牌組須固定 {DECK_PAGES} 對頁，目前 {n} 頁")
+    # 角色能力：每側至多一個，且須屬於本牌組的角色、且已實作
+    per_side: dict[str, int] = {}
+    for skill in deck.skills:
+        per_side[skill.side] = per_side.get(skill.side, 0) + 1
+        if deck.character.find_skill(skill.name_ja) is not skill:
+            errors.append(f"能力「{skill.name_ja}」不屬於 {deck.character.name_ja}")
+        if not skill.implemented:
+            errors.append(f"能力「{skill.name_ja}」尚未實作（{skill.unimplemented}），不可掛上牌組")
+    for side, count in per_side.items():
+        if count > 1:
+            errors.append(f"{side} 側能力只能掛 1 個，目前 {count} 個")
     for i, page in enumerate(deck.pages):
         # 角色限定：星框（exclusive）卡只能進它所屬角色的牌組；圓框通用卡不限。
         for card in page.cards:
@@ -213,23 +226,36 @@ def deck_from_pairs(
     pairs: list[list[str]],
     character: Character | str,
     db: dict[str, Card] | None = None,
+    skills: list[str] | tuple = (),
 ) -> Deck:
     db = card_db() if db is None else db
     ch = character if isinstance(character, Character) else get_character(character)
     pages = [make_page(a, b, db) for a, b in pairs]
-    return Deck(name=name, pages=pages, character=ch)
+    resolved: list[Skill] = []
+    for name_ja in skills:
+        skill = ch.find_skill(name_ja)
+        if skill is None:
+            raise DeckError(
+                f"{ch.name_ja} 沒有能力「{name_ja}」"
+                f"（可用：{[s.name_ja for s in ch.skills]}）"
+            )
+        resolved.append(skill)
+    return Deck(name=name, pages=pages, character=ch, skills=tuple(resolved))
 
 
 def load_deck(name: str, path: Path | None = None, db: dict[str, Card] | None = None) -> Deck:
     """載入 data/decks/<name>.json。
 
-    格式：{"name": str, "character": "<角色 id>", "pages": [["01-001L","01-002R"], ...]}
+    格式：{"name": str, "character": "<角色 id>", "skills": ["<能力名>", ...],
+          "pages": [["01-001L","01-002R"], ...]}
+    `skills` 每側（mamodo／partner）至多一個，名稱須在該角色的能力清單中。
     """
     path = path or (data_dir() / "decks" / f"{name}.json")
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     if "character" not in raw:
         raise DeckError(f"牌組 {name} 未指定 character（角色 id）")
-    return deck_from_pairs(raw.get("name", name), raw["pages"], raw["character"], db)
+    return deck_from_pairs(raw.get("name", name), raw["pages"], raw["character"], db,
+                           raw.get("skills", ()))
 
 
 def list_decks(path: Path | None = None) -> list[str]:

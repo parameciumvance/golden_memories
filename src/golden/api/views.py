@@ -43,6 +43,25 @@ def character_view(ch) -> dict:
     }
 
 
+def skill_table() -> dict:
+    """能力譯名表：日文能力名 → {name, text}（cards.zh-TW.json 的保留鍵 `_skills`）。"""
+    return _i18n().get("_skills", {})
+
+
+def skill_view(skill) -> dict:
+    """角色能力（供牌組選單與對戰畫面顯示）。`text_ja` 為權威原文。"""
+    tr = skill_table().get(skill.name_ja, {})
+    return {
+        "name_ja": skill.name_ja,
+        "name": tr.get("name") or skill.name_ja,
+        "side": skill.side,
+        "owner_ja": skill.owner_ja,
+        "owner": character_table().get(skill.owner_ja) or skill.owner_ja,
+        "text_ja": skill.text_ja,
+        "text": tr.get("text") or skill.text_ja,
+    }
+
+
 def attr_zh(attribute: str | None) -> str | None:
     """屬性中譯：日文原值（如「格闘」）→ 繁中（「格鬥」）。查無對應時原樣回傳。"""
     if not attribute:
@@ -92,9 +111,11 @@ def _self_view(game: Game, idx: int) -> dict:
         "index": idx,
         "name": p.name,
         "character": character_view(p.deck.character),
+        "skills": [skill_view(s) for s in p.deck.skills],
         "hp": p.hp,
         "heart": p.heart,
         "shield": p.shield,
+        "body_level": p.body_level,
         "has_set": p.set_slot is not None,
         "pool_count": len(p.pool),
         "current_page": page_view(p.current_page),
@@ -108,9 +129,11 @@ def _opponent_view(game: Game, idx: int) -> dict:
         "index": idx,
         "name": p.name,
         "character": character_view(p.deck.character),
+        "skills": [skill_view(s) for s in p.deck.skills],
         "hp": p.hp,
         "heart": p.heart,
         "shield": p.shield,
+        "body_level": p.body_level,
         "has_set": p.set_slot is not None,
         "pool_count": len(p.pool),
         "current_page": page_view(p.current_page),  # 已開牌，可見

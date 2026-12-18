@@ -20,7 +20,7 @@ from ..engine.state import GAME_OVER
 from .. import npc
 from ..paths import frontend_dir, resolve_assets
 from ..version import app_version
-from .views import catalog, character_view, snapshot
+from .views import catalog, character_view, skill_view, snapshot
 
 mimetypes.add_type("image/webp", ".webp")
 
@@ -86,6 +86,7 @@ def _deck_list() -> list[dict]:
             "id": name,
             "name": d.name,
             "character": character_view(d.character),
+            "skills": [skill_view(s) for s in d.skills],
             "pages": len(d.pages),
             "hp": d.base_hp,
         })

@@ -46,8 +46,9 @@ async function loadMeta() {
     for (const d of meta.decks) {
       const o = document.createElement("option");
       o.value = d.id;
-      const who = d.character ? `${d.character.name}・` : "";
-      o.textContent = `${d.name}（${who}${d.pages}頁 · HP${d.hp}）`;
+      const chname = d.character ? `${d.character.name}・` : "";
+      o.textContent = `${d.name}（${chname}${d.pages}頁 · HP${d.hp}）`;
+      if (d.skills?.length) o.title = d.skills.map((sk) => `${sk.name}：${sk.text}`).join("\n");
       sel.appendChild(o);
     }
   }
@@ -192,7 +193,20 @@ function barHtml(side, b, idx) {
     <span class="stat heart" id="heart-${side}">心 ${b.hearts[idx]}</span>
     <span class="stat shield ${b.shields[idx] ? "" : "off"}" id="shield-${side}">盾 ${b.shields[idx]}</span>
     <span class="stat set ${b.sets[idx] ? "" : "off"}" id="set-${side}">SET</span>
-    <span class="firsttag ${isFirst ? "first" : "second"}">${isFirst ? "先攻" : "後攻"}</span>`;
+    <span class="firsttag ${isFirst ? "first" : "second"}">${isFirst ? "先攻" : "後攻"}</span>
+    ${skillsHtml(idx)}`;
+}
+
+/* 掛在該方牌組上的角色能力（魔物側＋搭檔側各一）。滑鼠移上去看日文原文。 */
+function skillsHtml(idx) {
+  const snap = state.snapshot;
+  if (!snap) return "";
+  const view = idx === PLAYER ? snap.you : snap.opponent;
+  const skills = view?.skills || [];
+  if (!skills.length) return "";
+  return `<span class="skills">` + skills.map(sk =>
+    `<span class="stat skill" title="${esc(sk.name_ja)}：${esc(sk.text_ja)}">${esc(sk.name)}</span>`
+  ).join("") + `</span>`;
 }
 
 function renderBars() {
@@ -331,6 +345,15 @@ function setHandBusy(text, pickedEl) {
 // ---------- 事件演出 ----------
 
 const who = (i) => (i === PLAYER ? "你" : "AI");
+const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => (
+  { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* 事件只帶日文能力名；中譯從快照裡該方掛的能力找回來。 */
+function skillLabel(actor, nameJa) {
+  const view = actor === PLAYER ? state.snapshot?.you : state.snapshot?.opponent;
+  const hit = (view?.skills || []).find((sk) => sk.name_ja === nameJa);
+  return hit ? hit.name : nameJa;
+}
 const sideOf = (i) => (i === PLAYER ? "you" : "opp");
 
 function logLine(text, cls, head) {
@@ -382,6 +405,20 @@ async function step(ev) {
       hideToast();
       break;
     case "effect_skipped":
+      await d(0);
+      break;
+    case "skill_applied": {
+      updateBoard(ev);
+      const label = skillLabel(ev.actor, ev.skill);
+      toast(`${label}　能力発動`, "fx");
+      logLine(`${who(ev.actor)}的角色能力「${label}」發動`, "skill");
+      await d(ev.timing === "battleStart" ? 320 : 460);
+      hideToast();
+      break;
+    }
+    case "page_atk_mod":
+    case "body_level":
+      updateBoard(ev);
       await d(0);
       break;
     case "set_registered":
