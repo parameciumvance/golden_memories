@@ -47,10 +47,15 @@ def test_002R_per_heart_atk():
     assert g.players[0].pending_round  # 次のラウンド中 相手の攻+20
 
 
-def test_019L_half_opponent_atk():
+def test_019L_cost_and_half_opponent_atk():
     g = mkgame(heart=(7, 1), atk=(0, 20))
     run_card(g, "01-019L")
+    assert g.players[0].heart == 5          # 心-2 的代價
     assert g.players[1].current_atk == 10
+    # 條件不成立 → 連代價都不付
+    g2 = mkgame(heart=(6, 1), atk=(0, 20))
+    run_card(g2, "01-019L")
+    assert g2.players[0].heart == 6 and g2.players[1].current_atk == 20
 
 
 def test_020R_atk_diff_direct_damage():

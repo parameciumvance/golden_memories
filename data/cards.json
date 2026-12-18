@@ -28,11 +28,12 @@
   {
     "number": "01-019L", "name_ja": "アイアン・グラビレイ", "color": "red", "atk": 15,
     "rarity": "legend", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
-    "effect_ja": "【心7以上のとき】相手の攻を半分にする。",
+    "effect_ja": "【心7以上のとき】心-2。相手の攻を半分にする。",
     "effect_icon": null,
     "effects": [
       {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 7},
-       "do": [{"type": "atk", "op": "half", "of": "opponent"}]}
+       "do": [{"type": "heart", "op": "add", "value": -2, "of": "self"},
+              {"type": "atk", "op": "half", "of": "opponent"}]}
     ],
     "page_lock": null, "notes": "原卡為 R6 指定頁面（暫不套用）。"
   },
