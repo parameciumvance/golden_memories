@@ -181,35 +181,30 @@ def test_illegal_pick_rejected():
 
 # ---- 指定頁面（page_lock）----
 
-def _deck_with_lock_at(pos, lock, n=12):
-    """第 pos 頁鎖定 lock，其餘為無鎖填充頁。"""
-    pages = [page(card("f-L"), card("f-R")) for _ in range(n)]
-    locked = card("k-L")
-    object.__setattr__(locked, "page_lock", lock)
-    pages[pos] = page(locked, card("k-R"))
-    return Deck("locked", pages)
+def test_candidates_are_the_first_three_remaining_pages():
+    """候選就是剩餘牌組的前 3 對頁；打出一頁後依序補 1 頁（不洗牌）。"""
+    g = new_game(vanilla_deck("a", 0), vanilla_deck("b", 0), seed=3)
+    assert legal_picks(g, 0) == [0, 1, 2]
+    submit_pick(g, 0, 1)
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    assert legal_picks(g, 0) == [0, 2, 3]          # 被選走的 1 讓位給 3
 
 
-@pytest.mark.parametrize("pos", [0, 6, 11])
-def test_page_lock_offered_at_its_round_whatever_the_deck_position(pos):
-    """指定頁面在它的回合提權進候選，與它排在牌組第幾頁無關。
+def test_page_lock_has_no_runtime_effect():
+    """指定頁面是組牌期的位置規則，執行期不再過濾候選（見 design 決策 10）。
 
-    這是「組牌期不驗證位置」的依據（見 design 決策 10）。
+    牌組合法時該頁本來就在指定回合進手牌，不需要引擎另外攔。
     """
-    g = new_game(_deck_with_lock_at(pos, "R7"), vanilla_deck("b", 0), seed=3)
-    offered = []
-    for rnd in range(1, 11):
+    pages = [page(card("f-L"), card("f-R")) for _ in range(12)]
+    locked = card("k-L")
+    object.__setattr__(locked, "page_lock", "R7")
+    pages[8] = page(locked, card("k-R"))           # 第 9 對頁 = 合法位置
+    g = new_game(Deck("locked", pages), vanilla_deck("b", 0), seed=3)
+    # 第 7 回合才抽到（純粹因為位置），抽到後不會再被鎖走
+    for rnd, want in ((6, False), (7, True), (8, True)):
         g.round = rnd
-        offered.append(pos in legal_picks(g, 0))
-    assert offered == [r == 7 for r in range(1, 11)]
-
-
-def test_page_lock_fr_means_final_round():
-    g = new_game(_deck_with_lock_at(3, "FR"), vanilla_deck("b", 0), seed=3)
-    g.round = 9
-    assert 3 not in legal_picks(g, 0)
-    g.round = 10
-    assert 3 in legal_picks(g, 0)
+        g.players[0].pool = list(range(rnd - 1, 12))   # 模擬已依序打掉前 rnd-1 頁
+        assert (8 in legal_picks(g, 0)) is want, f"第 {rnd} 回合"
 
 
 def test_event_log_emitted():

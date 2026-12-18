@@ -5,8 +5,8 @@
 - 卡號尾碼決定位置：L 只能放左頁、R 只能放右頁，不可對調。
 - 頁面攻擊力 = 左右卡 effective_atk 之和；左右為原生搭檔（nL + (n+1)R）時額外 +2。
 - 牌組 = 頁面序列，對戰最多 10 回合；頁面數需足以撐到第 10 回合。
-- 指定頁面（page_lock）不在此驗證：牌組位置不等於打出的回合（抽牌是「剩餘前 3 頁選 1」），
-  且引擎會在指定回合把該頁提權進候選，位置因此無關。規則只在 engine.legal_picks 判定。
+- 指定頁面（page_lock）是**組牌期的位置規則**：R{n} 標記的頁面須放在「第 n 回合抽到」的
+  那一對頁。不洗牌 → 抽到的回合完全由位置決定，故這條在組牌時就能驗完，執行期不需再管。
   見 design 決策 10。
 """
 
@@ -107,6 +107,34 @@ class Page:
         return f"Page({self.left.number}+{self.right.number}, {self.color}, atk={self.base_atk})"
 
 
+def draw_round_of(index: int) -> int:
+    """第 index 對頁（0-based）會在第幾回合被抽到。
+
+    開局手上是前 CANDIDATES_PER_ROUND 對頁，之後每回合打出 1 頁、依序補 1 頁。
+    因為不洗牌，抽到的回合與玩家怎麼選無關，完全由位置決定：
+    index 0..C-1 都在第 1 回合（開局手牌），其後每往下一頁就晚一回合。
+    """
+    return max(1, index - CANDIDATES_PER_ROUND + 2)
+
+
+def lock_round(lock: str | None) -> int | None:
+    """指定頁面標記 → 它指定的回合（`FR` = 最後一回合）。無法辨識者回傳 None（不限制）。"""
+    if lock is None:
+        return None
+    if lock == "FR":
+        return MAX_ROUNDS
+    m = re.fullmatch(r"R(\d+)", lock)
+    return int(m.group(1)) if m else None
+
+
+def required_index_for(lock: str) -> int | None:
+    """指定頁面該放在牌組的第幾對頁（0-based）。第 1 回合的標記不唯一，回傳 None。"""
+    rnd = lock_round(lock)
+    if rnd is None or rnd <= 1:
+        return None
+    return rnd + CANDIDATES_PER_ROUND - 2
+
+
 def make_page(left_no: str, right_no: str, db: dict[str, Card] | None = None) -> Page:
     db = card_db() if db is None else db
     for no in (left_no, right_no):
@@ -142,18 +170,16 @@ def validate_deck(deck: Deck) -> list[str]:
                 f"第 {i + 1} 頁左右位置錯誤：左頁須為 L 卡、右頁須為 R 卡"
                 f"（左={page.left.number}, 右={page.right.number}）"
             )
-    # 指定頁面：同一個指定回合只打得出一頁（其餘在該回合之外會被候選過濾掉而成為死頁），
-    # 故組牌期唯一要擋的是「同一回合鎖了兩頁以上」，而不是該頁放在牌組的哪個位置。
-    by_lock: dict[str, list[int]] = {}
-    for i, page in enumerate(deck.pages):
+        # 指定頁面：R{n} 須放在「第 n 回合抽到」的那一對頁。不洗牌 → 位置決定抽到的回合。
         if page.page_lock:
-            by_lock.setdefault(page.page_lock, []).append(i + 1)
-    for lock, where in sorted(by_lock.items()):
-        if len(where) > 1:
-            errors.append(
-                f"指定頁面 {lock} 有 {len(where)} 頁（第 {'、'.join(map(str, where))} 頁）："
-                f"同一指定回合只打得出一頁，其餘將成為死頁"
-            )
+            want = required_index_for(page.page_lock)
+            if want is not None and want != i:
+                errors.append(
+                    f"第 {i + 1} 頁違反指定頁面 {page.page_lock}："
+                    f"該頁須放在第 {want + 1} 對頁（第 {lock_round(page.page_lock)} 回合抽到），"
+                    f"目前在第 {i + 1} 對頁（第 {draw_round_of(i)} 回合抽到）"
+                    f"（{page.left.number}/{page.right.number}）"
+                )
     return errors
 
 
