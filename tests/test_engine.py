@@ -156,6 +156,21 @@ def test_shield_strip_depends_on_who_acts_first(first, want_shield):
     assert hit["damage"] == 20 - want_shield <= hit["atk"]
 
 
+def test_shield_is_not_consumed_by_blocking():
+    """教學1+：盾是「減少該回合相應數值的攻擊傷害」，回合結束才消失，不是被打掉。
+
+    `attack` 事件在扣血之後才發出，所以事件裡的 shield 就是抵銷過後的盾值。
+    """
+    guard = [{"timing": "onUse", "do": [{"type": "shield", "value": 20, "of": "self"}]}]
+    d_def = Deck("def", [page(card("d-L", "red", 0, guard), card("d-R", "red", 0))] * 12, TEST_CHAR)
+    g = new_game(vanilla_deck("atk", atk=5), d_def, seed=3)   # 每頁 10 攻，打不穿 20 盾
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    hit = [e for e in g.log if e["kind"] == "attack" and e["attacker"] == 0][0]
+    assert hit["damage"] == 0
+    assert hit["shield"] == 20, "抵銷攻擊不該消耗盾值"
+
+
 def test_direct_damage_bypasses_shield():
     both = [{"timing": "onUse", "do": [{"type": "shield", "value": 50, "of": "self"},
                                        {"type": "directDamage", "value": 7, "of": "self"}]}]
@@ -196,6 +211,34 @@ def test_set_override():
     submit_pick(g, 1, legal_picks(g, 1)[0])
     # +1 覆蓋 +10：心之力增加 1（再 +1 進下一回合）
     assert g.players[0].heart == h0 + 1 + 1
+
+
+def test_attack_damage_counters_are_measured_after_the_shield():
+    """原作教學圖定義「攻撃ダメージ＝被盾抵銷後，實際受到的傷害」。
+
+    SET 條件裡的 dmgDealtAttack／dmgTakenAttack 讀的就是這個盾後數值，
+    不是帳面攻擊力。攻 100、盾 20 → 兩邊都該記 80；用 == 80 才能把
+    盾前(100)與盾後(80)區分開。
+    """
+    def watch(stat):
+        return {"timing": "set",
+                "setCond": {"stat": stat, "op": "==", "value": 80},
+                "do": [{"type": "heart", "op": "add", "value": 10, "of": "self"}]}
+
+    d_atk = Deck("atk", [page(card("a-L", "red", 50, [watch("dmgDealtAttack")]),
+                              card("a-R", "red", 50))] * 12, TEST_CHAR)
+    guard = [{"timing": "onUse", "do": [{"type": "shield", "value": 20, "of": "self"}]},
+             watch("dmgTakenAttack")]
+    d_def = Deck("def", [page(card("d-L", "red", 0, guard), card("d-R", "red", 0))] * 12, TEST_CHAR)
+
+    g = new_game(d_atk, d_def, seed=3)
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+
+    hit = [e for e in g.log if e["kind"] == "attack" and e["attacker"] == 0][0]
+    assert (hit["atk"], hit["shield"], hit["damage"]) == (100, 20, 80)
+    fired = {e["actor"] for e in g.log if e["kind"] == "set_fired"}
+    assert fired == {0, 1}, "造成方與受擊方記的都該是盾抵銷後的 80"
 
 
 # ---- 4.6 win conditions ----
