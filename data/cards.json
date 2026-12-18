@@ -26,6 +26,32 @@
     "page_lock": null, "notes": "原卡為 R7 指定頁面（同上暫不套用）。"
   },
   {
+    "number": "01-003L", "name_ja": "湧き上がってくる何か", "color": "red", "atk": 13,
+    "rarity": "sr", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "【心8以上のとき】このラウンド中 心+5。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "原卡 R7（暫不套用）。效果未實作：「このラウンド中」的心之力加成是暫時的、回合結束要還原，引擎的心之力目前只有持久值。"
+  },
+  {
+    "number": "01-004R", "name_ja": "守る心", "color": "red", "atk": 10,
+    "rarity": "sr", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "【心8以上のとき】心1につき攻+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "atk", "op": "add", "value": 2, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "原卡 R7（暫不套用）。"
+  },
+  {
+    "number": "01-005L", "name_ja": "チェックメイトだ！", "color": "red", "atk": 12,
+    "rarity": "sr", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "【心3以上のとき】ラウンド7の攻+10。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "原卡 R3（暫不套用）。效果未實作：卡面標 R3＝第3回合抽到，效果卻寫「ラウンド7の」，所以這是對『第7回合要打的那一頁』的預先加成，需要 pageAtk 支援指定回合。見 TODO 1.7。"
+  },
+  {
     "number": "01-019L", "name_ja": "アイアン・グラビレイ", "color": "red", "atk": 15,
     "rarity": "legend", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
     "effect_ja": "【心7以上のとき】心-2。相手の攻を半分にする。",

@@ -52,6 +52,20 @@ def test_preset_decks_exist_and_valid():
         assert not errs, f"牌組 {name} 不合法：{errs}"
 
 
+def test_preset_decks_only_use_cards_whose_effects_are_implemented():
+    """牌組 SHALL NOT 使用「卡面寫了效果、`effects` 卻是空的」卡。
+
+    轉錄卡池時，遇到引擎還沒有的機制會先留空 `effects` 並在 `notes` 說明，
+    不臆測也不硬套。但那種卡一旦進了牌組，對局中就會是個謊——卡面印著效果，
+    打出來卻什麼都不會發生。這條把它擋在牌組外，直到效果真的實作為止。
+    """
+    pending = {c.number for c in card_db().values() if c.effect_ja and not c.effects}
+    for name in list_decks():
+        used = {c.number for p in load_deck(name).pages for c in p.cards}
+        bad = sorted(used & pending)
+        assert not bad, f"牌組 {name} 用了效果尚未實作的卡：{bad}"
+
+
 def test_every_character_has_a_preset_deck():
     """每位角色 SHALL 有一套可直接對戰的預設牌組（且 HP 來自角色）。"""
     by_char = {load_deck(n).character.id: n for n in list_decks()}
