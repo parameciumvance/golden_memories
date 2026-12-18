@@ -121,7 +121,22 @@
 卡片端在那之前照原則處理：`effects` 留空、`notes` 寫清楚缺什麼機制，並由
 `test_preset_decks_only_use_cards_whose_effects_are_implemented` 擋住它進牌組。
 
-### 1.8 轉錄卡池的作業流程（第1彈進行中）
+### 1.8 「次のラウンド中 ○屬性見開きの⚡+X」排程動作帶不了條件（2026-12-18）
+
+`01-017L`「清麿の武勇伝」寫「次のラウンド中 雷見開きの⚡+8」。拆開來兩件事引擎都有：
+`scheduleNextRound` 能把動作推遲到下回合（`engine._apply_pick` 在開牌後、卡片效果前套用，
+此時 `current_page` 已定，屬性判得出來），`atk` 本來就是單回合範圍的加成。
+缺的是把兩者接起來的**條件**：排程佇列 `pending_round` 存的是裸 action，
+`apply_action` 只查 `_ACTIONS` 表，不看 `cond`——`cond` 目前只存在於效果（effect）層級。
+
+要補的是一個帶條件的動作包裝（例如 `{"type":"when","cond":…,"do":[…]}`），
+或讓 `_act_schedule` 連同 `cond` 一起保存、套用時再判一次。前者比較通用。
+
+注意這和 1.7 不同：1.7 是「對**還沒打出**的那一頁預先加成」（`pageAtk`，整場持續），
+這裡是「**下一回合打出的那頁**若是雷屬性才 +8」（單回合）。別把兩者混用——
+`pageAtk` 寫進 `page_atk_mod` 是永久的，拿來做「次のラウンド中」會讓沒打出的雷頁永遠帶著 +8。
+
+### 1.9 轉錄卡池的作業流程（第1彈進行中）
 
 1. **讀圖**：三張並排拼成一張對照圖一次讀，文字清晰可讀，比一張張開有效率得多。
    卡圖在 `frontend/assets/cards/01-NNNX.jpg`（已全部就位，見 §2）。
@@ -130,6 +145,16 @@
    卡面下方藍標（`attribute`）、效果框原文（`effect_ja`，權威來源）、右下角
    `R{n}`／`FR` 標記（記進 `notes`，`page_lock` 現行一律 `null`，見 1.2）、
    左下角稀有度字樣。
+   **效果框寫「効果なし」的卡**：`effect_ja` 照抄「効果なし。」、`effects` 留空。
+   這不算待實作，`test_preset_decks_only_use_cards_whose_effects_are_implemented`
+   以常數 `NO_EFFECT_JA` 把它和「還沒實作」區分開。
+2b. **先看卡框是金是銀**：金框＝這張截圖是**金色化之後**的版本，卡面大數字已經含了
+   金色化的 **+1 攻**，要減 1 才是 `cards.json` 要存的基礎攻。金色化是一次性的
+   （教學4：消耗「王の資質」×1 ＋ 金色化EXP 800/800，沒有等級），所以扣除額確定是 1。
+   第 1 彈 180 張掃過一遍，**只有 `01-015L` 一張是金框**；其餘全是銀框，卡面數字即基礎值。
+   偵測法：取卡框左右兩側（寬的 6%〜12% 與 88%〜94%、高的 30%〜70%，跳過
+   `max(r,g,b) < 40` 的陰影）的平均 R−B，金框約 90、銀框在 −9〜25 之間，取 50 為界。
+   交叉驗證：教學4 右下角那張**未**金色化的 `01-005L` 卡面是 12，與我們記的 12 一致。
 3. **寫入**：`python /tmp/.../addcards.py batch.json` 與 `addzh.py zh.json`
    （文字層級插入，既有內容一個字都不動；重複卡號會拒絕覆蓋）。
    每張卡**都要**同時補中譯，否則 `test_translation_covers_every_card` 會擋下。
@@ -137,9 +162,26 @@
    並在 `notes` 寫明缺什麼——不臆測、不硬套、不靜默。
 5. 每批寫入後跑 `pytest -q`。
 
+**待實作機制的清單不另外維護**，它就存在資料裡——`effects` 空、`effect_ja` 非
+「効果なし。」的卡就是。全部轉完後要一次設計機制時，這樣列出來：
+
+```sh
+.venv/bin/python -c "
+import sys; sys.path.insert(0,'src')
+from golden.engine.cards import card_db
+for c in sorted(card_db().values(), key=lambda c: c.number):
+    if c.effect_ja and c.effect_ja != '効果なし。' and not c.effects:
+        print(c.number, c.effect_ja, '|', c.notes)
+"
+```
+
+寫這份 TODO 時是 5 張：`01-003L`（このラウンド中 心+5，心之力只有持久值）、
+`01-005L`／`01-006R`（ラウンド7の⚡+X，見 1.7）、`01-012R`（盾1につき，
+`_stat_value` 沒有 `shield`）、`01-017L`（見 1.8）。
+
 ---
 
-## 2. 卡池與牌組（第 1 彈轉錄進行中：23/180）
+## 2. 卡池與牌組（第 1 彈轉錄進行中：35/180）
 
 **2026-12-18 盤點：全套卡圖一直都在，而且本機就有。** 使用者指出雲端參考資料夾有本機同步：
 `C:\Users\user\Desktop\GoogleDrive\賈修\手遊\Golden Memories`

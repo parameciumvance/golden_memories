@@ -52,6 +52,116 @@
     "page_lock": null, "notes": "原卡 R3（暫不套用）。效果未實作：卡面標 R3＝第3回合抽到，效果卻寫「ラウンド7の」，所以這是對『第7回合要打的那一頁』的預先加成，需要 pageAtk 支援指定回合。見 TODO 1.7。"
   },
   {
+    "number": "01-006R", "name_ja": "我が名はガッシュ", "color": "red", "atk": 14,
+    "rarity": "sr", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "【心3以上のとき】心1につきラウンド7の攻+1。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "原卡 R3（暫不套用）。效果未實作：「ラウンド7の」是對第7回合那一頁的預先加成，需要 pageAtk 支援指定回合，見 TODO 1.7。"
+  },
+  {
+    "number": "01-007L", "name_ja": "戦うぞ！", "color": "blue", "atk": 10,
+    "rarity": "sr", "exclusive": true, "character": "ガッシュ", "attribute": null,
+    "effect_ja": "【心3以上のとき】心+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "heart", "op": "add", "value": 1, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-008R", "name_ja": "私の友達", "color": "blue", "atk": 7,
+    "rarity": "sr", "exclusive": true, "character": "ガッシュ", "attribute": null,
+    "effect_ja": "【心3以上のとき】手札・山札の雷見開きの攻+3。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "pageAtk", "scope": "both", "attribute": "雷", "value": 3, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-009L", "name_ja": "ザケルガ", "color": "red", "atk": 8,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "【心6以上のとき】攻+9。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "atk", "op": "add", "value": 9, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-010R", "name_ja": "ザケルガ", "color": "red", "atk": 10,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "【心6以上のとき】相手の盾-15。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "shield", "value": -15, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-011L", "name_ja": "ラシルド", "color": "red", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "心1につき盾+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "shield", "value": 2, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-012R", "name_ja": "ラシルド", "color": "red", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "盾1につき相手に直接ダメージ1。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "效果未實作：perN 的 stat 目前沒有 shield（盾）。"
+  },
+  {
+    "number": "01-013L", "name_ja": "ジケルド", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": null,
+    "effect_ja": "【心6以上のとき】次のラウンド中 相手の攻-10 自分の攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": -10, "of": "opponent"}, {"type": "atk", "op": "add", "value": 10, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-014R", "name_ja": "ジケルド", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": null,
+    "effect_ja": "SET：心+2。心6以上で雷見開きを使用すると発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"all": [{"stat": "heart", "op": ">=", "value": 6}, {"stat": "pageAttribute", "has": "雷"}]}, "do": [{"type": "heart", "op": "add", "value": 2, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "教學1+ 拿這張卡示範 SET 的讀法（SET 效果＋SET 條件兩段）。"
+  },
+  {
+    "number": "01-015L", "name_ja": "ザケル", "color": "red", "atk": 10,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "効果なし。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "素材是全第1彈唯一的金框（金色化後）截圖，卡面 11 已含金色化的 +1，故基礎攻記 10。金色化是一次性的（教學4：消耗王の資質×1＋金色化EXP 800/800），沒有等級，所以扣除額確定是 1。"
+  },
+  {
+    "number": "01-016R", "name_ja": "ザケル", "color": "red", "atk": 10,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "効果なし。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-017L", "name_ja": "清麿の武勇伝", "color": "blue", "atk": 3,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": null,
+    "effect_ja": "次のラウンド中 雷見開きの攻+8。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "效果未實作：排程到下回合的攻擊力加成要附帶「該頁是雷屬性」的條件，但排程佇列裡存的是裸動作，apply_action 不看 cond。需要一個帶條件的動作包裝。見 TODO 1.7。"
+  },
+  {
     "number": "01-019L", "name_ja": "アイアン・グラビレイ", "color": "red", "atk": 15,
     "rarity": "legend", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
     "effect_ja": "【心7以上のとき】心-2。相手の攻を半分にする。",

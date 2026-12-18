@@ -52,6 +52,12 @@ def test_preset_decks_exist_and_valid():
         assert not errs, f"牌組 {name} 不合法：{errs}"
 
 
+# 卡面印著「効果なし」＝原作明言這張卡沒有效果，不是我們還沒實作它。
+# 保留這句日文（而非把 effect_ja 留空）是因為 effect_ja 是權威卡面文，
+# 「沒有效果」和「沒有卡面文」在轉錄上是兩回事。
+NO_EFFECT_JA = "効果なし。"
+
+
 def test_preset_decks_only_use_cards_whose_effects_are_implemented():
     """牌組 SHALL NOT 使用「卡面寫了效果、`effects` 卻是空的」卡。
 
@@ -59,7 +65,8 @@ def test_preset_decks_only_use_cards_whose_effects_are_implemented():
     不臆測也不硬套。但那種卡一旦進了牌組，對局中就會是個謊——卡面印著效果，
     打出來卻什麼都不會發生。這條把它擋在牌組外，直到效果真的實作為止。
     """
-    pending = {c.number for c in card_db().values() if c.effect_ja and not c.effects}
+    pending = {c.number for c in card_db().values()
+               if c.effect_ja and c.effect_ja != NO_EFFECT_JA and not c.effects}
     for name in list_decks():
         used = {c.number for p in load_deck(name).pages for c in p.cards}
         bad = sorted(used & pending)
