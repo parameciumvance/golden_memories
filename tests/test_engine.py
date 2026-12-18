@@ -111,6 +111,46 @@ def test_shield_blocks_attack_and_clears():
     assert g.players[1].shield == 0
 
 
+def test_shield_applies_before_damage_cap():
+    """盾先抵銷，傷害上限約束的是抵銷後的攻擊傷害：min(max(0, M-N), C)。
+
+    攻 100、盾 20、上限 40 → 40（若順序反過來會是 20）。
+    """
+    guard = [{"timing": "onUse", "do": [{"type": "shield", "value": 20, "of": "self"},
+                                        {"type": "damageCap", "value": 40, "of": "self"}]}]
+    d_def = Deck("def", [page(card("d-L", "red", 0, guard), card("d-R", "red", 0))] * 12)
+    d_atk = vanilla_deck("atk", atk=50)          # 每頁 100 攻
+    g = new_game(d_atk, d_def, seed=3)
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    hit = [e for e in g.log if e["kind"] == "attack" and e["attacker"] == 0][0]
+    assert hit["atk"] == 100 and hit["shield"] == 20
+    assert hit["damage"] == 40
+
+
+@pytest.mark.parametrize("first,want_shield", [(0, 5), (1, 0)])
+def test_shield_strip_depends_on_who_acts_first(first, want_shield):
+    """削盾在「該方的效果步」執行，所以先後攻會改變結果。
+
+    規格的結算順序是「先攻方效果全部 → 後攻方效果全部」。削盾方若為先攻，
+    對手的盾此時還沒生成，這一削就落空；若為後攻，盾已在場才削得到。
+    削到負數時一律夾 0，攻擊傷害因此不會超過攻擊力。
+    """
+    strip = [{"timing": "onUse", "do": [{"type": "shield", "op": "add", "value": -99,
+                                         "of": "opponent"}]}]
+    d_atk = Deck("atk", [page(card("a-L", "red", 10, strip), card("a-R", "red", 10))] * 12)
+    guard = [{"timing": "onUse", "do": [{"type": "shield", "value": 5, "of": "self"}]}]
+    d_def = Deck("def", [page(card("d-L", "red", 0, guard), card("d-R", "red", 0))] * 12)
+    g = new_game(d_atk, d_def, seed=3)
+    g.first = first                                   # 第 1 回合先後攻由 seed 決定，這裡固定
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    hit = [e for e in g.log if e["kind"] == "attack" and e["attacker"] == 0][0]
+    assert hit["atk"] == 20
+    assert hit["shield"] == want_shield               # 盾絕不為負
+    assert hit["damage"] == 20 - want_shield <= hit["atk"]
+
+
 def test_direct_damage_bypasses_shield():
     both = [{"timing": "onUse", "do": [{"type": "shield", "value": 50, "of": "self"},
                                        {"type": "directDamage", "value": 7, "of": "self"}]}]
