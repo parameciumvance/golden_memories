@@ -7,6 +7,9 @@ from golden.engine.characters import Character
 from golden.engine.deck import Deck, Page, load_deck
 from golden.engine.engine import legal_picks, new_game, submit_pick
 from golden.engine.state import GAME_OVER
+import pytest
+
+from golden import npc
 from golden.npc import decide, take_turn
 
 TEST_CHAR = Character(id="t", name_ja="テスト", base_hp=100)
@@ -53,3 +56,35 @@ def test_full_match_vs_ai_completes():
         assert g.phase == GAME_OVER
         assert g.winner in (0, 1) or g.draw
         assert 1 <= g.round <= 10
+
+
+def test_ai_scores_the_attack_the_engine_will_actually_use():
+    """AI 眼中的攻擊力＝引擎實際會用的值（含角色能力對該頁的長期修正）。
+
+    不然對手的「相手の手札・山札の攻-1」或自己的「手札の雷見開きの攻+5」這類能力一上，
+    AI 就會照一組不存在的數字做決策。
+    """
+    from golden.engine.effects import apply_action
+    from golden.engine.engine import page_atk_for
+
+    g = new_game(load_deck("gash"), load_deck("tio"), seed=5)
+    # 給自己前 3 頁（手札）一個大到足以翻動排序的加值（ガッシュ 的能力本來就已給雷頁 +2）
+    apply_action(g, 0, {"type": "pageAtk", "scope": "hand", "attribute": None, "value": 40})
+    mods = g.players[0].page_atk_mod
+    for idx in legal_picks(g, 0):
+        page = g.players[0].deck.pages[idx]
+        assert page_atk_for(g, 0, idx) == page.base_atk + mods[idx]
+        # 帶 index 的評分比「只看 base_atk」高出的，正好是引擎會計入的那份修正
+        delta = npc._page_score(g, 0, page, idx) - npc._page_score(g, 0, page)
+        assert delta == pytest.approx(mods[idx])
+
+
+def test_ai_picks_the_page_that_the_modifier_made_strongest():
+    from golden.engine.effects import apply_action
+    g = new_game(load_deck("gash"), load_deck("tio"), seed=5)
+    weakest = min(legal_picks(g, 0), key=lambda i: g.players[0].deck.pages[i].base_atk)
+    assert npc.decide(g, 0) != weakest
+    apply_action(g, 0, {"type": "pageAtk", "scope": "both", "attribute": None,
+                        "value": 0})          # 其餘頁不動
+    g.players[0].page_atk_mod[weakest] = 200   # 只把最弱那頁灌大
+    assert npc.decide(g, 0) == weakest

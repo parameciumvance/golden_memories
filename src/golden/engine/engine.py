@@ -38,6 +38,15 @@ def new_game(deck0: Deck, deck1: Deck, seed: int = 0, names: tuple[str, str] = (
     return game
 
 
+def page_atk_for(game: Game, actor: int, page_index: int) -> int:
+    """這一頁現在打出來的攻擊力：頁面基礎攻擊力 + 角色能力對該頁的長期修正，夾 0。
+
+    規則只有這一份：`_apply_pick` 開牌時用它，AI 評估候選時也用它，兩邊不會各算各的。
+    """
+    p = game.players[actor]
+    return max(0, p.deck.pages[page_index].base_atk + p.page_atk_mod.get(page_index, 0))
+
+
 def _start_round(game: Game) -> None:
     game.round += 1
     # 先後攻：第 1 回合隨機，之後交替
@@ -98,7 +107,7 @@ def _apply_pick(game: Game, actor: int) -> None:
         page = p.deck.pages[pick]
         p.current_page = page
         # 角色能力對「尚未打出的見開き」的長期加值在此計入（見 effects._act_page_atk）
-        p.current_atk = max(0, page.base_atk + p.page_atk_mod.get(pick, 0))
+        p.current_atk = page_atk_for(game, actor, pick)
         p.pool.remove(pick)
     # 上一回合排程到本回合的效果（多為攻擊力加成），在開牌後、卡片效果前套用
     pend, p.pending_round = p.pending_round, []

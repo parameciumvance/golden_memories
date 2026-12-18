@@ -1,7 +1,7 @@
 """單人模式 AI 對手。
 
-決策：每回合從 legal_picks 的候選頁面中，以簡單啟發式（基礎攻擊力 + 當前心之力下可發動
-的效果價值）挑最高分者；非純隨機、決定性（同狀態同選擇），平手取候選中的第一個。
+決策：每回合從 legal_picks 的候選頁面中，以簡單啟發式（該頁實際打出的攻擊力 + 當前心之力
+下可發動的效果價值）挑最高分者；非純隨機、決定性（同狀態同選擇），平手取候選中的第一個。
 對齊 ../gash_card_battle 的 npc/ 角色（此處為輕量版）。
 """
 
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from ..engine.deck import Page
 from ..engine.effects import eval_cond
-from ..engine.engine import legal_picks, submit_pick
+from ..engine.engine import legal_picks, page_atk_for, submit_pick
 from ..engine.state import Game
 
 
@@ -52,8 +52,11 @@ def _action_value(act: dict, heart: int) -> float:
     return 0.0
 
 
-def _page_score(game: Game, actor: int, page: Page) -> float:
-    score = float(page.base_atk)
+def _page_score(game: Game, actor: int, page: Page, page_index: int | None = None) -> float:
+    """評分一個候選頁。攻擊力取引擎算的實際值（含角色能力對該頁的長期修正），
+    不自己拿 base_atk——否則 AI 眼中的盤面會跟引擎不一致。"""
+    score = float(page.base_atk if page_index is None
+                  else page_atk_for(game, actor, page_index))
     heart = game.players[actor].heart
     for eff in page.effects:
         if eff.get("timing") == "set":
@@ -78,7 +81,7 @@ def decide(game: Game, actor: int) -> int | None:
         return None
     best, best_score = cands[0], None
     for idx in cands:
-        s = _page_score(game, actor, game.players[actor].deck.pages[idx])
+        s = _page_score(game, actor, game.players[actor].deck.pages[idx], idx)
         if best_score is None or s > best_score:
             best, best_score = idx, s
     return best
