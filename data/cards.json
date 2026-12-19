@@ -338,6 +338,24 @@
     "page_lock": null, "notes": null
 },
   {
+    "number": "01-035L", "name_ja": "燃え盛る憎悪", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": null,
+    "effect_ja": "次のラウンド中 重力見開きの攻+5。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "效果未實作：排程到下回合的攻擊力加成要附帶「該頁是重力屬性」的條件，引擎還沒有。同 01-017L／01-031L，見 TODO 1.8。"
+},
+  {
+    "number": "01-036R", "name_ja": "黒白の邂逅", "color": "blue", "atk": 3,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": null,
+    "effect_ja": "SET：相手に直接ダメージ10。重力見開きを使用すると発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "重力"}, "do": [{"type": "directDamage", "value": 10, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
     "number": "01-037L", "name_ja": "ゴウ・バウレン", "color": "red", "atk": 8,
     "rarity": "legend", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
     "effect_ja": "【心7以上のとき】攻2につき攻+1。",
@@ -361,6 +379,42 @@
     ],
     "page_lock": null, "notes": "原卡 R6（暫不套用）。"
   },
+  {
+    "number": "01-039L", "name_ja": "あなたを守る", "color": "blue", "atk": 4,
+    "rarity": "sr", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
+    "effect_ja": "【心5以上のとき】次のラウンド中 格闘見開きの攻+20。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "頭像是リィエン（ウォンレイ 的搭檔）。效果未實作：同 01-017L 的條件式排程加成，見 TODO 1.8。本卡屬性是信愛，加成對象卻是格闘見開き——兩者不必相同。"
+},
+  {
+    "number": "01-040R", "name_ja": "あなたを守りぬこう", "color": "blue", "atk": 12,
+    "rarity": "sr", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
+    "effect_ja": "【心5以上のとき】次のラウンド中 格闘見開きの攻+10。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "與 01-039L 成對（同句型、加成值不同）。效果未實作：條件式排程加成，見 TODO 1.8。"
+},
+  {
+    "number": "01-041L", "name_ja": "ゴウ・レドルク", "color": "red", "atk": 10,
+    "rarity": "sr", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "【心6以上のとき】攻3につき攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "perN", "stat": "atk", "n": 3, "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "原卡 R6（暫不套用）。與 01-037L 同句型，除數不同。"
+},
+  {
+    "number": "01-042R", "name_ja": "ゴウ・レドルク", "color": "red", "atk": 15,
+    "rarity": "sr", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "【心6以上のとき】攻4につき 次のラウンド中 攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "perN", "stat": "atk", "n": 4, "each": {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 1, "of": "self"}]}}]}
+    ],
+    "page_lock": null, "notes": "原卡 R6（暫不套用）。與 01-038R 同句型，除數不同。"
+},
   {
     "number": "01-055L", "name_ja": "遅れてきた英雄", "color": "red", "atk": 19,
     "rarity": "legend", "exclusive": true, "character": "キャンチョメ", "attribute": null,
