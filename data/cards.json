@@ -1060,6 +1060,62 @@
     "page_lock": null, "notes": "通用卡（圓框）。效果不做：依賴会心（crit）系統，原作的觸發率與倍率無從得知（見 TODO 1.3）。這是第 1 彈第三張撞到会心的卡。"
 },
   {
+    "number": "01-109L", "name_ja": "石版解放の呪文", "color": "blue", "atk": 7,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "♡を半分にする。心+2。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：HP 沒有「變成一半」的動作（攻擊力有 op half，HP 沒有），見 TODO 1.13。整條留空而不只實作「心+2」——半分是代價、心+2 是收益，只做收益會讓卡比卡面更強。"
+},
+  {
+    "number": "01-110R", "name_ja": "噛みつき", "color": "blue", "atk": 2,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【相手より心が多いとき】次のラウンド中 相手の攻-7 自分の攻+7。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "cmp": "self_gt_opp"}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": -7, "of": "opponent"}, {"type": "atk", "op": "add", "value": 7, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。排程的兩個動作都沒有條件，所以不卡 1.8；對手那一半要等雙方開完牌才套用（engine._apply_pending_round）。"
+},
+  {
+    "number": "01-111L", "name_ja": "戦いのルール", "color": "blue", "atk": 7,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心5以上のとき】次のラウンド中 相手の攻-10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": -10, "of": "opponent"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-013L、01-025L 同型的排程扣攻。"
+},
+  {
+    "number": "01-112R", "name_ja": "次の王", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【相手に盾があるとき】相手の盾-15。攻+10。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：兩個動作都做得到，卡在條件——cond 讀不到盾（同 01-012R，見 TODO 1.14）。少了條件就是無條件發動，比卡面強，故整條留空。"
+},
+  {
+    "number": "01-113L", "name_ja": "バカーー！", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "幻惑",
+    "effect_ja": "【心4以上のとき】幸運：♡+20。不運：自分に直接ダメージ10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 4}, "do": [{"type": "luck", "lucky": [{"type": "heal", "value": 20, "of": "self"}], "unlucky": [{"type": "directDamage", "value": 10, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-114R 成對：同條件、幸運各給不同好處。"
+},
+  {
+    "number": "01-114R", "name_ja": "うわーーん！", "color": "blue", "atk": 3,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "幻惑",
+    "effect_ja": "【心4以上のとき】幸運：相手の攻-15。不運：自分に直接ダメージ8。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 4}, "do": [{"type": "luck", "lucky": [{"type": "atk", "op": "add", "value": -15, "of": "opponent"}], "unlucky": [{"type": "directDamage", "value": 8, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-113L 成對。"
+},
+  {
     "number": "01-137R", "name_ja": "ジュロン", "color": "red", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
     "effect_ja": "心-1。相手の攻-10。",
