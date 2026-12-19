@@ -325,3 +325,18 @@ def test_load_deck_requires_a_character(tmp_path):
 def test_make_page_unknown_card():
     with pytest.raises(DeckError):
         make_page("ZZ", "YY", {})
+
+
+def test_page_lock_conflict_between_left_and_right():
+    """左右兩張各帶不同的指定頁面 → 這一頁同時要放兩個位置，組不出來。
+
+    `Page.page_lock` 取左卡優先，不擋的話右卡那個限制會被靜默吃掉：
+    把 R7 的卡配到 R6 的卡旁邊，整頁會被當成 R6，R7 的限制不翼而飛。
+    """
+    db = _db([_card("01-010L", "red"), _card("01-011R", "red"),
+              _card("01-001L", "red", page_lock="R6"),
+              _card("01-002R", "red", page_lock="R7")])
+    pages = [make_page("01-010L", "01-011R", db) for _ in range(DECK_PAGES)]
+    pages[7] = make_page("01-001L", "01-002R", db)      # R6 的位置，右卡卻是 R7
+    errs = [e for e in validate_deck(_deck(pages)) if "衝突" in e]
+    assert len(errs) == 1 and "01-002R" in errs[0], errs

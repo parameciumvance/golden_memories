@@ -10,7 +10,7 @@
               {"type": "scheduleNextRound", "phase": "start",
                "do": [{"type": "heart", "op": "set", "value": 0, "of": "self"}]}]}
     ],
-    "page_lock": null, "notes": "原卡為 R7 指定頁面；首版起始牌組暫不套用指定頁面限制（引擎已支援）。"
+    "page_lock": "R7", "notes": "指定頁面 R7（第 7 回合抽到＝牌組第 9 對頁，已在 data 啟用）。"
   },
   {
     "number": "01-002R", "name_ja": "バオウ・ザケルガ", "color": "red", "atk": 10,
@@ -23,7 +23,7 @@
               {"type": "scheduleNextRound", "phase": "round",
                "do": [{"type": "atk", "op": "add", "value": 20, "of": "opponent"}]}]}
     ],
-    "page_lock": null, "notes": "原卡為 R7 指定頁面（同上暫不套用）。"
+    "page_lock": "R7", "notes": "指定頁面 R7（第 7 回合抽到＝牌組第 9 對頁，已在 data 啟用）。"
   },
   {
     "number": "01-003L", "name_ja": "湧き上がってくる何か", "color": "red", "atk": 13,
@@ -31,7 +31,7 @@
     "effect_ja": "【心8以上のとき】このラウンド中 心+5。",
     "effect_icon": null,
     "effects": [],
-    "page_lock": null, "notes": "原卡 R7（暫不套用）。效果未實作：「このラウンド中」的心之力加成是暫時的、回合結束要還原，引擎的心之力目前只有持久值（見 TODO 1.16）。"
+    "page_lock": "R7", "notes": "指定頁面 R7（第 7 回合抽到＝牌組第 9 對頁，已在 data 啟用）。效果未實作：「このラウンド中」的心之力加成是暫時的、回合結束要還原，引擎的心之力目前只有持久值（見 TODO 1.16）。"
   },
   {
     "number": "01-004R", "name_ja": "守る心", "color": "red", "atk": 10,
@@ -41,7 +41,7 @@
     "effects": [
       {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "atk", "op": "add", "value": 2, "of": "self"}}]}
     ],
-    "page_lock": null, "notes": "原卡 R7（暫不套用）。"
+    "page_lock": "R7", "notes": "指定頁面 R7（第 7 回合抽到＝牌組第 9 對頁，已在 data 啟用）。"
   },
   {
     "number": "01-005L", "name_ja": "チェックメイトだ！", "color": "red", "atk": 12,
@@ -49,7 +49,7 @@
     "effect_ja": "【心3以上のとき】ラウンド7の攻+10。",
     "effect_icon": null,
     "effects": [],
-    "page_lock": null, "notes": "原卡 R3（暫不套用）。效果未實作：卡面標 R3＝第3回合抽到，效果卻寫「ラウンド7の」，所以這是對『第7回合要打的那一頁』的預先加成，需要 pageAtk 支援指定回合。見 TODO 1.7。"
+    "page_lock": "R3", "notes": "指定頁面 R3（第 3 回合抽到＝牌組第 5 對頁，已在 data 啟用）。效果未實作：卡面標 R3＝第3回合抽到，效果卻寫「ラウンド7の」，所以這是對『第7回合要打的那一頁』的預先加成，需要 pageAtk 支援指定回合。見 TODO 1.7。"
   },
   {
     "number": "01-006R", "name_ja": "我が名はガッシュ", "color": "red", "atk": 14,
@@ -57,7 +57,7 @@
     "effect_ja": "【心3以上のとき】心1につきラウンド7の攻+1。",
     "effect_icon": null,
     "effects": [],
-    "page_lock": null, "notes": "原卡 R3（暫不套用）。效果未實作：「ラウンド7の」是對第7回合那一頁的預先加成，需要 pageAtk 支援指定回合，見 TODO 1.7。"
+    "page_lock": "R3", "notes": "指定頁面 R3（第 3 回合抽到＝牌組第 5 對頁，已在 data 啟用）。效果未實作：「ラウンド7の」是對第7回合那一頁的預先加成，需要 pageAtk 支援指定回合，見 TODO 1.7。"
   },
   {
     "number": "01-007L", "name_ja": "戦うぞ！", "color": "blue", "atk": 10,
@@ -183,7 +183,7 @@
        "do": [{"type": "heart", "op": "add", "value": -2, "of": "self"},
               {"type": "atk", "op": "half", "of": "opponent"}]}
     ],
-    "page_lock": null, "notes": "原卡為 R6 指定頁面（暫不套用）。"
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
   },
   {
     "number": "01-020R", "name_ja": "アイアン・グラビレイ", "color": "red", "atk": 16,
@@ -196,8 +196,8 @@
                "each": {"type": "shield", "op": "add", "value": -4, "of": "opponent"}},
               {"type": "atkDiffDamage", "of": "opponent"}]}
     ],
-    "page_lock": null,
-    "notes": "原卡 R6 指定頁面（暫不套用，見 TODO）。"
+    "page_lock": "R6",
+    "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
   },
   {
     "number": "01-021L", "name_ja": "ギガノ・レイス", "color": "red", "atk": 10,
@@ -207,7 +207,7 @@
     "effects": [
       {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "directDamage", "value": 10, "of": "self"}, {"type": "atk", "op": "add", "value": -20, "of": "opponent"}]}
     ],
-    "page_lock": null, "notes": "原卡 R6（暫不套用）。"
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
   },
   {
     "number": "01-022R", "name_ja": "ギガノ・レイス", "color": "red", "atk": 15,
@@ -217,7 +217,7 @@
     "effects": [
       {"timing": "onUse", "cond": {"stat": "atk", "cmp": "self_gt_opp"}, "do": [{"type": "heart", "op": "add", "value": -2, "of": "self"}, {"type": "directDamage", "value": 20, "of": "opponent"}]}
     ],
-    "page_lock": null, "notes": "原卡 R6（暫不套用）。卡面的「心-2」沒有「相手の」前綴，依原作慣例＝自己（同 01-137R）。"
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。卡面的「心-2」沒有「相手の」前綴，依原作慣例＝自己（同 01-137R）。"
   },
   {
     "number": "01-023L", "name_ja": "ブラゴの変化", "color": "blue", "atk": 9,
@@ -287,7 +287,7 @@
     "effects": [
       {"timing": "onUse", "do": [{"type": "directDamage", "value": 5, "of": "self"}, {"type": "atk", "op": "add", "value": -7, "of": "opponent"}]}
     ],
-    "page_lock": null, "notes": "原卡 R4（暫不套用）。"
+    "page_lock": "R4", "notes": "指定頁面 R4（第 4 回合抽到＝牌組第 6 對頁，已在 data 啟用）。"
   },
   {
     "number": "01-030R", "name_ja": "ギガノ・レイス", "color": "red", "atk": 10,
@@ -297,7 +297,7 @@
     "effects": [
       {"timing": "onUse", "cond": {"stat": "atk", "cmp": "self_gt_opp"}, "do": [{"type": "directDamage", "value": 10, "of": "opponent"}]}
     ],
-    "page_lock": null, "notes": "原卡 R4（暫不套用）。效果文與 01-028R 相同，差在攻擊力與指定回合。"
+    "page_lock": "R4", "notes": "指定頁面 R4（第 4 回合抽到＝牌組第 6 對頁，已在 data 啟用）。效果文與 01-028R 相同，差在攻擊力與指定回合。"
   },
   {
     "number": "01-031L", "name_ja": "お引き取りねがいます", "color": "blue", "atk": 5,
@@ -367,7 +367,7 @@
       {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 7},
        "do": [{"type": "perN", "stat": "atk", "n": 2, "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}]}
     ],
-    "page_lock": null, "notes": "原卡 R6（暫不套用，見 TODO）。"
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
   },
   {
     "number": "01-038R", "name_ja": "ゴウ・バウレン", "color": "red", "atk": 20,
@@ -380,7 +380,7 @@
                "each": {"type": "scheduleNextRound", "phase": "round",
                         "do": [{"type": "atk", "op": "add", "value": 1, "of": "self"}]}}]}
     ],
-    "page_lock": null, "notes": "原卡 R6（暫不套用）。"
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
   },
   {
     "number": "01-039L", "name_ja": "あなたを守る", "color": "blue", "atk": 4,
@@ -410,7 +410,7 @@
     "effects": [
       {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "perN", "stat": "atk", "n": 3, "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}]}
     ],
-    "page_lock": null, "notes": "原卡 R6（暫不套用）。與 01-037L 同句型，除數不同。"
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。與 01-037L 同句型，除數不同。"
 },
   {
     "number": "01-042R", "name_ja": "ゴウ・レドルク", "color": "red", "atk": 15,
@@ -420,7 +420,7 @@
     "effects": [
       {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "perN", "stat": "atk", "n": 4, "each": {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 1, "of": "self"}]}}]}
     ],
-    "page_lock": null, "notes": "原卡 R6（暫不套用）。與 01-038R 同句型，除數不同。"
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。與 01-038R 同句型，除數不同。"
 },
   {
     "number": "01-043L", "name_ja": "レルド", "color": "red", "atk": 0,
@@ -547,7 +547,7 @@
       {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 7},
        "do": [{"type": "guaranteeLucky", "scope": "battle", "of": "self"}]}
     ],
-    "page_lock": null, "notes": "原卡 R6（暫不套用）。"
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
   },
   {
     "number": "01-056R", "name_ja": "無敵の英雄", "color": "red", "atk": 20,
@@ -592,7 +592,7 @@
     "effects": [
       {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10}, "do": [{"type": "luck", "lucky": [{"type": "perN", "stat": "round", "n": 1, "each": {"type": "atk", "op": "add", "value": 4, "of": "self"}}], "unlucky": [{"type": "directDamage", "value": 20, "of": "self"}]}]}
     ],
-    "page_lock": null, "notes": "原卡 FR（最終回合限定，暫不套用）。「現在のラウンド数1につき」＝ perN 以對局層級的 round 當基數。round 原本只有條件認得、perN 認不得（兩套取值），現已收斂到同一個 stat_value。見 TODO 1.9、design 決策 14。"
+    "page_lock": "FR", "notes": "指定頁面 FR（最終回合抽到＝牌組第 12 對頁，已在 data 啟用）。「現在のラウンド数1につき」＝ perN 以對局層級的 round 當基數。round 原本只有條件認得、perN 認不得（兩套取值），現已收斂到同一個 stat_value。見 TODO 1.9、design 決策 14。"
 },
   {
     "number": "01-060R", "name_ja": "ポルク", "color": "blue", "atk": 7,
@@ -602,7 +602,7 @@
     "effects": [
       {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10}, "do": [{"type": "luck", "lucky": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "atk", "op": "add", "value": 4, "of": "self"}}], "unlucky": [{"type": "directDamage", "value": 20, "of": "both"}]}]}
     ],
-    "page_lock": null, "notes": "原卡 FR（最終回合限定，暫不套用）。與 01-059L 同名，但基數是心之力不是回合數——059L 那張才卡在 TODO 1.9。"
+    "page_lock": "FR", "notes": "指定頁面 FR（最終回合抽到＝牌組第 12 對頁，已在 data 啟用）。與 01-059L 同名，但基數是心之力不是回合數——059L 那張才卡在 TODO 1.9。"
 },
   {
     "number": "01-061L", "name_ja": "コポルク", "color": "blue", "atk": 4,
@@ -630,7 +630,7 @@
     "effect_ja": "【心6以上のとき】次のラウンド中 幸運状態になる。",
     "effect_icon": null,
     "effects": [],
-    "page_lock": null, "notes": "原卡 R6（暫不套用）。頭像是フォルゴレ。效果未實作：幸運狀態只有整場版，沒有單回合版，且 guaranteeLucky 根本沒讀 scope。見 TODO 1.10。"
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。頭像是フォルゴレ。效果未實作：幸運狀態只有整場版，沒有單回合版，且 guaranteeLucky 根本沒讀 scope。見 TODO 1.10。"
 },
   {
     "number": "01-064R", "name_ja": "戦いの始まり", "color": "red", "atk": 5,
@@ -730,7 +730,7 @@
        "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "shield", "value": 10, "of": "self"}},
               {"type": "immuneDirectLE", "value": 30, "of": "self"}]}
     ],
-    "page_lock": null, "notes": "原卡 R6（暫不套用）。"
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
   },
   {
     "number": "01-074R", "name_ja": "マ・セシルド", "color": "blue", "atk": 0,
@@ -742,7 +742,7 @@
        "do": [{"type": "scheduleNextRound", "phase": "round",
                "do": [{"type": "atk", "op": "add", "value": 50, "of": "self"}]}]}
     ],
-    "page_lock": null, "notes": "原卡 R6（暫不套用）。"
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
   },
   {
     "number": "01-075L", "name_ja": "仲間という希望", "color": "blue", "atk": 9,
@@ -752,7 +752,7 @@
     "effects": [
       {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "shield", "value": 3, "of": "self"}}]}
     ],
-    "page_lock": null, "notes": "原卡 R6（暫不套用）。頭像是ココ（ティオ 的搭檔）。"
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。頭像是ココ（ティオ 的搭檔）。"
 },
   {
     "number": "01-076R", "name_ja": "頼もしい仲間", "color": "blue", "atk": 6,
@@ -762,7 +762,7 @@
     "effects": [
       {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "shield", "value": 20, "of": "self"}]}
     ],
-    "page_lock": null, "notes": "原卡 R6（暫不套用）。"
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
 },
   {
     "number": "01-077L", "name_ja": "恵のコンサート", "color": "blue", "atk": 0,
@@ -950,7 +950,7 @@
       {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 12},
        "do": [{"type": "damageCap", "value": 40, "of": "self"}]}
     ],
-    "page_lock": null, "notes": "原卡 R6（暫不套用）。"
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
   },
   {
     "number": "01-095L", "name_ja": "極上のブリ", "color": "blue", "atk": 0,
@@ -1008,7 +1008,7 @@
     "effects": [
       {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "atkDiffDamage", "of": "opponent"}]}
     ],
-    "page_lock": null, "notes": "通用卡（圓框）。原卡 R8（暫不套用）。與 01-020R 用同一個 atkDiffDamage。"
+    "page_lock": "R8", "notes": "通用卡（圓框）。指定頁面 R8（第 8 回合抽到＝牌組第 10 對頁，已在 data 啟用）。與 01-020R 用同一個 atkDiffDamage。"
 },
   {
     "number": "01-101L", "name_ja": "もんでました！！", "color": "red", "atk": 3,
@@ -1260,7 +1260,7 @@
     "effect_ja": "効果なし。",
     "effect_icon": null,
     "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框）。原卡 FR（最終回合限定，暫不套用，見 1.2）——攻 35 沒有效果，代價就是那個限制。卡面明寫「効果なし」，不算待實作。咒語名中譯沿用姊妹專案的「歐魯・特庫拉克爾」。"
+    "page_lock": "FR", "notes": "通用卡（圓框）。指定頁面 FR（最終回合抽到＝牌組第 12 對頁，已在 data 啟用）——攻 35 沒有效果，代價就是那個限制。卡面明寫「効果なし」，不算待實作。咒語名中譯沿用姊妹專案的「歐魯・特庫拉克爾」。"
 },
   {
     "number": "01-127L", "name_ja": "夢を叶える道具", "color": "blue", "atk": 6,
@@ -1374,7 +1374,7 @@
     "effect_ja": "効果なし。",
     "effect_icon": null,
     "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框）。原卡 R8（暫不套用，見 1.2）——攻 24 沒有效果，代價就是那個回合限制，與 01-126L（FR、攻 35）同一個路數。卡面明寫「効果なし」，不算待實作。咒語名中譯沿用姊妹專案的「啦及亞・茱喀蘿」。"
+    "page_lock": "R8", "notes": "通用卡（圓框）。指定頁面 R8（第 8 回合抽到＝牌組第 10 對頁，已在 data 啟用）——攻 24 沒有效果，代價就是那個回合限制，與 01-126L（FR、攻 35）同一個路數。卡面明寫「効果なし」，不算待實作。咒語名中譯沿用姊妹專案的「啦及亞・茱喀蘿」。"
 },
   {
     "number": "01-139R", "name_ja": "バルンルン", "color": "blue", "atk": 5,
@@ -1674,7 +1674,7 @@
     "effects": [
       {"timing": "onUse", "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "atk", "op": "add", "value": 3, "of": "self"}}, {"type": "heart", "op": "set", "value": 0, "of": "self"}]}
     ],
-    "page_lock": null, "notes": "通用卡（彩虹圓框）。原卡 R9（暫不套用，見 1.2）。兩個動作的順序是關鍵：先依當下心之力加攻，再把心之力歸零——反過來就永遠加 0。"
+    "page_lock": "R9", "notes": "通用卡（彩虹圓框）。指定頁面 R9（第 9 回合抽到＝牌組第 11 對頁，已在 data 啟用）。兩個動作的順序是關鍵：先依當下心之力加攻，再把心之力歸零——反過來就永遠加 0。"
 },
   {
     "number": "01-170R", "name_ja": "ディノ・リグノオン", "color": "red", "atk": 25,
@@ -1684,7 +1684,7 @@
     "effects": [
       {"timing": "onUse", "do": [{"type": "perN", "stat": "heart", "diff": true, "n": 1, "each": {"type": "atk", "op": "add", "value": 2, "of": "self"}}]}
     ],
-    "page_lock": null, "notes": "通用卡（彩虹圓框）。原卡 R9（暫不套用，見 1.2）。perN 的 diff: true＝取雙方該 stat 的差額絕對值，與 01-056R 的「お互いの♡の差1につき」同一個用法。咒語名中譯沿用姊妹專案的「迪諾・呤固嗡」。"
+    "page_lock": "R9", "notes": "通用卡（彩虹圓框）。指定頁面 R9（第 9 回合抽到＝牌組第 11 對頁，已在 data 啟用）。perN 的 diff: true＝取雙方該 stat 的差額絕對值，與 01-056R 的「お互いの♡の差1につき」同一個用法。咒語名中譯沿用姊妹專案的「迪諾・呤固嗡」。"
 },
   {
     "number": "01-171R", "name_ja": "涙の強化呪文", "color": "blue", "atk": 7,

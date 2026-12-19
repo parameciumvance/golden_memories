@@ -6,7 +6,8 @@ from golden.engine.cards import GOLDEN_HP_BONUS, Card, card_db
 from golden.engine.characters import Character, character_db
 from golden.engine.deck import (
     CANDIDATES_PER_ROUND, DECK_PAGES, MAX_ROUNDS, Deck, Page,
-    list_decks, load_deck, validate_deck,
+    draw_round_of, list_decks, load_deck, lock_round, required_index_for,
+    validate_deck,
 )
 from golden.engine.effects import _ACTIONS, _OPS, KNOWN_STATS
 from golden.engine.engine import legal_picks, new_game, submit_pick
@@ -67,6 +68,141 @@ def test_preset_decks_only_use_cards_whose_effects_are_implemented():
         used = {c.number for p in load_deck(name).pages for c in p.cards}
         bad = sorted(used & pending)
         assert not bad, f"牌組 {name} 用了效果尚未實作的卡：{bad}"
+
+
+def test_card_page_locks_are_all_recognisable():
+    """卡片宣告的指定頁面 SHALL 都是引擎認得的標記。
+
+    `lock_round` 認不得的字串會回傳 None＝不限制——寫錯一個字（`R06`、`FR1`），
+    卡面上的限制就靜默消失。卡圖普查記的是 R3/R4/R6/R7/R8/R9/FR 七種。
+    """
+    bad = []
+    for card in card_db().values():
+        if card.page_lock is None:
+            continue
+        if lock_round(card.page_lock) is None or required_index_for(card.page_lock) is None:
+            bad.append((card.number, card.page_lock))
+    assert not bad, f"無法辨識的指定頁面標記：{bad}"
+
+
+def test_preset_decks_actually_exercise_page_lock():
+    """每副預設牌組 SHALL 至少有一頁帶指定頁面，且位置與它指定的回合相符。
+
+    `validate_deck` 會擋位置錯的牌組，但一副完全沒有指定頁面的牌組也能通過——
+    那樣這條規則就是睡著的。這裡要求它真的被用到。
+    """
+    for name in list_decks():
+        deck = load_deck(name)
+        locked = {i: p.page_lock for i, p in enumerate(deck.pages) if p.page_lock}
+        assert locked, f"牌組 {name} 一頁指定頁面都沒有，page_lock 形同關閉"
+        for i, lock in locked.items():
+            assert draw_round_of(i) == lock_round(lock), (
+                f"牌組 {name} 第 {i + 1} 對頁是 {lock}，卻在第 {draw_round_of(i)} 回合抽到"
+            )
+
+
+def test_preset_decks_use_each_card_once():
+    """預設牌組 SHALL 由 24 張不重複的卡組成。
+
+    早期卡池只有十來張可用，預設牌組靠重複同一張卡湊滿 12 對頁；
+    卡池補到 152 張之後沒有理由再這樣，而且重複會讓「牌組裡有幾張金色化的卡」
+    這類以牌組組成為基數的效果變得難以解讀。
+    """
+    for name in list_decks():
+        used = [c.number for p in load_deck(name).pages for c in p.cards]
+        dup = sorted({n for n in used if used.count(n) > 1})
+        assert not dup, f"牌組 {name} 重複使用了：{dup}"
+        assert len(used) == DECK_PAGES * 2
+
+
+def test_preset_decks_pair_native_partners():
+    """預設牌組的每一頁 SHALL 是原生搭檔（連号 nL+(n+1)R）。
+
+    這是本專案自訂的組成原則，不是規則——規則只要求左右同色、左 L 右 R。
+    寫成測試是因為它是刻意的選擇：連号有 +2，而整套卡本來就以 nL/(n+1)R 成對設計。
+    """
+    for name in list_decks():
+        loose = [f"{p.left.number}+{p.right.number}"
+                 for p in load_deck(name).pages if not p.consecutive]
+        assert not loose, f"牌組 {name} 有非連号的頁：{loose}"
+
+
+def _heart_gate(page):
+    """這一頁要發動效果，最少需要多少心之力（取左右兩卡條件裡最高的那個門檻）。"""
+    gates = []
+
+    def walk(cond):
+        if not cond:
+            return
+        for key in ("all", "any"):
+            for sub in cond.get(key, []):
+                walk(sub)
+        if (cond.get("stat") == "heart" and cond.get("of", "self") == "self"
+                and cond.get("op") in (">=", ">") and isinstance(cond.get("value"), int)):
+            gates.append(cond["value"] + (1 if cond["op"] == ">" else 0))
+
+    for card in page.cards:
+        for eff in card.effects:
+            walk(eff.get("cond"))
+    return max(gates, default=0)
+
+
+def test_preset_deck_pages_are_affordable_when_they_arrive():
+    """自由位置的頁 SHALL 不早於它的心之力門檻抽到。
+
+    心之力每回合開始 +1，所以第 r 回合手上大約就是 r 點：把「心6以上」的頁排在
+    第 2 回合抽到，它整局都只是一張沒有效果的卡。指定頁面的位置是卡圖釘死的，
+    不在此限——那幾張（各角色的 legend，心7／心10）本來就要靠牌組裡的心之力加成
+    才開得了，是卡片設計的一部分，不是組牌失誤。
+    """
+    for name in list_decks():
+        for i, page in enumerate(load_deck(name).pages):
+            if page.page_lock:
+                continue
+            gate, arrives = _heart_gate(page), draw_round_of(i)
+            assert gate <= arrives, (
+                f"牌組 {name} 第 {i + 1} 對頁（{page.left.number}+{page.right.number}）"
+                f"需要心之力 {gate}，卻在第 {arrives} 回合就抽到"
+            )
+
+
+def test_preset_decks_can_switch_on_their_own_locked_pages():
+    """帶指定頁面的頁若有心之力門檻，牌組 SHALL 在它抽到之前就有心之力加成可用。
+
+    各角色的 legend 釘在第 6〜7 回合、卻要心7／心10，光靠每回合 +1 永遠差一截。
+    牌組裡要有能補上那段差距的頁，而且要排在它前面——否則這張牌組的招牌卡一局都開不了。
+    """
+    for name in list_decks():
+        deck = load_deck(name)
+        for i, page in enumerate(deck.pages):
+            gate = _heart_gate(page)
+            if not page.page_lock or gate == 0:
+                continue
+            arrives = draw_round_of(i)
+            boost = 0
+
+            def heart_gain(actions):
+                got = 0
+                for act in actions:
+                    if (act.get("type") == "heart" and act.get("op") == "add"
+                            and act.get("of", "self") in ("self", "both")
+                            and act.get("value", 0) > 0):
+                        got += act["value"]
+                    got += heart_gain(act.get("do", []))      # when／scheduleNextRound
+                    if "each" in act:
+                        got += heart_gain([act["each"]])      # perN
+                return got
+
+            for j, other in enumerate(deck.pages):
+                if draw_round_of(j) >= arrives:
+                    continue
+                for card in other.cards:
+                    for eff in card.effects:
+                        boost += heart_gain(eff.get("do", []))
+            assert arrives + boost >= gate, (
+                f"牌組 {name} 的 {page.left.number}+{page.right.number} 在第 {arrives} 回合抽到、"
+                f"需要心之力 {gate}，但它之前的頁只提供得了 +{boost}"
+            )
 
 
 def test_every_character_has_a_preset_deck():

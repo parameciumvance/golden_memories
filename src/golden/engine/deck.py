@@ -222,6 +222,15 @@ def validate_deck(deck: Deck) -> list[str]:
                 f"第 {i + 1} 頁左右位置錯誤：左頁須為 L 卡、右頁須為 R 卡"
                 f"（左={page.left.number}, 右={page.right.number}）"
             )
+        # 左右兩張各自帶了不同的指定頁面 → 這一頁同時要放兩個位置，組不出來。
+        # `Page.page_lock` 取左卡優先，不擋的話右卡那個限制會被靜默吃掉。
+        if (page.left.page_lock and page.right.page_lock
+                and page.left.page_lock != page.right.page_lock):
+            errors.append(
+                f"第 {i + 1} 頁左右卡的指定頁面衝突："
+                f"{page.left.number}={page.left.page_lock}、"
+                f"{page.right.number}={page.right.page_lock}"
+            )
         # 指定頁面：R{n} 須放在「第 n 回合抽到」的那一對頁。不洗牌 → 位置決定抽到的回合。
         if page.page_lock:
             want = required_index_for(page.page_lock)

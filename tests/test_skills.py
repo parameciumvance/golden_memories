@@ -10,7 +10,7 @@ import pytest
 
 from golden.engine.cards import Card
 from golden.engine.characters import Character, Skill, character_db
-from golden.engine.deck import CANDIDATES_PER_ROUND, DECK_PAGES, Deck, Page
+from golden.engine.deck import CANDIDATES_PER_ROUND, DECK_PAGES, Deck, Page, load_deck
 from golden.engine.effects import BODY_LEVEL_MAX, apply_action, eval_cond, page_attributes, run_skills
 from golden.engine.engine import legal_picks, new_game, submit_pick
 from golden.engine.state import GAME_OVER
@@ -243,9 +243,18 @@ def atk_in_round(cid, skills, round_no, attacker=0, seed=3):
 
 
 def skill_delta(cid, skill_name, round_no, attacker=0):
-    """同一局開／不開某能力的攻擊力差——排除卡片效果本身的加減。"""
-    return (atk_in_round(cid, [skill_name], round_no, attacker)
-            - atk_in_round(cid, [], round_no, attacker))
+    """同一局開／不開某能力的攻擊力差——排除卡片效果本身的加減。
+
+    攻擊力夾 0，所以「砍 10」打在一張攻 9 的頁上只量得到 −9。那種時候這個函式
+    量到的是夾限、不是能力，直接讓它紅掉，不要回一個看起來很像答案的數字。
+    """
+    with_skill = atk_in_round(cid, [skill_name], round_no, attacker)
+    without = atk_in_round(cid, [], round_no, attacker)
+    assert with_skill > 0 or without == 0, (
+        f"第 {round_no} 回合的基礎攻擊力只有 {without}，被能力砍到 0 夾住了，"
+        f"量不出 {skill_name} 真正的差值——換一副攻擊力夠高的牌組來量"
+    )
+    return with_skill - without
 
 
 def advance_to_round(g, target):
@@ -340,13 +349,18 @@ def test_sherry_mou_madowasarenai_needs_a_gravity_page_on_round_nine():
     assert hit2["atk"] == base2
 
 
-def test_wonrei_mamoru_ou_no_sugata_finds_no_shinai_page_today():
+def test_wonrei_mamoru_ou_no_sugata_marks_exactly_the_shinai_pages():
     """守る王の姿：バトル開始時、手札・山札の信愛見開きの⚡+3
 
-    現行卡池沒有信愛屬性的卡，所以不該命中任何頁；屬性作用域本身另有測試。
+    預設牌組裡只有部分頁是信愛屬性，命中的該恰好是那幾頁——不是全部、也不是零。
+    （2026-12-19 之前預設牌組一張信愛卡都沒有，這個測試只斷言得了「零」。）
     """
+    deck = load_deck("wonrei")
+    want = {i for i, page in enumerate(deck.pages)
+            if "信愛" in {c.attribute for c in page.cards}}
+    assert want, "預設牌組應該有信愛見開き，否則這個測試驗不到東西"
     g = new_game(equip("wonrei", "守る王の姿"), vanilla(), seed=3)
-    assert g.players[0].page_atk_mod == {}
+    assert g.players[0].page_atk_mod == {i: 3 for i in want}
     s = character_db()["wonrei"].find_skill("守る王の姿")
     g2 = new_game(deck_of(["信愛"] * DECK_PAGES, [s]), vanilla(), seed=3)
     assert g2.players[0].page_atk_mod == {i: 3 for i in range(DECK_PAGES)}
@@ -391,9 +405,21 @@ def test_kyanchome_jishin_to_yuuki_only_on_the_final_round():
 
 def test_folgore_groovy_cuts_both_sides_on_round_six():
     """グルービー！！！：ラウンド6中、⚡-10、相手の⚡-15（兩邊都砍，自己砍得比較少）"""
-    assert skill_delta("kyanchome", "グルービー！！！", 6) == -10
-    assert skill_delta("kyanchome", "グルービー！！！", 5) == 0
     s = character_db()["kyanchome"].find_skill("グルービー！！！")
+
+    # 用攻 25 的練習牌組量自己這邊的 −10：キャンチョメ 預設牌組第 6 回合那頁只有攻 9，
+    # 砍下去會被夾在 0，量到的是夾限不是能力（2026-12-19 重組牌組時踩到）。
+    def mine_atk(skills, round_no):
+        g = advance_to_round(
+            new_game(deck_of([], skills, name="k", base_hp=100000, atk=25),
+                     vanilla(), seed=3), round_no)
+        submit_pick(g, 0, legal_picks(g, 0)[0])
+        submit_pick(g, 1, legal_picks(g, 1)[0])
+        return [e for e in g.log if e["kind"] == "attack" and e["attacker"] == 0][-1]["atk"]
+
+    assert mine_atk([s], 6) - mine_atk([], 6) == -10
+    assert mine_atk([s], 5) - mine_atk([], 5) == 0
+
     mine = deck_of([], [s], name="k", base_hp=100000, atk=0)
     foe = deck_of([], name="f", base_hp=100000, atk=25)
     g = advance_to_round(new_game(mine, foe, seed=3), 6)
