@@ -972,6 +972,36 @@
     "page_lock": null, "notes": "通用卡（圓框）。效果未實作：perN 的基數取的是對手的心之力，見 TODO 1.9。"
 },
   {
+    "number": "01-100R", "name_ja": "渾身の突撃", "color": "red", "atk": 5,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心8以上のとき】自分の攻が相手を上回っている分、相手に直接ダメージ。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "atkDiffDamage", "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。原卡 R8（暫不套用）。與 01-020R 用同一個 atkDiffDamage。"
+},
+  {
+    "number": "01-101L", "name_ja": "もんでました！！", "color": "red", "atk": 3,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "♡+5。次のラウンド中 幸運状態になる。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "heal", "value": 5, "of": "self"}]}
+    ],
+    "page_lock": null,
+    "unimplemented": "後半的「次のラウンド中 幸運状態になる」需要單回合的幸運狀態，見 TODO 1.10",
+    "notes": "通用卡（圓框）。前半的回血做得到就先寫進去，後半待補；effects 非空，看不出沒做完，故明標 unimplemented。"
+},
+  {
+    "number": "01-102R", "name_ja": "あの通路まで", "color": "blue", "atk": 8,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": "幻惑",
+    "effect_ja": "【心3以上のとき】幸運：現在のラウンド数1につき♡+2。不運：自分に直接ダメージ8。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：perN 的基數是回合數，見 TODO 1.9。"
+},
+  {
     "number": "01-137R", "name_ja": "ジュロン", "color": "red", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
     "effect_ja": "心-1。相手の攻-10。",
