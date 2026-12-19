@@ -17,6 +17,7 @@
   {"stat":"atk","cmp":"self_gt_opp"}           # 相手より攻が高いとき
   {"stat":"round","op":"==","value":7}         # ラウンド7（value 可為 "final"＝最終回合）
   {"stat":"pageAttribute","has":"雷"}          # 自分が開いた見開きが「雷見開き」のとき
+  {"stat":"prevCritLanded","op":">=","value":1}  # 会心が発生した次のラウンド（0/1）
 SET 條件另有：{"stat":"dmgTakenAttack","op":"<=","value":15}、{"stat":"dmgDealtAttack","op":">=","value":40}
 
 動作（action）= dict，型別見下方 _ACTIONS。of ∈ {self,opponent,both}（預設 self）。
@@ -62,6 +63,9 @@ def _stat_value(p: PlayerState, stat: str) -> int:
         return p.prev_dmg_taken_attack
     if stat == "bodyLevel":
         return p.body_level
+    if stat == "prevCritLanded":
+        # 布林當 0/1 用，好讓它跟其他 stat 共用同一組 _OPS，不必為它另開一種條件語法。
+        return 1 if p.prev_crit_landed else 0
     raise ValueError(f"未知 stat: {stat}")
 
 
@@ -180,6 +184,37 @@ def _act_guarantee_lucky(game, actor, a):
         game.players[i].guarantee_lucky = True
 
 
+def _act_crit_rate(game, actor, a):
+    """会心率+X%（百分點累加，本回合有效）。
+
+    卡面寫的是百分比，但加法的語意是「加幾個百分點」——基礎 10% 配「会心率+30%」得 40%，
+    不是 13%。三張卡（01-084R +30、01-108R +50、01-117L +20）都是這個寫法。
+    夾限在擲骰時才做（rules.crit_rate），這裡只累加，才看得出資料原本寫了多少。
+    """
+    for i in _targets(game, actor, a.get("of", "self")):
+        game.players[i].crit_rate_mod += a["value"]
+
+
+def _act_zero_crit_rate(game, actor, a):
+    """相手の会心率を0にする（01-178R）。
+
+    詮釋（見 design 決策 13）：這是**整個回合的壓制**，不是「當下把數值設成 0」。
+    後者會讓結果取決於先後攻與左右卡順序——對手的「会心率+50%」若排在這張之後就蓋回去，
+    排在之前就被清掉，同一組牌打出來兩種結果。本專案已經為這類順序問題出過一次 bug
+    （見 engine._apply_pending_round 的註解），不重蹈。
+    """
+    for i in _targets(game, actor, a.get("of", "opponent")):
+        game.players[i].crit_zeroed = True
+        game.emit("crit_zeroed", target=i)
+
+
+def _act_zero_evasion(game, actor, a):
+    """相手の回避率を0にする（01-128R）。整回合壓制，理由同 _act_zero_crit_rate。"""
+    for i in _targets(game, actor, a.get("of", "opponent")):
+        game.players[i].evasion_zeroed = True
+        game.emit("evasion_zeroed", target=i)
+
+
 def _act_atk_diff_damage(game, actor, a):
     """自分の攻が相手を上回っている分、相手に直接ダメージ（直接傷害，無視盾）。"""
     for i in _targets(game, actor, a.get("of", "opponent")):
@@ -288,6 +323,9 @@ _ACTIONS = {
     "damageCap": _act_damage_cap,
     "immuneDirectLE": _act_immune_direct_le,
     "guaranteeLucky": _act_guarantee_lucky,
+    "critRate": _act_crit_rate,
+    "zeroCritRate": _act_zero_crit_rate,
+    "zeroEvasion": _act_zero_evasion,
     "perN": _act_per_n,
     "scheduleNextRound": _act_schedule,
     "luck": _act_luck,

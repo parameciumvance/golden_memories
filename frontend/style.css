@@ -207,6 +207,8 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   font-size: 13px; color: #c3b183; background: #0e0b07; border-radius: 8px; padding: 8px 12px; }
 .log div { padding: 1px 0; border-bottom: 1px solid #1c160d; }
 .log .dmg { color: #ff9a7a; }
+.log .crit { color: #ffb04a; }
+.log .evade { color: #8fe3c7; }
 .log .heal { color: #8fe08f; }
 .log .set { color: var(--gold); }
 
@@ -250,6 +252,8 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   text-shadow: 0 0 6px #000, 1px 1px 0 #000; animation: floatup 1.05s ease-out forwards; }
 .float.dmg { color: #ff6a4a; }
 .float.dmg.direct { color: #ff3a8a; }
+.float.dmg.crit { color: #ffb04a; font-size: 1.25em; }
+.float.evade { color: #8fe3c7; }
 .float.heal { color: #8fe08f; }
 @keyframes floatup { 0% { opacity: 0; transform: translate(-50%, 0) scale(.6); }
   25% { opacity: 1; transform: translate(-50%, -18px) scale(1.15); }
@@ -273,6 +277,8 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .toast.set { border-color: var(--gold); color: #ffd76a; }
 .toast.lucky { border-color: #7fd3ff; color: #7fd3ff; }
 .toast.unlucky { border-color: #9a9a9a; color: #c9c9c9; }
+/* 会心／回避：觸發率與倍率是本專案自訂的（data/house-rules.json），所以演出要讓人看得見它發生過 */
+.toast.crit { border-color: #ff4a2a; color: #ffb04a; text-shadow: 0 0 12px rgba(255, 90, 40, .7); }
 
 .skip { display: block; margin: 0; background: transparent; color: #c9b98f;
   border: 1px solid #4a3a1a; border-radius: 8px; padding: 4px 14px; font-size: 13px; cursor: pointer; }

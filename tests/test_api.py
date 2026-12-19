@@ -79,3 +79,16 @@ def test_meta_and_static():
     # 卡圖未安裝時 404（不應 500）
     r2 = client.get("/assets/cards/01-001L.jpg")
     assert r2.status_code in (200, 404)
+
+
+def test_meta_says_the_crit_numbers_are_invented():
+    """`/api/meta` SHALL 帶出自訂規則數值，並明說那是自訂的。
+
+    会心率、倍率、回避率是本專案編的（原作停服後查不到，見 design 決策 13）。
+    只寫在 repo 裡不夠——玩的人看得到那些數字造成的結果，就該看得到那句話。
+    """
+    r = client.get("/api/meta").json()["house_rules"]
+    assert r["invented"] is True
+    assert "自訂" in r["note"] and "不是原作數值" in r["note"]
+    assert set(r) >= {"crit_base_rate_percent", "crit_damage_percent",
+                      "evasion_base_rate_percent"}

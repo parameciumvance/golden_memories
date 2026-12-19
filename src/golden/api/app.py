@@ -71,6 +71,21 @@ def meta():
         "decks": _deck_list(),
         "assets_installed": resolve_assets().installed,
         "cards": catalog(),
+        # 自訂規則數值一併送出：会心率／倍率／回避率是本專案編的，不是原作數值，
+        # 介面要能把這件事講給人看，而不是只有翻 repo 的人才知道（見 design 決策 13）。
+        "house_rules": _house_rules(),
+    }
+
+
+def _house_rules() -> dict:
+    from ..engine.rules import house_rules
+    r = house_rules()
+    return {
+        "crit_base_rate_percent": r.crit_base_rate_percent,
+        "crit_damage_percent": r.crit_damage_percent,
+        "evasion_base_rate_percent": r.evasion_base_rate_percent,
+        "invented": True,
+        "note": "会心率、倍率、回避率是本專案自訂的數值，不是原作數值（原作已停服，查不到）",
     }
 
 

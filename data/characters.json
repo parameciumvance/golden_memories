@@ -378,8 +378,26 @@
         "name_ja": "戦う覚悟",
         "side": "mamodo",
         "text_ja": "会心が発生した次のラウンド中⚡+4",
-        "effects": [],
-        "unimplemented": "会心（クリティカル）機制未實作，原作倍率不明，不臆測"
+        "effects": [
+          {
+            "timing": "onReveal",
+            "cond": {
+              "stat": "prevCritLanded",
+              "op": ">=",
+              "value": 1,
+              "of": "self"
+            },
+            "do": [
+              {
+                "type": "atk",
+                "op": "add",
+                "value": 4,
+                "of": "self"
+              }
+            ]
+          }
+        ],
+        "notes": "「会心が発生した」讀作『自己的攻擊会心了』（不是雙方任一方），因為後半的⚡+4 是給自己的。時點取 onReveal：roundStart 時 current_atk 還沒設定，加了會被開牌覆寫。会心本身的觸發率與倍率是本專案自訂的，見 data/house-rules.json 與 design 決策 13。"
       },
       {
         "name_ja": "自信と勇気",

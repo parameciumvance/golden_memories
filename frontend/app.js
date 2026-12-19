@@ -569,7 +569,20 @@ async function step(ev) {
     case "attack": {
       const def = 1 - ev.attacker;
       updateBoard(ev);
-      if (ev.damage > 0) { floatOn(sideOf(def), `-${ev.damage}`, "dmg"); hit(sideOf(def)); }
+      // 会心／回避要講出來，否則玩家只看到傷害莫名變大或變成 0（數值是自訂的，見 data/house-rules.json）
+      if (ev.evaded) {
+        floatOn(sideOf(def), "回避！", "evade");
+        logLine(`${who(def)} 回避了 ${who(ev.attacker)} 的攻擊 ${ev.atk}`, "evade");
+        await d(520);
+        break;
+      }
+      if (ev.crit) {
+        toast("会心！", "crit");
+        logLine(`${who(ev.attacker)} 会心！攻擊力放大為 ${ev.atk}`, "crit");
+        await d(420);
+        hideToast();
+      }
+      if (ev.damage > 0) { floatOn(sideOf(def), `-${ev.damage}`, ev.crit ? "dmg crit" : "dmg"); hit(sideOf(def)); }
       logLine(`${who(ev.attacker)} 攻擊 ${ev.atk}${ev.shield ? `（盾擋 ${ev.shield}）` : ""} → 傷害 ${ev.damage}`, "dmg");
       await d(560);
       break;

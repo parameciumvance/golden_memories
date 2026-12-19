@@ -415,15 +415,29 @@ def test_folgore_reiseina_handanryoku_heals_every_round():
 
 # ---- 未實作的能力不可靜默當成無效果 ----
 
-def test_unimplemented_skill_is_marked_and_rejected_by_deck_validation():
+def test_unimplemented_skill_is_rejected_by_deck_validation():
+    """標了 `unimplemented` 的能力 SHALL NOT 掛得上牌組。
+
+    樣本刻意是合成的，不是資料裡某一個能力：2026-12-19 做出会心系統之後，キャンチョメ
+    「戦う覚悟」（原本是唯一一個未實作的）解封，18 個能力全部實作完，資料裡再也沒有樣本。
+    守衛不該因為「剛好沒東西壞掉」就跟著消失——它擋的是下一彈的新能力。
+    """
+    from golden.engine.characters import Skill
     from golden.engine.deck import load_deck, validate_deck
-    s = character_db()["kyanchome"].find_skill("戦う覚悟")
-    assert s is not None and not s.implemented
-    assert "会心" in s.unimplemented
     deck = load_deck("kyanchome")
-    deck.skills = (s,)
+    deck.skills = (Skill(name_ja="（合成）未實作能力", side="mamodo",
+                         owner_ja="キャンチョメ", text_ja="未実装の能力",
+                         unimplemented="測試用：引擎缺這個機制"),)
     errs = validate_deck(deck)
-    assert any("尚未實作" in e for e in errs)
+    assert any("尚未實作" in e for e in errs), errs
+
+
+def test_no_skill_in_the_data_is_unimplemented_any_more():
+    """18 個能力全部實作完（会心做掉之後）。這條是上一條的另一半：有一天新彈加進來一個
+    做不了的能力，它會紅，提醒人去看上一條守的是什麼。"""
+    pending = [(ch.id, s.name_ja) for ch in character_db().values()
+               for s in ch.skills if not s.implemented]
+    assert pending == [], pending
 
 
 def test_every_implemented_skill_has_effects():

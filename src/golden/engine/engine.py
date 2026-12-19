@@ -4,7 +4,8 @@
 - new_game(deck0, deck1, seed) -> Game      建立並進入第 1 回合 await_pick
 - legal_picks(game, actor) -> list[int]      該方本回合可選的頁面 index（候選，最多 3）
 - submit_pick(game, actor, page_index)        記錄選頁；雙方都選好即結算該回合
-所有隨機經 game.rng（seeded）；同 deck+seed+相同操作序列 → 完全相同的結果（可重放）。
+所有隨機經 game.rng 與 game.combat_rng（兩條流都由同一個 seed 決定，見 new_game）；
+同 deck+seed+相同操作序列 → 完全相同的結果（可重放）。
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import random
 
 from .deck import CANDIDATES_PER_ROUND, MAX_ROUNDS, Deck
 from .effects import apply_action, resolve_set, run_skills, run_use_effect
+from .rules import HouseRules, house_rules
 from .state import GAME_OVER, Game, PlayerState
 
 
@@ -20,7 +22,13 @@ class IllegalCommand(ValueError):
     """非法指令（非候選頁、非該方回合、對局已結束等）。"""
 
 
-def new_game(deck0: Deck, deck1: Deck, seed: int = 0, names: tuple[str, str] = ("you", "ai")) -> Game:
+#: 会心／回避那條 RNG 流的 seed 偏移。與 game.rng 同源但不同流——見 state.Game.combat_rng。
+COMBAT_RNG_OFFSET = 0x63726974  # b"crit"
+
+
+def new_game(deck0: Deck, deck1: Deck, seed: int = 0, names: tuple[str, str] = ("you", "ai"),
+             rules: HouseRules | None = None) -> Game:
+    """`rules` 為自訂規則數值（会心率、倍率、回避率）；不給則讀 data/house-rules.json。"""
     rng = random.Random(seed)
     players = []
     for name, deck in zip(names, (deck0, deck1)):
@@ -28,7 +36,9 @@ def new_game(deck0: Deck, deck1: Deck, seed: int = 0, names: tuple[str, str] = (
         # 固定 12 對頁即可讓 10 回合全程維持 3 個候選（見 deck.py DECK_PAGES）。
         pool = list(range(len(deck.pages)))
         players.append(PlayerState(name=name, deck=deck, hp=deck.base_hp, pool=pool))
-    game = Game(players=players, seed=seed, rng=rng)
+    game = Game(players=players, seed=seed, rng=rng,
+                combat_rng=random.Random(seed ^ COMBAT_RNG_OFFSET),
+                rules=rules if rules is not None else house_rules())
     game.first = -1  # 由 _start_round 決定（第 1 回合隨機）
     # 角色能力「バトル開始時…」：第 1 回合開始之前，依玩家順序 0 → 1
     # （此時尚未決定先後攻，故以 index 為序；能力多為對自己牌組的長期加值，順序不影響結果）
@@ -53,6 +63,7 @@ def _start_round(game: Game) -> None:
     game.first = game.rng.randint(0, 1) if game.round == 1 else game.opponent(game.first)
     for i, p in enumerate(game.players):
         p.prev_dmg_taken_attack = p.dmg_taken_attack  # 收尾上一回合的受擊量，供「前のラウンド」條件用
+        p.prev_crit_landed = p.crit_landed            # 同理，供「会心が発生した次のラウンド」條件用
         p.reset_round_transient()
         p.heart += 1
         # 下一回合開始時執行的延遲效果（如「次のラウンド開始時 心を0にする」），在心之力+1 之後
@@ -126,18 +137,46 @@ def _apply_pending_round(game: Game, actor: int) -> None:
         apply_action(game, actor, act)
 
 
+def _roll(game: Game, rate_percent: int) -> bool:
+    """以百分點擲骰。rate 為 0 時**不擲**——否則「回避率 0」這種確定結果也會消耗亂數，
+    把後續擲骰整串位移，同一場的重放就得連「有沒有擲過」都記住。"""
+    if rate_percent <= 0:
+        return False
+    return game.combat_rng.randrange(100) < rate_percent
+
+
 def _do_attack(game: Game, attacker: int) -> bool:
-    """回傳是否造成對局結束。"""
+    """回傳是否造成對局結束。
+
+    回避 → 会心 的順序：躲掉的攻擊不必再問它會不會会心。兩者的觸發率與倍率都是本專案
+    自訂的（原作查不到），見 rules.py 與 data/house-rules.json。
+    """
     defender = game.opponent(attacker)
-    atk = game.players[attacker].current_atk
+    ap = game.players[attacker]
     dp = game.players[defender]
+    atk = ap.current_atk
+
+    # 回避：守方躲掉整次攻擊（傷害 0，攻擊傷害統計也不計）
+    if _roll(game, game.rules.evasion_rate(dp.evasion_zeroed)):
+        game.emit("attack", attacker=attacker, atk=atk, shield=dp.shield, damage=0,
+                  hp=dp.hp, evaded=True, crit=False)
+        return False
+
+    # 会心：放大攻方的攻擊力。乘在**盾之前**——会心是「這一擊更重」，盾照樣先擋它該擋的量。
+    # （詮釋，見 design 決策 13。乘在盾之後會讓盾等比放大，反而變成盾愈高会心愈不划算。）
+    crit = _roll(game, game.rules.crit_rate(ap.crit_rate_mod, ap.crit_zeroed))
+    if crit:
+        atk = game.rules.crit_atk(atk)
+        ap.crit_landed = True
+
     dmg = max(0, atk - dp.shield)
     if dp.damage_cap is not None:
         dmg = min(dmg, dp.damage_cap)
     dp.hp -= dmg
     dp.dmg_taken_attack += dmg
-    game.players[attacker].dmg_dealt_attack += dmg
-    game.emit("attack", attacker=attacker, atk=atk, shield=dp.shield, damage=dmg, hp=dp.hp)
+    ap.dmg_dealt_attack += dmg
+    game.emit("attack", attacker=attacker, atk=atk, shield=dp.shield, damage=dmg, hp=dp.hp,
+              evaded=False, crit=crit)
     if dp.hp <= 0:
         _end_game(game, winner=attacker)
         return True
