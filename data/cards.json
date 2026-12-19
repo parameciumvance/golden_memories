@@ -1170,6 +1170,60 @@
     "page_lock": null, "notes": "通用卡（圓框）。"
 },
   {
+    "number": "01-121L", "name_ja": "大嫌い", "color": "red", "atk": 3,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "お互いの心-1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "heart", "op": "add", "value": -1, "of": "both"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。"
+},
+  {
+    "number": "01-122R", "name_ja": "ジェムのため", "color": "red", "atk": 0,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【先攻のとき】このラウンド中、相手の心-2。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作，卡在兩個機制：cond 判不了先攻（TODO 1.12），以及心之力沒有「只在這一回合」的增減（TODO 1.16，同 01-003L）。"
+},
+  {
+    "number": "01-123L", "name_ja": "ダレイド", "color": "blue", "atk": 6,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "自分に直接ダメージ10。相手の心-1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "directDamage", "value": 10, "of": "self"}, {"type": "heart", "op": "add", "value": -1, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。咒語名，中譯沿用姊妹專案 ../gash_card_battle 的「達雷特」。"
+},
+  {
+    "number": "01-124R", "name_ja": "ポレイド", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：相手の心-2。3ラウンド経過したとき発動。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：SET 沒有「登記後經過 N 回合才發動」的條件（同 01-068R，見 TODO 1.11）。動作本身（相手の心-2）做得到。咒語名中譯沿用姊妹專案的「波雷特」。"
+},
+  {
+    "number": "01-125R", "name_ja": "ドグラケル", "color": "red", "atk": 7,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：相手に直接ダメージ15。相手に30以上の攻撃ダメージを与えたとき発動。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "dmgDealtAttack", "op": ">=", "value": 30}, "do": [{"type": "directDamage", "value": 15, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-092R 同一種 SET 條件，門檻 30。咒語名中譯沿用姊妹專案的「特庫拉克爾」。"
+},
+  {
+    "number": "01-126L", "name_ja": "オル・ドグラケル", "color": "red", "atk": 35,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "効果なし。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。原卡 FR（最終回合限定，暫不套用，見 1.2）——攻 35 沒有效果，代價就是那個限制。卡面明寫「効果なし」，不算待實作。咒語名中譯沿用姊妹專案的「歐魯・特庫拉克爾」。"
+},
+  {
     "number": "01-137R", "name_ja": "ジュロン", "color": "red", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
     "effect_ja": "心-1。相手の攻-10。",
