@@ -576,6 +576,34 @@
     "page_lock": null, "notes": "原卡 FR（最終回合限定，暫不套用）。效果未實作：幸運／不運（luck）引擎有，缺的是 perN 以「現在的回合數」當基數——_stat_value 只認 PlayerState 上的欄位，回合數在 Game 上。見 TODO 1.9。"
 },
   {
+    "number": "01-060R", "name_ja": "ポルク", "color": "blue", "atk": 7,
+    "rarity": "sr", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "【心10以上のとき】幸運：心1につき攻+4。不運：お互いに直接ダメージ20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10}, "do": [{"type": "luck", "lucky": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "atk", "op": "add", "value": 4, "of": "self"}}], "unlucky": [{"type": "directDamage", "value": 20, "of": "both"}]}]}
+    ],
+    "page_lock": null, "notes": "原卡 FR（最終回合限定，暫不套用）。與 01-059L 同名，但基數是心之力不是回合數——059L 那張才卡在 TODO 1.9。"
+},
+  {
+    "number": "01-061L", "name_ja": "コポルク", "color": "blue", "atk": 4,
+    "rarity": "sr", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "【心5以上のとき】幸運：現在のラウンド数1につき攻+3。不運：自分に直接ダメージ12。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "頭像是フォルゴレ。效果未實作：perN 的基數是回合數，見 TODO 1.9。"
+},
+  {
+    "number": "01-062R", "name_ja": "コポルク", "color": "blue", "atk": 8,
+    "rarity": "sr", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "【心5以上のとき】幸運：心1につき攻+2。不運：自分に直接ダメージ8。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "luck", "lucky": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "atk", "op": "add", "value": 2, "of": "self"}}], "unlucky": [{"type": "directDamage", "value": 8, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
     "number": "01-073L", "name_ja": "マ・セシルド", "color": "blue", "atk": 0,
     "rarity": "legend", "exclusive": true, "character": "ティオ", "attribute": "守護",
     "effect_ja": "【心7以上のとき】心1につき盾+10。このラウンド中、30以下の直接ダメージを受けない。",
