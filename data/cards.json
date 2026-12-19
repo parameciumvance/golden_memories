@@ -604,6 +604,34 @@
     "page_lock": null, "notes": null
 },
   {
+    "number": "01-063L", "name_ja": "街中の大スター", "color": "red", "atk": 12,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": null,
+    "effect_ja": "【心6以上のとき】次のラウンド中 幸運状態になる。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "原卡 R6（暫不套用）。頭像是フォルゴレ。效果未實作：幸運狀態只有整場版，沒有單回合版，且 guaranteeLucky 根本沒讀 scope。見 TODO 1.10。"
+},
+  {
+    "number": "01-064R", "name_ja": "戦いの始まり", "color": "red", "atk": 5,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": null,
+    "effect_ja": "【相手より♡が多いとき】幸運：相手に直接ダメージ10。不運：自分に直接ダメージ15。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "cmp": "self_gt_opp"}, "do": [{"type": "luck", "lucky": [{"type": "directDamage", "value": 10, "of": "opponent"}], "unlucky": [{"type": "directDamage", "value": 15, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-065L", "name_ja": "ポルク", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "幸運：♡+15。不運：自分に直接ダメージ7。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "luck", "lucky": [{"type": "heal", "value": 15, "of": "self"}], "unlucky": [{"type": "directDamage", "value": 7, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "頭像是フォルゴレ。無條件的幸運判定。"
+},
+  {
     "number": "01-073L", "name_ja": "マ・セシルド", "color": "blue", "atk": 0,
     "rarity": "legend", "exclusive": true, "character": "ティオ", "attribute": "守護",
     "effect_ja": "【心7以上のとき】心1につき盾+10。このラウンド中、30以下の直接ダメージを受けない。",
