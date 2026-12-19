@@ -189,7 +189,9 @@ Dockerfile, docker-compose.yml, .github/workflows/{test,deploy}.yml
 
 **決定（使用者 2026-12-19 拍板「折衷」）**：機制照做，**數字全部集中在
 `data/house-rules.json`，並在檔案裡明寫那是本專案自訂、不是原作數值**。
-預設 `crit_base_rate_percent: 10`、`crit_damage_percent: 150`、`evasion_base_rate_percent: 5`。
+預設 `crit_base_rate_percent: 10`、`crit_damage_percent: 150`、`evasion_base_rate_percent: 3`
+（回避率原為 5，使用者 2026-12-19 當日指示調低——回避吃掉的是「那一擊」而不是平均值，
+末盤躲掉一記大招足以翻盤；實測數據記在該檔的 `_tuning`）。
 載入器 `engine/rules.py` 只做範圍檢查，不給「看起來像原作」的預設值——數字一定要資料檔明寫。
 `/api/meta` 一併送出這三個數字與 `invented: true`，介面才講得出口。
 
