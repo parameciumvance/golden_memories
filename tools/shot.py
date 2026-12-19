@@ -9,6 +9,7 @@
     .venv/bin/python tools/shot.py out.png w=430 h=932  # 手機尺寸
     .venv/bin/python tools/shot.py out.png rounds=3 pick=1 deck=tio opp=wonrei
     .venv/bin/python tools/shot.py out.png 'probe=JSON.stringify(...)'   # 量版面，印出求值結果
+    .venv/bin/python tools/shot.py out.png 'before=...'                  # 拍照前先跑一段（開彈窗等）
 
 前置（都不需要 root）：
   1. 瀏覽器：`~/.cache/ms-playwright/.../chrome-headless-shell`（Playwright 裝過就有）。
@@ -127,6 +128,10 @@ async def main() -> None:
                     print("選牌中止：", got)
                     break
                 await asyncio.sleep(3.2)      # 等演出跑完
+            # before=<js>：拍照前先執行一段，用來開彈窗／切狀態（probe 是拍完才跑的）
+            if "before" in a:
+                print("before:", await c.js(a["before"]))
+                await asyncio.sleep(0.6)
             shot = await c.send("Page.captureScreenshot", format="png")
             out.write_bytes(base64.b64decode(shot["data"]))
             print(await c.js("JSON.stringify({round: document.getElementById('roundinfo').innerText,"

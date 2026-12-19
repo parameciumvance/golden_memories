@@ -129,10 +129,13 @@ function cardEl(c, { mini = false } = {}) {
 
 /* 卡圖上印的攻擊力是「金色化前」的數值，而本作全卡固定金色化（攻 +1，見 cards.GOLDEN_ATK_BONUS），
  * 所以卡圖印的永遠比引擎實際使用的少 1。第 1 彈 180 張裡只有 01-015L 是金色化後的截圖。
- * 與其讓玩家看到一個不作數的數字，就在原數字上蓋一塊，顯示引擎真正在用的值。
+ * 那個數字不作數，就整塊蓋掉——而且不補印正確值：原作場上的卡本來就只畫見開き的合計
+ * 攻擊力、不畫單張，所以蓋成空白才是照原作（合計見 .atk-total，單張見右鍵的卡片詳情）。
+ * 這同時解掉一個版面衝突：合計攻擊力的星芒正落在這兩個角上，先前兩個數字會疊在一起。
  *
  * 數字印在左上（R 卡）或右上（L 卡）——L/R 版面是鏡像的，故看卡號尾碼決定邊。
  * 卡圖都經 tools/align_cards.py 裁成同一個卡框，所以一組尺寸對 180 張通用，見 .atkover。
+ * 尺寸驗收方式：把遮罩畫進 180 張卡圖做成接觸印樣，看有沒有白字漏在外面。
  * 覆蓋層掛在一層與卡圖等大的 .artwrap 裡，百分比才是對卡圖本身算的——.art 會把卡圖
  * 下半截裁掉，直接拿 .art 當基準會算錯。 */
 function artWithOverlay(c, onReady) {
@@ -145,8 +148,7 @@ function artWithOverlay(c, onReady) {
     wrap.appendChild(img);
     const over = document.createElement("div");
     over.className = "atkover " + (c.number.endsWith("L") ? "right" : "left");
-    over.textContent = c.atk;
-    over.title = `攻擊力 ${c.atk}（已含金色化加成）`;
+    over.setAttribute("aria-hidden", "true");   // 純遮罩，沒有內容可讀
     wrap.appendChild(over);
     onReady(wrap);
   };
@@ -171,23 +173,20 @@ function pageInner(page, opts) {
   return row;
 }
 
-/* 本回合合計攻擊力，疊在該方見開き兩卡交界的頂端——原作就放這裡（教學2／教學3），
- * 而且卡面本身的攻擊力也印在卡的上緣角落，合計接在它們中間讀起來才連得上。
+/* 本回合合計攻擊力，疊在該方見開き的正中央。
  * 不加「對手／你」標籤：位置已經說明了是誰的。
- * 「連号+2」標籤永遠佔位、只切換可見性，避免有無加成時版面高度改變。 */
+ * 也不掛「連号+2」：那是選牌時才需要判斷的事，候選那一組上已經標了（見 renderHand）；
+ * 打出來之後只剩這個合計要讀，旁邊掛標籤反而把它從正中心推歪。 */
 function renderAtkTotal(side) {
   const idx = side === "opp" ? OPP : PLAYER;
   const b = state.board;
   const el = $("atk-" + side);
   const shown = b && b.shown[idx];
   const val = shown ? String(b.atks[idx]) : "–";
-  const combo = shown && b.consecutives[idx] ? "" : " invisible";
   const changed = el.dataset.val !== undefined && el.dataset.val !== val && shown;
   el.dataset.val = val;
   el.classList.toggle("empty", !shown);
-  el.innerHTML =
-    `<span class="atk-burst"><span class="atk-num">${val}</span></span>` +
-    `<span class="combo${combo}">連号+2</span>`;
+  el.innerHTML = `<span class="atk-burst"><span class="atk-num">${val}</span></span>`;
   if (changed) pulse(el.querySelector(".atk-num"), "bump");
 }
 
