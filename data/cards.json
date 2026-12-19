@@ -31,7 +31,7 @@
     "effect_ja": "【心8以上のとき】このラウンド中 心+5。",
     "effect_icon": null,
     "effects": [],
-    "page_lock": null, "notes": "原卡 R7（暫不套用）。效果未實作：「このラウンド中」的心之力加成是暫時的、回合結束要還原，引擎的心之力目前只有持久值。"
+    "page_lock": null, "notes": "原卡 R7（暫不套用）。效果未實作：「このラウンド中」的心之力加成是暫時的、回合結束要還原，引擎的心之力目前只有持久值（見 TODO 1.16）。"
   },
   {
     "number": "01-004R", "name_ja": "守る心", "color": "red", "atk": 10,
@@ -115,7 +115,7 @@
     "effect_ja": "盾1につき相手に直接ダメージ1。",
     "effect_icon": null,
     "effects": [],
-    "page_lock": null, "notes": "效果未實作：perN 的 stat 目前沒有 shield（盾）。"
+    "page_lock": null, "notes": "效果未實作：perN 的 stat 目前沒有 shield（盾）——_stat_value 讀不到盾，見 TODO 1.14。"
   },
   {
     "number": "01-013L", "name_ja": "ジケルド", "color": "blue", "atk": 0,
@@ -1636,6 +1636,68 @@
     "page_lock": null, "notes": "通用卡（彩虹圓框）。原卡 R9（暫不套用，見 1.2）。perN 的 diff: true＝取雙方該 stat 的差額絕對值，與 01-056R 的「お互いの♡の差1につき」同一個用法。咒語名中譯沿用姊妹專案的「迪諾・呤固嗡」。"
 },
   {
+    "number": "01-171R", "name_ja": "涙の強化呪文", "color": "blue", "atk": 7,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心8以上のとき】次のラウンド中 攻+10。♡+20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}, {"type": "heal", "value": 20, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（彩虹圓框）。卡面「次のラウンド中 ⚡+10」與「♡+20」分兩行；此處讀作「次のラウンド中」只修飾同一行的加攻，回復為即時。理由：這個詞在卡池裡一律修飾「持續一個回合」的東西（加攻、盾、免疫），而回復是一次性的，掛上回合範圍沒有意義。"
+},
+  {
+    "number": "01-172L", "name_ja": "コルルとの約束", "color": "blue", "atk": 0,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心8以上のとき】編成された金色メモリー1枚につき 次のラウンド中 攻+1。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（彩虹圓框）。效果未實作：perN 的基數要數牌組裡金色化的卡（同 01-095L、01-155L、01-165R、01-166L，見 TODO 1.9）。コルル 的中譯沿用姊妹專案的「可魯魯」。"
+},
+  {
+    "number": "01-173R", "name_ja": "バルカン300", "color": "blue", "atk": 15,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：次のラウンド開始時 先攻後攻は入れ替わらない。相手より多く攻撃ダメージを与えたとき発動。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（彩虹圓框）。效果未實作：SET 條件寫得出來（dmgDealtAttack 的 self_gt_opp），卡在動作——先後攻改不動（同 01-139R，見 TODO 1.18）。中譯沿用姊妹專案的「巴爾漢300」。"
+},
+  {
+    "number": "01-174L", "name_ja": "ナオミちゃん", "color": "red", "atk": 3,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【相手にSETがあるとき】相手のSETを破壊する。相手に直接ダメージ10。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：引擎沒有破壞 SET 這件事，條件「相手にSETがあるとき」也問不到（見 TODO 1.17）。兩個動作同屬一個條件，拆不開，故整條留空。ナオミ 的中譯與 01-141L 一致。"
+},
+  {
+    "number": "01-175L", "name_ja": "自由の旅人", "color": "red", "atk": 10,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心3以上のとき】お互いの心+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "heart", "op": "add", "value": 2, "of": "both"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。雙方都加，條件只看自己。"
+},
+  {
+    "number": "01-176R", "name_ja": "王様になろう", "color": "red", "atk": 7,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【相手より心が少ないとき】攻+15。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "cmp": "self_lt_opp"}, "do": [{"type": "atk", "op": "add", "value": 15, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。self_lt_opp 用在心之力上（01-167L、01-168R 用在 HP）。"
+},
+  {
+    "number": "01-177L", "name_ja": "わしらで取り戻す", "color": "red", "atk": 10,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【攻が初期値より低いとき】攻+15。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：開牌當下的攻擊力沒有留底，比不出「比初期值低」（見 TODO 1.21）。動作本身（加攻）做得到。"
+},
+  {
     "number": "01-178R", "name_ja": "身を挺した守り", "color": "red", "atk": 0,
     "rarity": "sr", "exclusive": false, "character": null, "attribute": "守護",
     "effect_ja": "心-2。盾+30。相手の会心率を0にする。",
@@ -1646,7 +1708,8 @@
               {"type": "shield", "value": 30, "of": "self"}]}
     ],
     "page_lock": null,
-    "notes": "通用卡。首版無會心（crit）系統，『相手の会心率を0にする』未實作（待校正，見 design）。"
+    "unimplemented": "「相手の会心率を0にする」未實作：本作沒有会心系統，原作的觸發率與倍率無從得知（見 TODO 1.3）",
+    "notes": "通用卡。前兩個動作（心-2、盾+30）照實作；会心那一句做不了。因為 effects 非空，光看是看不出沒實作完的——這張一度漏標 unimplemented，等於讓一張打出來比卡面弱的卡進得了牌組，2026-12-19 轉完第 1 彈盤點時補上。"
   },
   {
     "number": "01-179L", "name_ja": "何言ってるかわかんねーや！", "color": "red", "atk": 5,
