@@ -44,6 +44,7 @@ python tools/align_cards.py --check out.png # 先驗：偵測框疊在原圖上�
 python tools/shot.py out.png                 # 1440x1000，自動開局打 1 回合
 python tools/shot.py out.png w=430 h=932     # 手機直式（最接近原作的畫面比例）
 python tools/shot.py out.png 'probe=JSON.stringify(...)'   # 順便量：求值結果會印出來
+python tools/shot.py out.png start=0 'before=...'          # 不開局：拍開始畫面／牌組編輯器
 ```
 
 光看截圖容易看走眼（插圖區到底切在卡圖的幾分之幾，用眼睛是量不出來的），所以牽涉到
@@ -53,6 +54,16 @@ python tools/shot.py out.png 'probe=JSON.stringify(...)'   # 順便量：求值�
 需要一份 headless Chrome 與三個系統函式庫，兩者都**不必 root**，取得方式寫在
 `tools/shot.py` 的開頭。版面要像什麼樣子，依據是原作實機截圖（`教學2`／`教學3`），
 規格記在 `openspec .../specs/battle-ui/spec.md` 的「版面編排比照原作對戰畫面」。
+
+## 牌組
+
+預設牌組在 `data/decks/*.json`，每位角色一套，12 對頁、24 張不重複、每頁都是原生搭檔
+（連号 `nL`+`(n+1)R`）。組成原則與為什麼這樣排（心之力門檻 vs 抽到的回合）寫在
+`openspec .../design.md` 的決策 15，各有測試釘住。
+
+玩家也能自己組：開始畫面的「以這副為底編輯」／「新建牌組」。自訂牌組存在瀏覽器的
+localStorage（本專案沒有帳號系統），開局時整副隨請求送給後端再驗一次——規則權威在引擎，
+前端的即時檢查只是回饋。要換裝置就用編輯器裡的「匯出／匯入」。見決策 16。
 
 ## 測試
 

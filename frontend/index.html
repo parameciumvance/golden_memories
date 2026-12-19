@@ -24,9 +24,65 @@
         <select id="ai-deck"></select>
       </label>
     </div>
-    <button id="start-btn" class="primary">開始對戰</button>
+    <div class="startbtns">
+      <button id="start-btn" class="primary">開始對戰</button>
+      <button id="edit-btn" class="ghost">編輯牌組</button>
+      <button id="new-deck-btn" class="ghost">新建牌組</button>
+    </div>
     <p class="hint" id="start-hint"></p>
   </section>
+
+  <!-- 牌組編輯器 -->
+  <section id="builder" class="screen hidden">
+    <div class="buildhead">
+      <input id="bd-name" class="bd-name" maxlength="24" placeholder="牌組名稱" />
+      <label>角色
+        <select id="bd-char"></select>
+      </label>
+      <label>魔物能力
+        <select id="bd-skill-mamodo"></select>
+      </label>
+      <label>搭檔能力
+        <select id="bd-skill-partner"></select>
+      </label>
+      <span class="bd-hp" id="bd-hp"></span>
+      <span class="bd-actions">
+        <button id="bd-save" class="primary">儲存</button>
+        <button id="bd-copy" class="ghost">複製一份預設牌組</button>
+        <button id="bd-io" class="ghost">匯出／匯入</button>
+        <button id="bd-delete" class="ghost danger">刪除</button>
+        <button id="bd-back" class="ghost">返回</button>
+      </span>
+    </div>
+    <p class="bd-msg" id="bd-msg"></p>
+    <div class="bd-slots" id="bd-slots"></div>
+  </section>
+
+  <!-- 選卡面板 -->
+  <div id="picker" class="overlay hidden">
+    <div class="picker-box">
+      <div class="picker-head">
+        <span id="picker-title"></span>
+        <input id="picker-q" placeholder="搜尋卡名／卡號／效果" />
+        <label class="picker-only"><input type="checkbox" id="picker-legal" checked /> 只看放得進去的</label>
+        <button class="detail-close" id="picker-close">✕</button>
+      </div>
+      <p class="picker-why" id="picker-why"></p>
+      <div class="picker-list" id="picker-list"></div>
+    </div>
+  </div>
+
+  <!-- 匯出／匯入 -->
+  <div id="deckio" class="overlay hidden">
+    <div class="result-box io-box">
+      <h2>匯出／匯入牌組</h2>
+      <p class="sub">自訂牌組只存在這台瀏覽器裡。要帶去別的裝置，把下面這段文字複製走，在那邊貼回來按「匯入」。</p>
+      <textarea id="io-text" rows="8" spellcheck="false"></textarea>
+      <p class="hint" id="io-msg"></p>
+      <button id="io-import" class="primary">匯入</button>
+      <button id="io-close" class="ghost">關閉</button>
+    </div>
+  </div>
 
   <!-- 對戰畫面 -->
   <section id="battle" class="screen hidden">

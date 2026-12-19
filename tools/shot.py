@@ -10,6 +10,7 @@
     .venv/bin/python tools/shot.py out.png rounds=3 pick=1 deck=tio opp=wonrei
     .venv/bin/python tools/shot.py out.png 'probe=JSON.stringify(...)'   # 量版面，印出求值結果
     .venv/bin/python tools/shot.py out.png 'before=...'                  # 拍照前先跑一段（開彈窗等）
+    .venv/bin/python tools/shot.py out.png start=0 'before=...'          # 不開局，拍開始畫面／牌組編輯器
 
 前置（都不需要 root）：
   1. 瀏覽器：`~/.cache/ms-playwright/.../chrome-headless-shell`（Playwright 裝過就有）。
@@ -117,9 +118,13 @@ async def main() -> None:
                 if key in a:
                     await c.js(f"(() => {{ const s = document.getElementById('{sel}');"
                                f" s.value = {json.dumps(a[key])}; return s.value; }})()")
-            await c.js("document.getElementById('start-btn').click(); 0")
-            await asyncio.sleep(1.4)
-            for _ in range(rounds):
+            # start=0：不開局，停在開始畫面——拍牌組編輯器之類的非對戰畫面用，
+            # 配 before=<js> 把畫面切過去。
+            start = a.get("start", "1") != "0"
+            if start:
+                await c.js("document.getElementById('start-btn').click(); 0")
+                await asyncio.sleep(1.4)
+            for _ in range(rounds if start else 0):
                 got = await c.js(
                     "(() => { const c = document.querySelectorAll('#hand .cand');"
                     f" if (!c.length) return 'no-cand'; c[Math.min({pick}, c.length - 1)].click();"
@@ -134,9 +139,11 @@ async def main() -> None:
                 await asyncio.sleep(0.6)
             shot = await c.send("Page.captureScreenshot", format="png")
             out.write_bytes(base64.b64decode(shot["data"]))
-            print(await c.js("JSON.stringify({round: document.getElementById('roundinfo').innerText,"
-                             " atkOpp: document.getElementById('atk-opp').innerText,"
-                             " atkYou: document.getElementById('atk-you').innerText})"))
+            if start:
+                print(await c.js(
+                    "JSON.stringify({round: document.getElementById('roundinfo').innerText,"
+                    " atkOpp: document.getElementById('atk-opp').innerText,"
+                    " atkYou: document.getElementById('atk-you').innerText})"))
             # probe=<js>：量版面用。疊出來的東西（星芒／卡圖裁切）用肉眼看截圖容易看走眼，
             # 直接問瀏覽器要 getBoundingClientRect 才有數字可對。
             if "probe" in a:

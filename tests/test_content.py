@@ -9,7 +9,7 @@ from golden.engine.deck import (
     draw_round_of, list_decks, load_deck, lock_round, required_index_for,
     validate_deck,
 )
-from golden.engine.effects import _ACTIONS, _OPS, KNOWN_STATS
+from golden.engine.effects import _ACTIONS, _OPS, KNOWN_STATS, heart_gate
 from golden.engine.engine import legal_picks, new_game, submit_pick
 from golden.api.views import attr_table, attr_zh, card_view, character_table, skill_table
 
@@ -128,23 +128,8 @@ def test_preset_decks_pair_native_partners():
 
 
 def _heart_gate(page):
-    """這一頁要發動效果，最少需要多少心之力（取左右兩卡條件裡最高的那個門檻）。"""
-    gates = []
-
-    def walk(cond):
-        if not cond:
-            return
-        for key in ("all", "any"):
-            for sub in cond.get(key, []):
-                walk(sub)
-        if (cond.get("stat") == "heart" and cond.get("of", "self") == "self"
-                and cond.get("op") in (">=", ">") and isinstance(cond.get("value"), int)):
-            gates.append(cond["value"] + (1 if cond["op"] == ">" else 0))
-
-    for card in page.cards:
-        for eff in card.effects:
-            walk(eff.get("cond"))
-    return max(gates, default=0)
+    """這一頁要發動效果，最少需要多少心之力（取左右兩卡門檻裡高的那個）。"""
+    return max(heart_gate(c.effects) for c in page.cards)
 
 
 def test_preset_deck_pages_are_affordable_when_they_arrive():

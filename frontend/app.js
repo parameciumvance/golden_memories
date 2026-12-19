@@ -15,6 +15,7 @@ const api = (path, opts) => fetch(path, opts).then(async (r) => {
 const PLAYER = 0, OPP = 1;
 let CARDS = {};  // 卡號 → 卡面資料（/api/meta 提供，公開遊戲資料）
 let HAS_ART = true;  // 卡圖是否安裝；沒有時頭像退回文字圓片
+let META = null;     // /api/meta 整份（牌組編輯器要角色、能力與組牌位置資訊）
 
 const state = {
   matchId: null,
@@ -41,12 +42,21 @@ function pageFromNumbers(nums, atk, consecutive) {
 // ---------- 開始畫面 ----------
 
 async function loadMeta() {
-  const meta = await api("/api/meta");
-  CARDS = meta.cards || {};
-  $("version").textContent = "v: " + meta.version;
-  for (const sel of [$("your-deck"), $("ai-deck")]) {
+  META = await api("/api/meta");
+  CARDS = META.cards || {};
+  $("version").textContent = "v: " + META.version;
+  fillDeckSelects();
+  HAS_ART = !!META.assets_installed;
+  $("start-hint").textContent = HAS_ART ? "" : "（未安裝卡圖，將以卡面文字呈現）";
+}
+
+/* 牌組選單：預設牌組 + 這台瀏覽器裡的自訂牌組（值為 `custom:<id>`）。
+   AI 那一欄只給預設——對手由伺服器載入，自訂牌組不在伺服器上。 */
+function fillDeckSelects() {
+  const keep = { you: $("your-deck").value, ai: $("ai-deck").value };
+  for (const [sel, withCustom] of [[$("your-deck"), true], [$("ai-deck"), false]]) {
     sel.innerHTML = "";
-    for (const d of meta.decks) {
+    for (const d of META.decks) {
       const o = document.createElement("option");
       o.value = d.id;
       const chname = d.character ? `${d.character.name}・` : "";
@@ -54,10 +64,28 @@ async function loadMeta() {
       if (d.skills?.length) o.title = d.skills.map((sk) => `${sk.name}：${sk.text}`).join("\n");
       sel.appendChild(o);
     }
+    if (!withCustom) continue;
+    const mine = customDecks();
+    for (const id of Object.keys(mine)) {
+      const spec = mine[id];
+      const o = document.createElement("option");
+      o.value = "custom:" + id;
+      o.textContent = `${spec.name}（自訂 · ${charOf(spec.character)?.name || spec.character}）`;
+      sel.appendChild(o);
+    }
   }
-  if (meta.decks.length > 1) $("ai-deck").selectedIndex = 1;
-  HAS_ART = !!meta.assets_installed;
-  $("start-hint").textContent = HAS_ART ? "" : "（未安裝卡圖，將以卡面文字呈現）";
+  if (keep.you) $("your-deck").value = keep.you;
+  if (keep.ai) $("ai-deck").value = keep.ai;
+  else if (META.decks.length > 1) $("ai-deck").selectedIndex = 1;
+  if (!$("your-deck").value) $("your-deck").selectedIndex = 0;
+  syncEditBtn();
+}
+
+/* 編輯鈕一直都能按：選預設牌組時是「以它為底複製一份來改」（預設牌組本身不動），
+   選自訂牌組時才是真的編輯它。按鈕上要寫清楚待會會發生哪一件事。 */
+function syncEditBtn() {
+  const mine = $("your-deck").value.startsWith("custom:");
+  $("edit-btn").textContent = mine ? "編輯這副牌組" : "以這副為底編輯";
 }
 
 async function startMatch() {
@@ -66,7 +94,7 @@ async function startMatch() {
     const data = await api("/api/new", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ deck: $("your-deck").value, opponent_deck: $("ai-deck").value }),
+      body: JSON.stringify(matchBody()),
     });
     state.matchId = data.match_id;
     state.maxHp = [data.snapshot.you.hp, data.snapshot.opponent.hp];
@@ -79,6 +107,22 @@ async function startMatch() {
   } catch (e) {
     $("start-hint").textContent = "開局失敗：" + e.message;
   }
+}
+
+/* 自訂牌組不在伺服器上，所以開局時整副隨請求送過去（deck_spec）。
+   引擎照樣會驗一次——規則權威在引擎，編輯器的即時檢查只是回饋。 */
+function matchBody() {
+  const v = $("your-deck").value;
+  const body = { opponent_deck: $("ai-deck").value };
+  if (v.startsWith("custom:")) {
+    const spec = customDecks()[v.slice(7)];
+    if (!spec) throw new Error("找不到這副自訂牌組");
+    body.deck_spec = { name: spec.name, character: spec.character,
+                       skills: spec.skills, pages: spec.pages };
+  } else {
+    body.deck = v;
+  }
+  return body;
 }
 
 // ---------- 卡片 / 頁面渲染 ----------
@@ -723,6 +767,331 @@ function showResult(snap) {
   $("result").classList.remove("hidden");
 }
 
+// ---------- 牌組編輯器 ----------
+/* 自訂牌組存在 localStorage：這個復刻沒有帳號系統，存伺服器就得先有帳號。
+   代價是換裝置就沒了，所以留了一條匯出／匯入的路（見 #deckio）。 */
+const STORE = "golden.decks.v1";
+let draft = null;        // 目前編輯中的牌組 {id, name, character, skills, pages}
+let pickFor = null;      // 選卡面板正在填哪一格 {index, side}
+let validateTimer = null;
+
+function customDecks() {
+  try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch { return {}; }
+}
+function putDeck(spec) {
+  const all = customDecks();
+  all[spec.id] = spec;
+  localStorage.setItem(STORE, JSON.stringify(all));
+}
+function dropDeck(id) {
+  const all = customDecks();
+  delete all[id];
+  localStorage.setItem(STORE, JSON.stringify(all));
+}
+const charOf = (id) => (META?.characters || []).find((c) => c.id === id);
+const lockSlot = (lock) => (lock ? META.page_lock_slots[lock] : undefined);
+const slotLock = (i) =>
+  Object.keys(META.page_lock_slots).find((k) => META.page_lock_slots[k] === i) || null;
+
+function blankDraft(character) {
+  const ch = charOf(character) || META.characters[0];
+  return {
+    id: "d" + Date.now().toString(36),
+    name: `我的${ch.name}`,
+    character: ch.id,
+    skills: [],
+    pages: Array.from({ length: META.deck_pages }, () => [null, null]),
+  };
+}
+
+function openBuilder(spec) {
+  draft = JSON.parse(JSON.stringify(spec));
+  $("start").classList.add("hidden");
+  $("builder").classList.remove("hidden");
+  renderBuilder();
+  runValidate();
+}
+
+function closeBuilder() {
+  $("builder").classList.add("hidden");
+  $("start").classList.remove("hidden");
+  fillDeckSelects();
+}
+
+function renderBuilder() {
+  $("bd-name").value = draft.name;
+  const csel = $("bd-char");
+  csel.innerHTML = "";
+  for (const ch of META.characters) {
+    const o = document.createElement("option");
+    o.value = ch.id;
+    o.textContent = `${ch.name}（HP ${ch.base_hp}・搭檔 ${ch.partner || "—"}）`;
+    csel.appendChild(o);
+  }
+  csel.value = draft.character;
+  renderSkillSelects();
+  renderSlots();
+  $("bd-delete").style.display = customDecks()[draft.id] ? "" : "none";
+}
+
+/* 每側至多一個能力，且只能是這個角色的、已實作的。未實作的照樣列出來但停用——
+   讓人知道原作有這個能力、只是這裡還沒做，而不是憑空消失。 */
+function renderSkillSelects() {
+  const ch = charOf(draft.character);
+  for (const side of ["mamodo", "partner"]) {
+    const sel = $("bd-skill-" + side);
+    sel.innerHTML = "";
+    const none = document.createElement("option");
+    none.value = "";
+    none.textContent = "（不掛）";
+    sel.appendChild(none);
+    for (const sk of ch.skills.filter((s) => s.side === side)) {
+      const o = document.createElement("option");
+      o.value = sk.name_ja;
+      o.textContent = sk.name + (sk.implemented ? "" : "（尚未實作）");
+      o.disabled = !sk.implemented;
+      o.title = sk.implemented ? sk.text : sk.unimplemented || "";
+      sel.appendChild(o);
+    }
+    const mine = draft.skills.find((n) => ch.skills.some((s) => s.name_ja === n && s.side === side));
+    sel.value = mine || "";
+  }
+}
+
+function renderSlots() {
+  const box = $("bd-slots");
+  box.innerHTML = "";
+  draft.pages.forEach((pair, i) => {
+    const slot = document.createElement("div");
+    slot.className = "bd-slot";
+    const lock = slotLock(i);
+    const head = document.createElement("div");
+    head.className = "bd-slot-head";
+    head.innerHTML = `<span>第 ${i + 1} 對頁</span>`
+      + `<span class="bd-round">第 ${META.draw_rounds[i]} 回合抽到</span>`
+      + (lock ? `<span class="bd-lock">${lock}</span>` : "");
+    slot.appendChild(head);
+    const row = document.createElement("div");
+    row.className = "bd-pair";
+    for (const [k, side] of [[0, "L"], [1, "R"]]) {
+      const c = pair[k] ? CARDS[pair[k]] : null;
+      const cell = document.createElement("div");
+      cell.className = "bd-cell" + (c ? "" : " empty");
+      if (c) {
+        cell.appendChild(cardEl(c, { mini: true }));
+        const x = document.createElement("button");
+        x.className = "bd-clear";
+        x.textContent = "✕";
+        x.title = "清空這張";
+        x.onclick = (e) => { e.stopPropagation(); draft.pages[i][k] = null; renderSlots(); runValidate(); };
+        cell.appendChild(x);
+      } else {
+        cell.textContent = side === "L" ? "左頁（L）" : "右頁（R）";
+      }
+      cell.onclick = () => openPicker(i, k);
+      row.appendChild(cell);
+    }
+    slot.appendChild(row);
+    const foot = document.createElement("div");
+    foot.className = "bd-foot";
+    const [l, r] = pair.map((n) => (n ? CARDS[n] : null));
+    if (l && r) {
+      const consecutive = isConsecutive(l.number, r.number);
+      foot.textContent = `攻 ${l.atk + r.atk + (consecutive ? 2 : 0)}`
+        + (consecutive ? "（連号 +2）" : "");
+      if (l.color !== r.color) foot.textContent += "　⚠ 左右不同色";
+      /* 心之力每回合 +1，所以第 r 回合手上大約就是 r 點。門檻比抽到的回合高，
+         這一頁抽到時還付不起——組牌時最容易犯、而且規則不會擋的錯。只提醒，不阻止：
+         牌組裡的心之力加成可能補得上，那是玩家自己的盤算。 */
+      const gate = Math.max(l.heart_gate || 0, r.heart_gate || 0);
+      if (gate > META.draw_rounds[i] + heartBoostBefore(i)) {
+        const warn = document.createElement("div");
+        warn.className = "bd-warn";
+        warn.textContent = `⚠ 要心之力 ${gate}，第 ${META.draw_rounds[i]} 回合才抽到`
+          + (heartBoostBefore(i) ? `（前面的頁只補得了 +${heartBoostBefore(i)}）` : "");
+        foot.appendChild(warn);
+      }
+    } else {
+      foot.textContent = "—";
+    }
+    slot.appendChild(foot);
+    box.appendChild(slot);
+  });
+}
+
+/* 排在第 index 對頁之前、那些頁固定加給自己的心之力總和。
+   心之力每回合 +1 常常差一截，牌組裡的加成補不補得上是組牌的一部分——
+   補得上就不該跳警告（預設牌組的 legend 就是這樣過關的）。 */
+function heartBoostBefore(index) {
+  let sum = 0;
+  draft.pages.forEach((pair, j) => {
+    if (META.draw_rounds[j] >= META.draw_rounds[index]) return;
+    for (const n of pair) if (n && CARDS[n]) sum += CARDS[n].heart_gain || 0;
+  });
+  return sum;
+}
+
+function isConsecutive(a, b) {
+  const m = (x) => x.match(/^(\d+)-(\d+)([LR])$/);
+  const [ma, mb] = [m(a), m(b)];
+  if (!ma || !mb) return false;
+  return ma[1] === mb[1] && ma[3] === "L" && mb[3] === "R"
+    && parseInt(mb[2], 10) === parseInt(ma[2], 10) + 1;
+}
+
+/* 這張卡放得進這一格嗎？回傳 null＝放得進，否則回傳擋下來的理由。
+   理由要講得出口：編輯器擋人的時候要說為什麼，不是把卡藏起來。 */
+function whyNot(card, index, k) {
+  const ch = charOf(draft.character);
+  if (card.side !== (k === 0 ? "L" : "R")) return "左右位置不符";
+  if (!card.implemented) return "效果尚未實作，不能進牌組";
+  if (card.exclusive && card.character_ja !== ch.name_ja) {
+    return `${card.character} 的專用卡`;
+  }
+  const other = draft.pages[index][1 - k];
+  if (other && CARDS[other] && CARDS[other].color !== card.color) return "與同頁另一張不同色";
+  if (card.page_lock) {
+    const want = lockSlot(card.page_lock);
+    if (want !== index) return `指定頁面 ${card.page_lock}，須放第 ${want + 1} 對頁`;
+  }
+  if (other && CARDS[other]?.page_lock && CARDS[other].page_lock !== card.page_lock
+      && card.page_lock) {
+    return `與同頁另一張的指定頁面衝突（${CARDS[other].page_lock}）`;
+  }
+  return null;
+}
+
+function openPicker(index, k) {
+  pickFor = { index, k };
+  const lock = slotLock(index);
+  $("picker-title").textContent =
+    `第 ${index + 1} 對頁 · ${k === 0 ? "左頁（L）" : "右頁（R）"}`
+    + `　第 ${META.draw_rounds[index]} 回合抽到` + (lock ? `　指定頁面 ${lock}` : "");
+  $("picker-q").value = "";
+  $("picker").classList.remove("hidden");
+  renderPicker();
+  $("picker-q").focus();
+}
+
+function renderPicker() {
+  const { index, k } = pickFor;
+  const q = $("picker-q").value.trim().toLowerCase();
+  const onlyLegal = $("picker-legal").checked;
+  const used = new Set(draft.pages.flat().filter(Boolean));
+  const list = $("picker-list");
+  list.innerHTML = "";
+  let shown = 0;
+  for (const c of Object.values(CARDS)) {
+    if (c.side !== (k === 0 ? "L" : "R")) continue;
+    if (q && ![c.number, c.name, c.name_ja, c.effect, c.effect_ja]
+        .some((t) => (t || "").toLowerCase().includes(q))) continue;
+    const no = whyNot(c, index, k);
+    if (onlyLegal && no) continue;
+    const item = document.createElement("div");
+    item.className = "pick-item" + (no ? " bad" : "");
+    item.appendChild(cardEl(c, { mini: true }));
+    const tag = document.createElement("div");
+    tag.className = "pick-tag";
+    const late = (c.heart_gate || 0) > META.draw_rounds[index] + heartBoostBefore(index);
+    tag.textContent = no ? no
+      : late ? `⚠ 要心之力 ${c.heart_gate}`
+      : (used.has(c.number) ? "已在這副牌組裡" : "");
+    if (!no && late) tag.classList.add("warn");
+    item.appendChild(tag);
+    if (!no) {
+      item.onclick = () => {
+        draft.pages[index][k] = c.number;
+        $("picker").classList.add("hidden");
+        renderSlots();
+        runValidate();
+      };
+    }
+    list.appendChild(item);
+    shown++;
+  }
+  $("picker-why").textContent = shown ? "" : "沒有符合的卡——把「只看放得進去的」取消就能看到全部與被擋下的理由。";
+}
+
+function draftSpec() {
+  return {
+    name: $("bd-name").value.trim() || "自訂牌組",
+    character: draft.character,
+    skills: draft.skills,
+    pages: draft.pages.map((p) => [p[0], p[1]]),
+  };
+}
+
+/* 驗證一律問伺服器：規則權威是引擎，前端自己再寫一份只會兩邊不一致。
+   組到一半（還有空格）就先在本地說「還有 N 張沒放」，不必打擾伺服器。 */
+function runValidate() {
+  clearTimeout(validateTimer);
+  const empty = draft.pages.flat().filter((x) => !x).length;
+  const msg = $("bd-msg");
+  if (empty) {
+    msg.className = "bd-msg todo";
+    msg.textContent = `還有 ${empty} 張沒放。`;
+    $("bd-hp").textContent = "";
+    $("bd-save").disabled = true;
+    return;
+  }
+  msg.className = "bd-msg";
+  msg.textContent = "檢查中…";
+  validateTimer = setTimeout(async () => {
+    try {
+      const r = await api("/api/deck/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(draftSpec()),
+      });
+      if (r.ok) {
+        msg.className = "bd-msg ok";
+        msg.textContent = "這副牌組合法，可以存檔開打。";
+        $("bd-hp").textContent = `HP ${r.hp}`;
+        $("bd-save").disabled = false;
+      } else {
+        msg.className = "bd-msg bad";
+        msg.textContent = r.errors.join("／");
+        $("bd-hp").textContent = "";
+        $("bd-save").disabled = true;
+      }
+    } catch (e) {
+      msg.className = "bd-msg bad";
+      msg.textContent = "檢查失敗：" + e.message;
+    }
+  }, 180);
+}
+
+function syncSkills() {
+  const picked = [$("bd-skill-mamodo").value, $("bd-skill-partner").value].filter(Boolean);
+  draft.skills = picked;
+}
+
+function openDeckIo() {
+  $("io-text").value = JSON.stringify(Object.values(customDecks()), null, 2);
+  $("io-msg").textContent = "";
+  $("deckio").classList.remove("hidden");
+}
+
+function importDecks() {
+  let data;
+  try {
+    data = JSON.parse($("io-text").value);
+  } catch (e) {
+    $("io-msg").textContent = "這段文字不是合法的 JSON：" + e.message;
+    return;
+  }
+  const list = Array.isArray(data) ? data : [data];
+  let n = 0;
+  for (const spec of list) {
+    if (!spec || !spec.character || !Array.isArray(spec.pages)) continue;
+    putDeck({ id: spec.id || "d" + Date.now().toString(36) + n, name: spec.name || "匯入的牌組",
+              character: spec.character, skills: spec.skills || [], pages: spec.pages });
+    n++;
+  }
+  $("io-msg").textContent = n ? `匯入了 ${n} 副。` : "沒有讀到任何牌組。";
+  fillDeckSelects();
+}
+
 // ---------- 綁定 ----------
 
 $("start-btn").onclick = startMatch;
@@ -734,9 +1103,74 @@ $("again-btn").onclick = () => {
   $("log").innerHTML = "";
 };
 $("detail-close").onclick = hideCardDetail;
+
+$("new-deck-btn").onclick = () => openBuilder(blankDraft($("your-deck").value.startsWith("custom:")
+  ? customDecks()[$("your-deck").value.slice(7)]?.character : $("your-deck").value));
+$("edit-btn").onclick = () => {
+  const v = $("your-deck").value;
+  if (v.startsWith("custom:")) { openBuilder(customDecks()[v.slice(7)]); return; }
+  // 選的是預設牌組 → 以它為底複製一份來改（預設牌組本身不動）
+  copyPreset(v);
+};
+$("your-deck").onchange = syncEditBtn;
+$("bd-back").onclick = closeBuilder;
+$("bd-name").oninput = () => { draft.name = $("bd-name").value; };
+$("bd-char").onchange = () => {
+  const keep = draft.pages.map((pair) => pair.map((n) => {
+    const c = n ? CARDS[n] : null;
+    return c && c.exclusive && c.character_ja !== charOf($("bd-char").value).name_ja ? null : n;
+  }));
+  draft.character = $("bd-char").value;
+  draft.pages = keep;        // 換角色只清掉「別人的專用卡」，通用卡留著
+  draft.skills = [];
+  renderBuilder();
+  runValidate();
+};
+$("bd-skill-mamodo").onchange = $("bd-skill-partner").onchange = () => { syncSkills(); runValidate(); };
+$("bd-save").onclick = () => {
+  const spec = { id: draft.id, ...draftSpec() };
+  putDeck(spec);
+  draft = JSON.parse(JSON.stringify(spec));
+  $("bd-msg").className = "bd-msg ok";
+  $("bd-msg").textContent = "已存到這台瀏覽器。";
+  $("bd-delete").style.display = "";
+  fillDeckSelects();
+  $("your-deck").value = "custom:" + spec.id;
+};
+$("bd-delete").onclick = () => {
+  dropDeck(draft.id);
+  closeBuilder();
+};
+$("bd-copy").onclick = () => copyPreset($("bd-char").value);
+$("bd-io").onclick = openDeckIo;
+$("io-close").onclick = () => $("deckio").classList.add("hidden");
+$("io-import").onclick = importDecks;
+$("picker-close").onclick = () => $("picker").classList.add("hidden");
+$("picker").onclick = (e) => { if (e.target === $("picker")) $("picker").classList.add("hidden"); };
+$("picker-q").oninput = renderPicker;
+$("picker-legal").onchange = renderPicker;
+
+/* 以預設牌組為底複製一份：空白起手要擺 24 張，門檻太高；
+   從一副跑得動的牌組改起比較像原作的「編成」。預設牌組本身不動。 */
+async function copyPreset(deckId) {
+  const id = META.decks.some((d) => d.id === deckId) ? deckId
+    : (META.decks.find((d) => d.character?.id === deckId)?.id || META.decks[0].id);
+  try {
+    const d = await api("/api/deck/" + encodeURIComponent(id));
+    openBuilder({ id: "d" + Date.now().toString(36), name: d.name + "（複製）",
+                  character: d.character, skills: d.skills, pages: d.pages });
+  } catch (e) {
+    $("start-hint").textContent = "複製失敗：" + e.message;
+  }
+}
 $("card-detail").onclick = (e) => { if (e.target === $("card-detail")) hideCardDetail(); };
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { hideCardDetail(); return; }
+  if (e.key === "Escape") {
+    hideCardDetail();
+    $("picker").classList.add("hidden");
+    $("deckio").classList.add("hidden");
+    return;
+  }
   if (state.playing) return;
   const snap = state.snapshot;
   if (!snap || !snap.awaiting_you) return;

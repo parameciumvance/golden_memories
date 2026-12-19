@@ -101,6 +101,51 @@ def stat_value(game: Game, actor: int, stat: str, of: str = "self") -> int:
     return _stat_at(game, _targets(game, actor, of)[0], stat)
 
 
+def heart_gate(effects) -> int:
+    """這組效果要發動，最少需要自己的心之力幾點（條件裡最高的那個門檻；沒有則 0）。
+
+    心之力每回合開始 +1，所以這個數字約等於「最早第幾回合才用得出來」。
+    組牌時有用：不洗牌依序抽，位置決定抽到的回合，門檻比回合高的頁放在前面等於白放。
+    只看自己的心之力——`of: opponent` 的門檻由對手決定，組牌時算不出來。
+    """
+    gates: list[int] = []
+
+    def walk(cond):
+        if not cond:
+            return
+        for key in ("all", "any"):
+            for sub in cond.get(key, []):
+                walk(sub)
+        if (cond.get("stat") == "heart" and cond.get("of", "self") == "self"
+                and cond.get("op") in (">=", ">") and isinstance(cond.get("value"), int)):
+            gates.append(cond["value"] + (1 if cond["op"] == ">" else 0))
+
+    for eff in effects or ():
+        walk(eff.get("cond"))
+    return max(gates, default=0)
+
+
+def heart_gain(effects) -> int:
+    """這組效果固定會替自己加多少心之力（抓不準的不算）。
+
+    `perN` 換算出來的量要看當下盤面，`heart` 的 mul／set 也不是加法，一律不計——
+    這個數字是給組牌介面用的保守下限：「排在高門檻那頁前面的加成，至少有這麼多」。
+    """
+    total = 0
+
+    def walk(actions):
+        nonlocal total
+        for act in actions or ():
+            if (act.get("type") == "heart" and act.get("op") == "add"
+                    and act.get("of", "self") in ("self", "both")
+                    and isinstance(act.get("value"), int) and act["value"] > 0):
+                total += act["value"]
+            walk(act.get("do"))          # when／scheduleNextRound 包著的動作
+    for eff in effects or ():
+        walk(eff.get("do"))
+    return total
+
+
 def page_attributes(page) -> set[str]:
     """一個見開き算哪些屬性：左右兩卡的屬性集合（None 不算）。
 

@@ -14,13 +14,15 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from ..engine.deck import DeckError, load_deck, validate_deck
+from ..engine.deck import (CANDIDATES_PER_ROUND, DECK_PAGES, DeckError, deck_from_pairs,
+                          draw_round_of, load_deck, required_index_for, validate_deck)
 from ..engine.engine import IllegalCommand, legal_picks, new_game, submit_pick
 from ..engine.state import GAME_OVER
 from .. import npc
 from ..paths import frontend_dir, resolve_assets
 from ..version import app_version
-from .views import catalog, character_view, skill_view, snapshot
+from .views import (catalog, character_full_view, character_view, skill_view,
+                    snapshot)
 
 mimetypes.add_type("image/webp", ".webp")
 
@@ -41,10 +43,25 @@ PLAYER = 0
 AI = 1
 
 
+class DeckSpec(BaseModel):
+    """自組牌組：角色 id、兩側能力的日文名、12 對頁的卡號。
+
+    伺服器不存它——沒有帳號系統，自訂牌組留在瀏覽器（見 TODO §3）。
+    每次開局隨請求送上來，引擎照樣跑一次 `validate_deck`：規則權威在引擎，
+    前端的檢查只是為了即時回饋，不是把關。
+    """
+    name: str = "自訂牌組"
+    character: str
+    skills: list[str] = []
+    pages: list[list[str]]
+
+
 class NewMatch(BaseModel):
     deck: str = "gash"
     opponent_deck: str = "tio"
     seed: int | None = None
+    # 有 deck_spec 時取代 `deck`（玩家側）；對手側維持預設牌組。
+    deck_spec: DeckSpec | None = None
 
 
 class Pick(BaseModel):
@@ -69,6 +86,13 @@ def meta():
     return {
         "version": app_version(),
         "decks": _deck_list(),
+        # 全角色與它們兩側的能力：牌組編輯器要據此讓人選角色、選能力
+        "characters": _character_list(),
+        "deck_pages": DECK_PAGES,
+        # 組牌用的位置資訊：每個對頁位置在第幾回合抽到、以及各指定頁面標記該放哪一格。
+        # 由引擎算給前端，介面不自己推——推錯了只會讓人組出一副開局才被擋下的牌。
+        "draw_rounds": [draw_round_of(i) for i in range(DECK_PAGES)],
+        "page_lock_slots": _page_lock_slots(),
         "assets_installed": resolve_assets().installed,
         "cards": catalog(),
         # 自訂規則數值一併送出：会心率／倍率／回避率是本專案編的，不是原作數值，
@@ -87,6 +111,23 @@ def _house_rules() -> dict:
         "invented": True,
         "note": "会心率、倍率、回避率是本專案自訂的數值，不是原作數值（原作已停服，查不到）",
     }
+
+
+def _page_lock_slots() -> dict:
+    """卡池裡出現過的指定頁面標記 → 它該放的對頁位置（0-based）。"""
+    from ..engine.cards import card_db
+    locks = {c.page_lock for c in card_db().values() if c.page_lock}
+    out = {}
+    for lock in sorted(locks):
+        idx = required_index_for(lock)
+        if idx is not None and 0 <= idx < DECK_PAGES:
+            out[lock] = idx
+    return out
+
+
+def _character_list() -> list[dict]:
+    from ..engine.characters import character_db
+    return [character_full_view(ch) for ch in character_db().values()]
 
 
 def _deck_list() -> list[dict]:
@@ -108,10 +149,48 @@ def _deck_list() -> list[dict]:
     return out
 
 
+def _build_spec(spec: DeckSpec):
+    """把自組牌組的規格變成 Deck；卡號或角色不存在時以 DeckError 回報。"""
+    if len(spec.pages) != DECK_PAGES:
+        raise DeckError(f"牌組須固定 {DECK_PAGES} 對頁，收到 {len(spec.pages)} 頁")
+    for pair in spec.pages:
+        if len(pair) != 2:
+            raise DeckError(f"每一對頁須恰為兩張卡（左 L 右 R），收到 {pair}")
+    return deck_from_pairs(spec.name, [list(p) for p in spec.pages],
+                           spec.character, None, tuple(spec.skills))
+
+
+@app.get("/api/deck/{name}")
+def api_deck(name: str):
+    """預設牌組的完整組成，格式與 DeckSpec 相同——編輯器以它為底複製一份來改。"""
+    try:
+        d = load_deck(name)
+    except (DeckError, OSError, KeyError) as e:
+        raise HTTPException(status_code=404, detail=f"找不到牌組 {name}：{e}")
+    return {
+        "id": name,
+        "name": d.name,
+        "character": d.character.id,
+        "skills": [s.name_ja for s in d.skills],
+        "pages": [[p.left.number, p.right.number] for p in d.pages],
+    }
+
+
+@app.post("/api/deck/validate")
+def api_validate_deck(spec: DeckSpec):
+    """組牌驗證：回傳錯誤清單（空＝合法）。編輯器邊組邊問，不必先開局才知道。"""
+    try:
+        deck = _build_spec(spec)
+    except (DeckError, KeyError) as e:
+        return {"ok": False, "errors": [str(e)], "hp": None}
+    errs = validate_deck(deck)
+    return {"ok": not errs, "errors": errs, "hp": deck.base_hp if not errs else None}
+
+
 @app.post("/api/new")
 def api_new(body: NewMatch):
     try:
-        d0 = load_deck(body.deck)
+        d0 = _build_spec(body.deck_spec) if body.deck_spec else load_deck(body.deck)
         d1 = load_deck(body.opponent_deck)
     except (DeckError, OSError, KeyError) as e:
         raise HTTPException(status_code=400, detail=f"牌組載入失敗：{e}")

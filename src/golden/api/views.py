@@ -9,6 +9,7 @@ import json
 from functools import lru_cache
 
 from ..engine.deck import Page
+from ..engine.effects import heart_gain, heart_gate
 from ..engine.engine import legal_picks
 from ..engine.state import GAME_OVER, Game
 from ..paths import data_dir
@@ -52,6 +53,19 @@ def skill_table() -> dict:
     return _i18n().get("_skills", {})
 
 
+def character_full_view(ch) -> dict:
+    """角色 + 它兩側的所有能力（供牌組編輯器挑角色與能力）。
+
+    未實作的能力照樣送出去，但標著 `implemented: false`——介面要能說明
+    「這個能力還不能掛」，而不是讓它憑空消失、讓人以為原作沒有。
+    """
+    return {
+        **character_view(ch),
+        "skills": [{**skill_view(s), "implemented": s.implemented,
+                    "unimplemented": s.unimplemented} for s in ch.skills],
+    }
+
+
 def skill_view(skill) -> dict:
     """角色能力（供牌組選單與對戰畫面顯示）。`text_ja` 為權威原文。"""
     tr = skill_table().get(skill.name_ja, {})
@@ -88,6 +102,19 @@ def card_view(card) -> dict:
         "effect": tr.get("effect") or card.effect_ja,
         "effect_icon": card.effect_icon,   # "set" 等；前端據此把 SET 的效果與條件分行
         "image": f"/assets/cards/{card.number}.jpg",
+        # 以下四個欄位是組牌要用的（牌組編輯器）：左右位置、專用卡的歸屬角色、
+        # 指定頁面、效果是否已實作。都是公開遊戲資料，不含任何一方的隱藏資訊。
+        "side": card.side,
+        "character_ja": card.character,
+        "character": character_table().get(card.character) or card.character,
+        "page_lock": card.page_lock,
+        "implemented": card.implemented,
+        # 這張卡的效果最少要幾點心之力才發動（0＝無條件）。編輯器據此提醒
+        # 「這頁抽到時還付不起」——心之力每回合 +1，位置決定抽到的回合。
+        "heart_gate": heart_gate(card.effects),
+        # 這張卡固定加給自己的心之力（保守下限，變動量的不算）。
+        # 編輯器拿它判斷「排在前面的頁補不補得上後面那頁的門檻」。
+        "heart_gain": heart_gain(card.effects),
     }
 
 

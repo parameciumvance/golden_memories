@@ -5,6 +5,8 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from golden.api.app import app
+from golden.engine.characters import character_db
+from golden.engine.deck import DECK_PAGES
 
 client = TestClient(app)
 
@@ -92,3 +94,83 @@ def test_meta_says_the_crit_numbers_are_invented():
     assert "自訂" in r["note"] and "不是原作數值" in r["note"]
     assert set(r) >= {"crit_base_rate_percent", "crit_damage_percent",
                       "evasion_base_rate_percent"}
+
+
+# ---- 牌組編輯器用的端點（自訂牌組不存伺服器，隨開局請求送上來）----
+
+def test_meta_carries_what_the_builder_needs():
+    """`/api/meta` SHALL 帶出角色與其兩側能力、對頁位置與指定頁面的格位。
+
+    編輯器不自己推這些：推錯了只會讓人組出一副開局才被擋下的牌。
+    """
+    meta = client.get("/api/meta").json()
+    assert meta["deck_pages"] == DECK_PAGES
+    assert len(meta["draw_rounds"]) == DECK_PAGES
+    assert meta["page_lock_slots"]["R6"] == 7 and meta["page_lock_slots"]["FR"] == DECK_PAGES - 1
+    chars = {c["id"]: c for c in meta["characters"]}
+    assert set(chars) == set(character_db())
+    for ch in chars.values():
+        assert ch["skills"], f"{ch['id']} 沒帶能力"
+        for sk in ch["skills"]:
+            assert {"name_ja", "side", "implemented"} <= set(sk)
+    card = meta["cards"]["01-019L"]
+    assert card["side"] == "L" and card["page_lock"] == "R6" and card["implemented"] is True
+    assert card["character_ja"] == "ブラゴ"
+
+
+def test_preset_deck_can_be_fetched_as_a_spec():
+    d = client.get("/api/deck/brago").json()
+    assert d["character"] == "brago" and len(d["pages"]) == DECK_PAGES
+    assert all(len(p) == 2 for p in d["pages"])
+    assert client.get("/api/deck/nope").status_code == 404
+    # 取回來的規格原樣送回驗證 SHALL 合法——編輯器就是以它為底複製一份來改
+    assert client.post("/api/deck/validate", json=d).json()["ok"] is True
+
+
+def test_validate_deck_reports_why_it_is_illegal():
+    spec = client.get("/api/deck/brago").json()
+    spec["pages"][0], spec["pages"][7] = spec["pages"][7], spec["pages"][0]
+    r = client.post("/api/deck/validate", json=spec).json()
+    assert r["ok"] is False and r["hp"] is None
+    assert any("指定頁面" in e for e in r["errors"])
+
+    short = client.get("/api/deck/brago").json()
+    short["pages"] = short["pages"][:5]
+    assert client.post("/api/deck/validate", json=short).json()["ok"] is False
+
+    unknown = client.get("/api/deck/brago").json()
+    unknown["pages"][0] = ["01-999L", "01-002R"]
+    r2 = client.post("/api/deck/validate", json=unknown).json()
+    assert r2["ok"] is False and any("找不到卡號" in e for e in r2["errors"])
+
+
+def test_match_can_start_from_a_custom_deck_spec():
+    """自訂牌組 SHALL 隨開局請求送上來即可對戰，且引擎 SHALL 照樣驗一次。"""
+    spec = client.get("/api/deck/tio").json()
+    spec["name"] = "我的牌組"
+    r = client.post("/api/new", json={"deck_spec": spec, "opponent_deck": "brago"})
+    assert r.status_code == 200
+    snap = r.json()["snapshot"]
+    assert snap["you"]["character"]["id"] == "tio" and snap["you"]["hp"] == 196
+
+    spec["pages"][0] = ["01-001L", "01-002R"]        # ガッシュ 的專用卡
+    bad = client.post("/api/new", json={"deck_spec": spec, "opponent_deck": "brago"})
+    assert bad.status_code == 400 and "專用卡" in bad.json()["detail"]
+
+
+def test_full_match_with_a_custom_deck_completes():
+    """自訂牌組 SHALL 能一路打完——開得了局不等於跑得完整場。"""
+    spec = client.get("/api/deck/wonrei").json()
+    spec["skills"] = []                      # 不掛能力也要能打
+    data = client.post("/api/new", json={"deck_spec": spec, "opponent_deck": "gash"}).json()
+    mid, snap = data["match_id"], data["snapshot"]
+    for _ in range(60):
+        if snap["over"]:
+            break
+        if snap["awaiting_you"]:
+            idx = snap["candidates"][0]["index"] if snap["candidates"] else None
+            snap = client.post(f"/api/pick/{mid}", json={"page": idx}).json()["snapshot"]
+        else:
+            snap = client.get(f"/api/state/{mid}").json()["snapshot"]
+    assert snap["over"] is True
+    assert snap["you"]["skills"] == []
