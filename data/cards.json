@@ -830,6 +830,26 @@
     "page_lock": null, "notes": "頭像是ココ。"
 },
   {
+    "number": "01-086R", "name_ja": "首絞めティオ", "color": "red", "atk": 8,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
+    "effect_ja": "SET：次のラウンド中 攻+15。受けた攻撃ダメージが5以下のとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "dmgTakenAttack", "op": "<=", "value": 5}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 15, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "卡面寫「次ラウンドの⚡+15」，與 01-180R 的「次のラウンド中 攻+15」同義，effect_ja 統一記成後者。"
+},
+  {
+    "number": "01-087L", "name_ja": "楽しい休日", "color": "red", "atk": 8,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
+    "effect_ja": "【前のラウンドに受けた攻撃ダメージが10以下のとき】心+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "prevDmgTakenAttack", "op": "<=", "value": 10, "of": "self"}, "do": [{"type": "heart", "op": "add", "value": 1, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "頭像是ココ。"
+},
+  {
     "number": "01-088R", "name_ja": "ティオのお弁当", "color": "red", "atk": 0,
     "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
     "effect_ja": "【前のラウンドに受けた攻撃ダメージが10以下のとき】♡+15。",
@@ -840,6 +860,16 @@
     ],
     "page_lock": null, "notes": null
   },
+  {
+    "number": "01-089L", "name_ja": "コンビネーションアタック", "color": "red", "atk": 7,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
+    "effect_ja": "【前のラウンドに受けた攻撃ダメージが5以下のとき】相手に直接ダメージ10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "prevDmgTakenAttack", "op": "<=", "value": 5, "of": "self"}, "do": [{"type": "directDamage", "value": 10, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "卡圖畫的是ガッシュ與ティオ，但星框頭像是ティオ，牌組歸屬照星框。"
+},
   {
     "number": "01-091L", "name_ja": "ヨポポの踊り", "color": "blue", "atk": 0,
     "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
