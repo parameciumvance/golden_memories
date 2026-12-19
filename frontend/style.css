@@ -228,22 +228,28 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .artwrap { position: relative; width: 100%; flex: 0 0 auto; }
 .artimg { display: block; width: 100%; }
 /* 蓋掉卡圖印的「金色化前」攻擊力。不補印正確值——原作場上的卡只畫合計攻擊力、
-   不畫單張（見 app.js 的 artWithOverlay）。沒有邊框：有邊框會看起來像個空的欄位，
-   無框的暗塊才讀作卡框被切掉一角。
-   29% 寬、15.5% 高是卡圖對齊後（tools/align_cards.py）量出來的數字框範圍，含一點餘裕；
-   180 張都裁成同一個卡框，所以這一組數字對全部卡圖通用。 */
+   不畫單張（見 app.js 的 artWithOverlay）。29% 寬、15.5% 高是卡圖對齊後
+   （tools/align_cards.py）量出來的數字框範圍；180 張做成接觸印樣驗過沒有漏字。
+
+   填法照那一角本來長什麼樣：把 180 張的該區取逐像素中位數來看，結構是
+   「靠卡片內側的一條斜鋼條 ＋ 另一半是暗底」——插圖視窗的上內角本來就被斜切掉。
+   所以不是整塊塗一個顏色，而是沿著那條斜邊鋪一塊灰三角，剩下補暗底。
+   L 卡數字印在右上（遮罩在右，鋼條在遮罩左下）、R 卡鏡像，故兩邊的斜向相反。 */
 .atkover { position: absolute; top: 0; width: 29%; height: 15.5%;
-  /* 色帶是從卡圖量來的：取遮罩外側緊鄰的那一欄（同一條卡框、但沒有數字），
-     180 張逐列取中位數。卡框在水平方向夠均勻，照抄它的垂直剖面就能接得上，
-     不會像一塊黑補丁。上面 59% 是卡框頂條，以下已是插圖，只能壓暗；
-     數字一路印到遮罩高度的 90%，故 92% 以後才淡出，讓下緣化進插圖裡。 */
-  background: linear-gradient(180deg,
-    rgb(96,95,82) 0%, rgb(203,204,198) 5%, rgb(234,235,230) 10%, rgb(228,229,224) 15%,
-    rgb(123,124,117) 20%, rgb(196,198,191) 24%, rgb(221,222,216) 29%, rgb(137,138,131) 34%,
-    rgb(213,214,208) 39%, rgb(206,208,202) 49%, rgb(207,209,203) 54%, rgb(66,66,64) 59%,
-    rgba(13,10,6,.96) 66%, rgba(13,10,6,.96) 92%, rgba(13,10,6,0) 100%); }
-.atkover.left  { left: 0;  border-radius: 0 0 8px 0; }
-.atkover.right { right: 0; border-radius: 0 0 0 8px; }
+  /* 下緣收邊：數字最深只到遮罩高的 90%，所以 90% 以下可以淡出，
+     免得灰塊在插圖上切出一條硬邊 */
+  -webkit-mask-image: linear-gradient(to bottom, #000 90%, transparent 100%);
+          mask-image: linear-gradient(to bottom, #000 90%, transparent 100%); }
+/* 色值是從中位數圖上取的：鋼條約 rgb(170..212)，暗側約 rgb(58..76)——是壓暗的卡框，
+   不是全黑，所以這裡最深只到 rgb(40)，塗成純黑就會變回一塊洞。 */
+.atkover.left  { left: 0;  border-radius: 0 0 8px 0;
+  background: linear-gradient(to top left,
+    rgb(166,167,161) 0 12%, rgb(205,206,200) 25%, rgb(158,159,153) 37%,
+    rgb(46,46,42) 41%, rgb(62,62,58) 45%, rgb(44,44,40) 100%); }
+.atkover.right { right: 0; border-radius: 0 0 0 8px;
+  background: linear-gradient(to top right,
+    rgb(166,167,161) 0 12%, rgb(205,206,200) 25%, rgb(158,159,153) 37%,
+    rgb(46,46,42) 41%, rgb(62,62,58) 45%, rgb(44,44,40) 100%); }
 .card.red .banner { background: var(--red); }
 .card.blue .banner { background: var(--blue); }
 .card .banner { flex: 0 0 auto; padding: 3px 5px; font-weight: 700; color: #fff; white-space: nowrap;
