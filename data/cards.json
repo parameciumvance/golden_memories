@@ -660,6 +660,46 @@
     "page_lock": null, "notes": "效果未實作，缺兩樣：單回合的幸運狀態（見 TODO 1.10），以及 SET 的「經過 1 回合才發動」條件（見 TODO 1.11）。"
 },
   {
+    "number": "01-069L", "name_ja": "ポルク", "color": "blue", "atk": 2,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "幸運：盾+10。不運：自分に直接ダメージ3。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "luck", "lucky": [{"type": "shield", "value": 10, "of": "self"}], "unlucky": [{"type": "directDamage", "value": 3, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "頭像是フォルゴレ。"
+},
+  {
+    "number": "01-070R", "name_ja": "ポルク", "color": "blue", "atk": 6,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "幸運：相手の攻-6。不運：自分に直接ダメージ3。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "luck", "lucky": [{"type": "atk", "op": "add", "value": -6, "of": "opponent"}], "unlucky": [{"type": "directDamage", "value": 3, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-071L", "name_ja": "ポルク", "color": "blue", "atk": 6,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "幸運：心1につき攻+1。不運：自分に直接ダメージ3。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "luck", "lucky": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}], "unlucky": [{"type": "directDamage", "value": 3, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "頭像是フォルゴレ。"
+},
+  {
+    "number": "01-072R", "name_ja": "ポルク", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "幸運：相手に直接ダメージ15。不運：自分に直接ダメージ8。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "luck", "lucky": [{"type": "directDamage", "value": 15, "of": "opponent"}], "unlucky": [{"type": "directDamage", "value": 8, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
     "number": "01-073L", "name_ja": "マ・セシルド", "color": "blue", "atk": 0,
     "rarity": "legend", "exclusive": true, "character": "ティオ", "attribute": "守護",
     "effect_ja": "【心7以上のとき】心1につき盾+10。このラウンド中、30以下の直接ダメージを受けない。",
@@ -683,6 +723,26 @@
     ],
     "page_lock": null, "notes": "原卡 R6（暫不套用）。"
   },
+  {
+    "number": "01-075L", "name_ja": "仲間という希望", "color": "blue", "atk": 9,
+    "rarity": "sr", "exclusive": true, "character": "ティオ", "attribute": "守護",
+    "effect_ja": "【心5以上のとき】心1につき盾+3。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "shield", "value": 3, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "原卡 R6（暫不套用）。頭像是ココ（ティオ 的搭檔）。"
+},
+  {
+    "number": "01-076R", "name_ja": "頼もしい仲間", "color": "blue", "atk": 6,
+    "rarity": "sr", "exclusive": true, "character": "ティオ", "attribute": "守護",
+    "effect_ja": "【心5以上のとき】盾+20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "shield", "value": 20, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "原卡 R6（暫不套用）。"
+},
   {
     "number": "01-088R", "name_ja": "ティオのお弁当", "color": "red", "atk": 0,
     "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
