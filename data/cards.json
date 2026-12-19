@@ -444,6 +444,60 @@
     "page_lock": null, "notes": null
 },
   {
+    "number": "01-046R", "name_ja": "白王・虎爪", "color": "red", "atk": 5,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "攻4につき攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "perN", "stat": "atk", "n": 4, "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-047L", "name_ja": "一緒に王様に", "color": "blue", "atk": 4,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
+    "effect_ja": "【心3以上のとき】次のラウンド中 格闘見開きの攻+12。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "效果未實作：條件式排程加成，見 TODO 1.8。"
+},
+  {
+    "number": "01-048R", "name_ja": "私のうしろへ", "color": "blue", "atk": 8,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
+    "effect_ja": "【心3以上のとき】次のラウンド中 格闘見開きの攻+5。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "與 01-047L 成對（同句型、加成值不同）。效果未實作：見 TODO 1.8。"
+},
+  {
+    "number": "01-049L", "name_ja": "ガル・レドルク", "color": "red", "atk": 5,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "【心3以上のとき】攻3につき攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "perN", "stat": "atk", "n": 3, "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-050R", "name_ja": "ガル・レドルク", "color": "red", "atk": 9,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "【心3以上のとき】攻2につき相手の盾-1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "perN", "stat": "atk", "n": 2, "each": {"type": "shield", "value": -1, "of": "opponent"}}]}
+    ],
+    "page_lock": null, "notes": "削盾在使用效果階段發生，先攻方先削——這是教學3 明文的結算順序的必然結果（design Resolved）。"
+},
+  {
+    "number": "01-051L", "name_ja": "リィエンの依頼", "color": "blue", "atk": 4,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
+    "effect_ja": "次のラウンド中 格闘見開きの攻+7。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "效果未實作：條件式排程加成，見 TODO 1.8。"
+},
+  {
     "number": "01-055L", "name_ja": "遅れてきた英雄", "color": "red", "atk": 19,
     "rarity": "legend", "exclusive": true, "character": "キャンチョメ", "attribute": null,
     "effect_ja": "【心7以上のとき】このバトル中 常に幸運状態になる。",
