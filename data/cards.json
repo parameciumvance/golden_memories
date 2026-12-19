@@ -498,6 +498,32 @@
     "page_lock": null, "notes": "效果未實作：條件式排程加成，見 TODO 1.8。"
 },
   {
+    "number": "01-052R", "name_ja": "ウォンレイの決意", "color": "blue", "atk": 10,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
+    "effect_ja": "効果なし。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-053L", "name_ja": "見い出した光", "color": "blue", "atk": 1,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
+    "effect_ja": "次のラウンド中 格闘見開きの攻+10。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "效果未實作：條件式排程加成，見 TODO 1.8。"
+},
+  {
+    "number": "01-054R", "name_ja": "再見！！", "color": "blue", "atk": 2,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
+    "effect_ja": "SET：♡+10。格闘見開きを使用すると発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "格闘"}, "do": [{"type": "heal", "value": 10, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "卡面的粉紅愛心是 HP（同 01-088R），藍色寶石才是心之力。"
+},
+  {
     "number": "01-055L", "name_ja": "遅れてきた英雄", "color": "red", "atk": 19,
     "rarity": "legend", "exclusive": true, "character": "キャンチョメ", "attribute": null,
     "effect_ja": "【心7以上のとき】このバトル中 常に幸運状態になる。",
