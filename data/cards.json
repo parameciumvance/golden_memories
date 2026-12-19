@@ -1468,6 +1468,62 @@
     "page_lock": null, "notes": "通用卡（圓框）。與 01-150R 同組，觸發屬性為幻惑。卡名是賈修替盆栽取的名字，姊妹專案沒有對照，取意譯「冒芽丸」（にょき＝冒出來的狀聲詞）。"
 },
   {
+    "number": "01-153R", "name_ja": "恵のお弁当", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：相手に直接ダメージ20。相手が雷見開きを使用したとき発動。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "雷", "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-150R〜01-152R 同組，觸發屬性為雷。"
+},
+  {
+    "number": "01-154L", "name_ja": "冷凍食品", "color": "blue", "atk": 3,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【先攻のとき】このラウンド中 相手の効果で心は下がらない。心1につき 次のラウンド中 攻+1。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作，卡在兩個機制：cond 判不了先攻（TODO 1.12），以及沒有「這回合不准扣我的心之力」這種封鎖狀態（TODO 1.15 的同族）。後半的 perN 排程加攻本身做得到，但與前半同屬一個條件，拆不開。"
+},
+  {
+    "number": "01-155L", "name_ja": "洋ナシちゃん", "color": "red", "atk": 1,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "編成された金色メモリー2枚につき攻+1。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：perN 的基數要數「自己牌組裡金色化的卡有幾張」，現行 perN 只取 PlayerState 上的欄位（同 01-095L，見 TODO 1.9）。本作全卡固定金色化，現在恆為 24 張、等同攻+12，但不寫死——那會把現行設定烤進資料。"
+},
+  {
+    "number": "01-156R", "name_ja": "ティーナ", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：相手に直接ダメージ20。相手が守護見開きを使用したとき発動。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "守護", "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-150R〜01-153R 同組，觸發屬性為守護，這組共五張。中譯沿用姊妹專案的「緹娜」。"
+},
+  {
+    "number": "01-157L", "name_ja": "私も一人", "color": "red", "atk": 5,
+    "rarity": "c", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "心-1。次のラウンド中 攻+12。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "heart", "op": "add", "value": -1, "of": "self"}, {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 12, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。第 1 彈第一張ノーマル（rarity c）。"
+},
+  {
+    "number": "01-158R", "name_ja": "オレの番", "color": "red", "atk": 5,
+    "rarity": "c", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "自分に直接ダメージ10。心+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "directDamage", "value": 10, "of": "self"}, {"type": "heart", "op": "add", "value": 1, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。ノーマル。"
+},
+  {
     "number": "01-178R", "name_ja": "身を挺した守り", "color": "red", "atk": 0,
     "rarity": "sr", "exclusive": false, "character": null, "attribute": "守護",
     "effect_ja": "心-2。盾+30。相手の会心率を0にする。",
