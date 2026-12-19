@@ -305,7 +305,9 @@
     "effects": [
       {"timing": "onUse", "do": [{"type": "directDamage", "value": 5, "of": "self"}]}
     ],
-    "page_lock": null, "notes": "效果只實作了一半：後半的「次のラウンド中 重力見開きの攻+10」要排程動作帶條件，引擎還沒有（同 01-017L，見 TODO 1.8）。前半的自傷 5 照實作——那是這張卡的代價，少了它反而讓卡變強。待補齊。"
+    "page_lock": null,
+    "unimplemented": "後半的「次のラウンド中 重力見開きの攻+10」要排程動作帶條件，引擎還沒有（同 01-017L，見 TODO 1.8）",
+    "notes": "前半的自傷 5 照實作——那是這張卡的代價，少了它反而讓卡變強；後半待補齊。因為 effects 非空，光看是看不出沒實作完的，故明標 unimplemented。"
   },
   {
     "number": "01-037L", "name_ja": "ゴウ・バウレン", "color": "red", "atk": 8,

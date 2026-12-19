@@ -146,8 +146,7 @@
    `R{n}`／`FR` 標記（記進 `notes`，`page_lock` 現行一律 `null`，見 1.2）、
    左下角稀有度字樣。
    **效果框寫「効果なし」的卡**：`effect_ja` 照抄「効果なし。」、`effects` 留空。
-   這不算待實作，`test_preset_decks_only_use_cards_whose_effects_are_implemented`
-   以常數 `NO_EFFECT_JA` 把它和「還沒實作」區分開。
+   這不算待實作，`cards.NO_EFFECT_JA` 把它和「還沒實作」區分開。
 2b. **先看卡框是金是銀**：金框＝這張截圖是**金色化之後**的版本，卡面大數字已經含了
    金色化的 **+1 攻**，要減 1 才是 `cards.json` 要存的基礎攻。金色化是一次性的
    （教學4：消耗「王の資質」×1 ＋ 金色化EXP 800/800，沒有等級），所以扣除額確定是 1。
@@ -160,20 +159,29 @@
    每張卡**都要**同時補中譯，否則 `test_translation_covers_every_card` 會擋下。
 4. **效果 DSL**：能用現行 DSL 表達的就寫；需要引擎還沒有的機制就留空 `effects`
    並在 `notes` 寫明缺什麼——不臆測、不硬套、不靜默。
+   **一張卡只實作得了一部分時**（如 01-031L：自傷做得到、條件式排程加成做不到），
+   把做得到的寫進去，另外標 `"unimplemented": "缺什麼"`。只寫一半而不標，
+   `effects` 非空會讓它看起來像已完成，防線就漏了。該實作哪一半看代價還是收益：
+   01-031L 的自傷是代價，漏掉它反而讓卡變強。
 5. 每批寫入後跑 `pytest -q`。
 
-**待實作機制的清單不另外維護**，它就存在資料裡——`effects` 空、`effect_ja` 非
-「効果なし。」的卡就是。全部轉完後要一次設計機制時，這樣列出來：
+**待實作機制的清單不另外維護**，它就存在資料裡，由 `Card.implemented` 判定：
+`effects` 空而卡面寫了效果（整條沒做，看得出來），或手動標了 `unimplemented`
+（只做了一半，`effects` 非空，光看看不出來）。卡面明寫「効果なし」的不算。
+全部轉完後要一次設計機制時，這樣列出來：
 
 ```sh
 .venv/bin/python -c "
 import sys; sys.path.insert(0,'src')
 from golden.engine.cards import card_db
 for c in sorted(card_db().values(), key=lambda c: c.number):
-    if c.effect_ja and c.effect_ja != '効果なし。' and not c.effects:
-        print(c.number, c.effect_ja, '|', c.notes)
+    if not c.implemented:
+        print(c.number, c.effect_ja, '|', c.unimplemented or 'effects 為空')
 "
 ```
+
+未實作的卡由 `validate_deck` 擋在牌組外（與未實作的角色能力同一條路），
+`test_preset_decks_only_use_cards_whose_effects_are_implemented` 另外掃過所有預設牌組。
 
 寫這份 TODO 時是 5 張：`01-003L`（このラウンド中 心+5，心之力只有持久值）、
 `01-005L`／`01-006R`（ラウンド7の⚡+X，見 1.7）、`01-012R`（盾1につき，
@@ -181,7 +189,7 @@ for c in sorted(card_db().values(), key=lambda c: c.number):
 
 ---
 
-## 2. 卡池與牌組（第 1 彈轉錄進行中：35/180）
+## 2. 卡池與牌組（第 1 彈轉錄進行中：47/180）
 
 **2026-12-18 盤點：全套卡圖一直都在，而且本機就有。** 使用者指出雲端參考資料夾有本機同步：
 `C:\Users\user\Desktop\GoogleDrive\賈修\手遊\Golden Memories`

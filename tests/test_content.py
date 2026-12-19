@@ -54,21 +54,16 @@ def test_preset_decks_exist_and_valid():
         assert not errs, f"牌組 {name} 不合法：{errs}"
 
 
-# 卡面印著「効果なし」＝原作明言這張卡沒有效果，不是我們還沒實作它。
-# 保留這句日文（而非把 effect_ja 留空）是因為 effect_ja 是權威卡面文，
-# 「沒有效果」和「沒有卡面文」在轉錄上是兩回事。
-NO_EFFECT_JA = "効果なし。"
-
-
 def test_preset_decks_only_use_cards_whose_effects_are_implemented():
-    """牌組 SHALL NOT 使用「卡面寫了效果、`effects` 卻是空的」卡。
+    """牌組 SHALL NOT 使用效果尚未實作完的卡（`Card.implemented`）。
 
-    轉錄卡池時，遇到引擎還沒有的機制會先留空 `effects` 並在 `notes` 說明，
-    不臆測也不硬套。但那種卡一旦進了牌組，對局中就會是個謊——卡面印著效果，
-    打出來卻什麼都不會發生。這條把它擋在牌組外，直到效果真的實作為止。
+    轉錄卡池時，遇到引擎還沒有的機制會留空 `effects` 並說明，不臆測也不硬套。
+    那種卡一旦進了牌組，對局中就會是個謊——卡面印著效果，打出來卻不照辦。
+    這條把它擋在牌組外，直到效果真的實作為止。
+
+    `validate_deck` 也擋同一件事，但那條要有人去呼叫；這條直接掃過所有預設牌組。
     """
-    pending = {c.number for c in card_db().values()
-               if c.effect_ja and c.effect_ja != NO_EFFECT_JA and not c.effects}
+    pending = {c.number for c in card_db().values() if not c.implemented}
     for name in list_decks():
         used = {c.number for p in load_deck(name).pages for c in p.cards}
         bad = sorted(used & pending)

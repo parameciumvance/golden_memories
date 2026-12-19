@@ -22,6 +22,9 @@ SIDES = ("L", "R")
 # 牌組初始 HP = 角色基本 HP + 金色化加成，卡片本身不提供基本 HP。
 GOLDEN_HP_BONUS = 4   # 金色化：每張金色化卡讓持有方基本 HP +4
 GOLDEN_ATK_BONUS = 1  # 金色化：攻擊力 +1
+
+# 卡面效果框明寫這四個字＝原作說這張卡沒有效果，不是我們還沒實作。
+NO_EFFECT_JA = "効果なし。"
 # 本復刻拿掉練級要素 → 所有卡固定金色化（使用者 2026-12-18 拍板）。
 GOLDEN_BY_DEFAULT = True
 
@@ -47,6 +50,11 @@ class Card:
     effects: tuple = field(default=())  # 效果 DSL（list[dict]）
     page_lock: str | None = None        # "R7" | "FR" | None（指定頁面）
     golden: bool = GOLDEN_BY_DEFAULT
+    # 非 None＝`effects` 尚未完整表達 `effect_ja`，值為缺什麼的說明。
+    # 只在「效果寫了一半」時需要手動標：整條都沒實作（effects 為空）看得出來，
+    # 實作了一部分卻看不出來——那種卡若進了牌組，打出來會比卡面寫的弱或強。
+    # 與 characters.Skill.unimplemented 同一套作法。
+    unimplemented: str | None = None
     notes: str | None = None
 
     @property
@@ -63,6 +71,18 @@ class Card:
     @property
     def effective_atk(self) -> int:
         return self.atk + (GOLDEN_ATK_BONUS if self.golden else 0)
+
+    @property
+    def implemented(self) -> bool:
+        """`effects` 是否完整表達了 `effect_ja`。
+
+        兩種未實作都算：手動標了 `unimplemented`（實作了一半），
+        或卡面寫了效果而 `effects` 是空的（整條都還沒做）。
+        卡面明寫「効果なし」的卡沒有效果可實作，不在此列。
+        """
+        if self.unimplemented is not None:
+            return False
+        return not (self.effect_ja and self.effect_ja != NO_EFFECT_JA and not self.effects)
 
 
 REQUIRED_FIELDS = ("number", "name_ja", "color", "atk", "rarity")
@@ -97,6 +117,7 @@ def card_from_dict(d: dict) -> Card:
         effects=tuple(d.get("effects", ())),
         page_lock=d.get("page_lock"),
         golden=bool(d.get("golden", GOLDEN_BY_DEFAULT)),
+        unimplemented=d.get("unimplemented"),
         notes=d.get("notes"),
     )
 

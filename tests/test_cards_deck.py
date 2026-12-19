@@ -192,6 +192,44 @@ def test_deck_must_be_fixed_twelve_pages():
     assert not validate_deck(_deck([page() for _ in range(12)]))                      # 恰 12 合法
 
 
+# ---- 效果尚未實作的卡不得進牌組 ----
+
+def test_a_card_with_no_effects_but_printed_effect_text_is_unimplemented():
+    """卡面寫了效果、`effects` 卻是空的——看得出來，不必手動標。"""
+    c = card_from_dict(_card("01-001L", "red", effect_ja="心+1。"))
+    assert not c.implemented
+
+
+def test_a_card_printing_no_effect_counts_as_implemented():
+    """卡面明寫「効果なし」的卡沒有效果可實作，不該被當成待辦。"""
+    c = card_from_dict(_card("01-001L", "red", effect_ja="効果なし。"))
+    assert c.implemented
+
+
+def test_a_half_implemented_card_must_be_marked():
+    """只實作了一部分的卡，`effects` 非空，光看看不出來，所以要明標 unimplemented。
+
+    01-031L 就是這種：自傷照實作，後半的條件式排程加成引擎還沒有。
+    """
+    half = _card("01-001L", "red", effect_ja="自分に直接ダメージ5。次のラウンド中 重力見開きの攻+10。",
+                 effects=[{"timing": "onUse", "do": [{"type": "directDamage", "value": 5, "of": "self"}]}])
+    assert card_from_dict(half).implemented, "沒標的話看不出來——正是要靠標記的理由"
+    assert not card_from_dict({**half, "unimplemented": "後半還沒做"}).implemented
+
+
+def test_deck_rejects_a_card_whose_effect_is_not_fully_implemented():
+    """卡面印著效果、打出來卻不照辦，對局中就是個謊——組牌時就要擋下。"""
+    db = _db([_card("01-001L", "red",
+                    effect_ja="自分に直接ダメージ5。次のラウンド中 重力見開きの攻+10。",
+                    effects=[{"timing": "onUse",
+                              "do": [{"type": "directDamage", "value": 5, "of": "self"}]}],
+                    unimplemented="後半的條件式排程加成還沒有"),
+              _card("01-002R", "red")])
+    pages = [make_page("01-001L", "01-002R", db) for _ in range(DECK_PAGES)]
+    errs = validate_deck(_deck(pages))
+    assert errs and all("01-001L" in e and "尚未實作" in e for e in errs), errs
+
+
 # ---- 角色頭像出處 ----
 
 @pytest.mark.parametrize("rect", [

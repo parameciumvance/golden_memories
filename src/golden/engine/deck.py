@@ -189,6 +189,11 @@ def validate_deck(deck: Deck) -> list[str]:
     for i, page in enumerate(deck.pages):
         # 角色限定：星框（exclusive）卡只能進它所屬角色的牌組；圓框通用卡不限。
         for card in page.cards:
+            # 效果還沒實作完的卡不得進牌組：卡面印著效果、打出來卻不照辦，
+            # 對局中就是個謊。與上面擋未實作角色能力的理由相同。
+            if not card.implemented:
+                why = card.unimplemented or "effects 為空"
+                errors.append(f"第 {i + 1} 頁 {card.number} 的效果尚未實作（{why}），不可放進牌組")
             if not card.exclusive:
                 continue
             if card.character is None:
