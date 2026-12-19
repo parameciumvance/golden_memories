@@ -25,6 +25,8 @@ const state = {
   playing: false,
   slots: [null, null, null],  // 候選槽位 → 牌組頁 index（維持卡片位置用）
   slotted: [],                // 依槽位排好的候選（鍵盤 1/2/3 對應視覺位置）
+  // 新回合開始到雙方開牌之間，事件帶的 atks 一律不採用，見 updateBoard 的註解
+  atkFrozen: true,
 };
 
 // ---------- 卡號工具 ----------
@@ -211,15 +213,17 @@ function renderPageSlot(slotId, page, { flip = false } = {}) {
 
 /* 版面照原作（教學2 的中央截圖）：HP 是一條橫跨整列的粗條，放在畫面最外緣
  * （對手的在最上、我方的在最下）；其餘資訊擠在靠中央的那一列，順序是
- * 先/後 徽章 → 魔物＋搭檔頭像 → 心之力 → （我們多加的盾／SET）→ 山札。
- * 兩列的上下順序由 CSS 的 column / column-reverse 決定，HTML 只有一種寫法。 */
+ * 先/後 徽章 → 魔物＋搭檔頭像 → 心之力 →（我們多加的盾）→ set格。
+ * 兩列的上下順序由 CSS 的 column / column-reverse 決定，HTML 只有一種寫法。
+ *
+ * 列最外側那個圓形凹槽是 set格，不是牌堆：教學2 右欄寫明「效果使用後不會馬上發動，
+ * 而是保存在場上的 set 格」，配的圖就是這個圓。原作的對戰畫面沒有山札剩餘數。 */
 function barHtml(side, b, idx) {
   const hp = b.hps[idx], mhp = state.maxHp[idx] || hp || 1;
   const pct = Math.max(0, Math.min(100, (hp / mhp) * 100));
   const view = idx === PLAYER ? state.snapshot?.you : state.snapshot?.opponent;
   const name = view?.name || (idx === PLAYER ? "你" : "AI");
   const isFirst = b.first === idx;
-  const pool = view?.pool_count;
   return `<div class="hprow">
       <span class="hpheart">♥</span>
       <span class="hpnum"><span id="hpnum-${side}">${hp}</span><small>/${mhp}</small></span>
@@ -232,8 +236,8 @@ function barHtml(side, b, idx) {
       <span class="pname">${esc(name)}</span>
       <span class="gem heart" id="heart-${side}" title="心之力"><i></i>${b.hearts[idx]}</span>
       <span class="stat shield ${b.shields[idx] ? "" : "off"}" id="shield-${side}">盾 ${b.shields[idx]}</span>
-      <span class="stat set ${b.sets[idx] ? "" : "off"}" id="set-${side}">SET</span>
-      <span class="deckpile${pool === undefined ? " invisible" : ""}" title="山札剩餘">${pool ?? 0}</span>
+      <span class="setslot ${b.sets[idx] ? "held" : "empty"}" id="set-${side}"
+        title="${b.sets[idx] ? "set格：保存中" : "set格：空"}">SET</span>
     </div>`;
 }
 
@@ -363,9 +367,13 @@ function renderBars() {
 /* 把某欄位的變化套到畫面，並在數值變動時給視覺反饋 */
 function pulse(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 
-/* skipAtks：round_start 的 atks 是引擎「尚未套用本回合選頁」的歸零值，不具顯示意義，
- * 套用它會讓場上保留的對頁攻擊力瞬間掉成 0。其餘事件的 atks 則要即時反映效果造成的增減。 */
+/* skipAtks：引擎在進下一回合時已把 current_atk 歸零，但場上的對頁要留到玩家下次選牌才換，
+ * 套用那個 0 會讓顯示的合計攻擊力瞬間掉成 0。不只 round_start 一則——round_start 之後
+ * 引擎還會跑「回合開始時」的角色能力（例如ティオ的「這次換我們了！！」），那些事件帶的
+ * 同樣是歸零後的值。所以用 state.atkFrozen 把整段（round_start → reveal）都擋掉，
+ * 而不是只擋 round_start 那一則。開牌之後的事件則要即時反映效果造成的增減。 */
 function updateBoard(ev, { skipAtks = false } = {}) {
+  if (state.atkFrozen) skipAtks = true;
   const b = state.board;
   const prev = { hearts: b.hearts.slice(), shields: b.shields.slice(), hps: b.hps.slice() };
   const keys = skipAtks ? ["hps", "hearts", "shields", "sets"]
@@ -416,6 +424,7 @@ function applySnapshot(snap, { resetBoard = false } = {}) {
   // 原作是左上角一塊寫著「R1」的小牌子；這裡照它做成兩行，窄欄位也不會折行折得難看
   $("roundinfo").innerHTML = `第 ${snap.round} 回合<br><small>／共 ${snap.max_rounds}</small>`;
   if (resetBoard) {
+    state.atkFrozen = true;        // 新的一局：還沒開過牌，事件帶的 atks 一樣不採用
     renderPageSlot("opp-page", null);
     renderPageSlot("you-page", null);
   } else {
@@ -531,11 +540,13 @@ async function step(ev) {
       state.board.round = ev.round;
       state.board.first = ev.first;
       $("roundinfo").innerHTML = `第 ${ev.round} 回合<br><small>／共 ${state.snapshot?.max_rounds ?? 10}</small>`;
-      updateBoard(ev, { skipAtks: true });   // 不清場：上一回合的對頁留到玩家選牌時才換掉
+      state.atkFrozen = true;               // 到 reveal 為止，事件帶的 atks 都是歸零後的值
+      updateBoard(ev);                      // 不清場：上一回合的對頁留到玩家選牌時才換掉
       logLine(`── 第 ${ev.round} 回合（${who(ev.first)}先攻）`, null, true);
       await d(420);
       break;
     case "reveal": {
+      state.atkFrozen = false;
       updateBoard(ev);
       const [first, second] = ev.order;
       renderPageSlot(sideOf(first) + "-page",

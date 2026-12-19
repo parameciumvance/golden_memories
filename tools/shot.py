@@ -8,6 +8,7 @@
     .venv/bin/python tools/shot.py out.png              # 1440x1000，打 1 回合
     .venv/bin/python tools/shot.py out.png w=430 h=932  # 手機尺寸
     .venv/bin/python tools/shot.py out.png rounds=3 pick=1 deck=tio opp=wonrei
+    .venv/bin/python tools/shot.py out.png 'probe=JSON.stringify(...)'   # 量版面，印出求值結果
 
 前置（都不需要 root）：
   1. 瀏覽器：`~/.cache/ms-playwright/.../chrome-headless-shell`（Playwright 裝過就有）。
@@ -131,6 +132,10 @@ async def main() -> None:
             print(await c.js("JSON.stringify({round: document.getElementById('roundinfo').innerText,"
                              " atkOpp: document.getElementById('atk-opp').innerText,"
                              " atkYou: document.getElementById('atk-you').innerText})"))
+            # probe=<js>：量版面用。疊出來的東西（星芒／卡圖裁切）用肉眼看截圖容易看走眼，
+            # 直接問瀏覽器要 getBoundingClientRect 才有數字可對。
+            if "probe" in a:
+                print("probe:", await c.js(a["probe"]))
     finally:
         for proc in (chrome, app):
             proc.terminate()

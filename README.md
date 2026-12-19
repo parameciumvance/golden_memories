@@ -43,7 +43,12 @@ python tools/align_cards.py --check out.png # 先驗：偵測框疊在原圖上�
 ```bash
 python tools/shot.py out.png                 # 1440x1000，自動開局打 1 回合
 python tools/shot.py out.png w=430 h=932     # 手機直式（最接近原作的畫面比例）
+python tools/shot.py out.png 'probe=JSON.stringify(...)'   # 順便量：求值結果會印出來
 ```
+
+光看截圖容易看走眼（插圖區到底切在卡圖的幾分之幾，用眼睛是量不出來的），所以牽涉到
+比例的改動要用 `probe=` 把 `getBoundingClientRect` 問出來對數字，而且要跨幾個視窗尺寸
+各問一次——卡片下半的高度在字級封頂後就不再長大，同一條規則在不同寬度下的結果並不相同。
 
 需要一份 headless Chrome 與三個系統函式庫，兩者都**不必 root**，取得方式寫在
 `tools/shot.py` 的開頭。版面要像什麼樣子，依據是原作實機截圖（`教學2`／`教學3`），
