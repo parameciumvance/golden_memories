@@ -159,7 +159,7 @@
     "effect_ja": "次のラウンド中 雷見開きの攻+8。",
     "effect_icon": null,
     "effects": [],
-    "page_lock": null, "notes": "效果未實作：排程到下回合的攻擊力加成要附帶「該頁是雷屬性」的條件，但排程佇列裡存的是裸動作，apply_action 不看 cond。需要一個帶條件的動作包裝。見 TODO 1.7。"
+    "page_lock": null, "notes": "效果未實作：排程到下回合的攻擊力加成要附帶「該頁是雷屬性」的條件，但排程佇列裡存的是裸動作，apply_action 不看 cond。需要一個帶條件的動作包裝。見 TODO 1.8。"
   },
   {
     "number": "01-018R", "name_ja": "せいぎのみかた作戦", "color": "blue", "atk": 5,
