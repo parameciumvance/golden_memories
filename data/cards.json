@@ -1382,6 +1382,62 @@
     "page_lock": null, "notes": "通用卡（圓框）。效果未實作：同 TODO 1.12，只是條件換成後攻。與 01-142L 成對。"
 },
   {
+    "number": "01-144R", "name_ja": "ブリ", "color": "blue", "atk": 3,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【先攻のとき】このラウンド中 相手の心の最大値は15になる。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作，卡在兩個機制：cond 判不了先攻（TODO 1.12），以及心之力根本沒有上限可壓（TODO 1.19）。"
+},
+  {
+    "number": "01-145R", "name_ja": "金山剛", "color": "red", "atk": 3,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "自分に直接ダメージ10。相手のSETを破壊する。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "directDamage", "value": 10, "of": "self"}]}
+    ],
+    "page_lock": null,
+    "unimplemented": "後半的「相手のSETを破壊する」未實作：引擎沒有破壞 SET 這件事（同 01-133L，見 TODO 1.17）",
+    "notes": "通用卡（圓框）。前半的自傷 10 照實作——那是這張卡的代價，少了它反而讓卡變強；後半待補齊。與 01-031L 同一個判斷。"
+},
+  {
+    "number": "01-146R", "name_ja": "ギガノ・ガランズ", "color": "red", "atk": 0,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "鋼鉄",
+    "effect_ja": "【相手に盾があるとき】相手に直接ダメージ20。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：動作做得到，卡在條件——cond 讀不到盾（見 TODO 1.14）。咒語名中譯沿用姊妹專案的「基加諾・卡蘭茲」。"
+},
+  {
+    "number": "01-147L", "name_ja": "フレイド", "color": "blue", "atk": 7,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "爆炎",
+    "effect_ja": "【先攻のとき】相手に直接ダメージ5。このラウンド中 相手は♡を回復できない。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作，卡在兩個機制：cond 判不了先攻（TODO 1.12），以及沒有「這回合不能回復」的封鎖狀態（TODO 1.15）。與 01-119L 同組，只是這張只封鎖對手。咒語名中譯沿用姊妹專案的「夫雷度」。爆炎是這批新出現的屬性。"
+},
+  {
+    "number": "01-148L", "name_ja": "木山つくし", "color": "blue", "atk": 4,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
+    "effect_ja": "【心10以上のとき】心+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10}, "do": [{"type": "heart", "op": "add", "value": 2, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。中譯沿用姊妹專案的「木山筑紫」。"
+},
+  {
+    "number": "01-149L", "name_ja": "ルシカ", "color": "red", "atk": 3,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【♡50以下のとき】心+3。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "op": "<=", "value": 50, "of": "self"}, "do": [{"type": "heart", "op": "add", "value": 3, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。譯名與 01-058R「給露西卡一個笑容」一致。"
+},
+  {
     "number": "01-178R", "name_ja": "身を挺した守り", "color": "red", "atk": 0,
     "rarity": "sr", "exclusive": false, "character": null, "attribute": "守護",
     "effect_ja": "心-2。盾+30。相手の会心率を0にする。",
