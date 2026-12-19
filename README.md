@@ -25,6 +25,16 @@ uvicorn golden.api.app:app --reload
 卡圖（`frontend/assets/cards/<卡號>.jpg`）含版權素材、不提交 git，本機需自行放入；沒有卡圖時
 前端會以卡名與數值的文字卡面替代，規則與對戰不受影響。`/api/meta` 的 `assets_installed` 回報是否已放入。
 
+卡圖須**對齊**後才放入：介面會以固定比例在卡圖上取角色頭像、覆蓋卡面印的攻擊力，
+而人工裁的截圖縮放與位置都不一致。把原始裁切放進 `frontend/assets/cards-raw/`，再跑
+
+```bash
+python tools/align_cards.py                 # cards-raw/ → cards/，全部裁成同一個卡框
+python tools/align_cards.py --check out.png # 先驗：偵測框疊在原圖上，外加 180 張的平均圖
+```
+
+`--check` 的平均圖是驗收標準：邊框、角落星框、名稱橫幅若保持銳利就是對齊了，糊掉代表沒有。
+
 ## 測試
 
 ```bash

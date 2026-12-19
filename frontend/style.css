@@ -150,10 +150,11 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .artwrap { position: relative; width: 100%; flex: 0 0 auto; container-type: inline-size; }
 .artimg { display: block; width: 100%; }
 /* 蓋掉卡圖印的「金色化前」攻擊力，改顯示引擎實際使用的值（見 app.js 的 artWithOverlay）。
-   0〜31% / 69〜100% 寬、0〜20% 高是第1彈 180 張實測出來的數字框範圍。 */
-.atkover { position: absolute; top: 0; width: 31%; height: 20%;
+   29% 寬、15.5% 高是卡圖對齊後（tools/align_cards.py）量出來的數字框範圍，含一點餘裕；
+   180 張都裁成同一個卡框，所以這一組數字對全部卡圖通用。 */
+.atkover { position: absolute; top: 0; width: 29%; height: 15.5%;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(10, 7, 4, .93); color: #fff; font-weight: 900; font-size: 19cqw;
+  background: rgba(10, 7, 4, .93); color: #fff; font-weight: 900; font-size: 17cqw;
   line-height: 1; letter-spacing: -.04em; text-shadow: 0 0 6px rgba(0,0,0,.8);
   border: 1px solid var(--gold2); }
 .atkover.left  { left: 0;  border-top: none; border-left: none;  border-radius: 0 0 8px 0; }

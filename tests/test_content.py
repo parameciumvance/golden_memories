@@ -131,6 +131,23 @@ def test_every_character_has_both_avatars():
             assert 0 <= x and 0 <= y and w > 0 and h > 0 and x + w <= 1 and y + h <= 1
 
 
+def test_all_avatar_rects_are_one_mirrored_pair():
+    """頭像的取景框 SHALL 只有「左上」「右上」兩種，且互為鏡像。
+
+    卡圖都經 tools/align_cards.py 裁成同一個卡框，星框在每張卡上的位置就一樣，
+    一組比例便對全部卡圖通用。若這條開始失敗，多半是有人換了卡圖卻沒重跑對齊
+    ——那時逐張微調 rect 只會把問題蓋掉，該做的是重跑對齊。
+    L/R 版面是鏡像的，所以左側的 x SHALL 等於 1 − 右側的 x − 寬。
+    """
+    rects = {tuple(getattr(ch, f)["rect"]) for ch in character_db().values()
+             for f in ("avatar", "partner_avatar")}
+    assert len(rects) == 2, f"頭像取景框應只有兩種（左、右），實際有 {len(rects)} 種：{rects}"
+    left, right = sorted(rects)
+    assert left[1:] == right[1:], f"左右取景框只該差在 x：{left} / {right}"
+    assert abs(left[0] - (1 - right[0] - right[2])) < 1e-6, (
+        f"左右取景框不是鏡像：左 x={left[0]}，右側鏡像過來應是 {1 - right[0] - right[2]:.4f}")
+
+
 def test_the_two_avatars_of_a_character_differ():
     """魔物與搭檔 SHALL 取自不同的卡：原生搭檔是一對 L/R 卡，各畫一個人。"""
     for ch in character_db().values():
