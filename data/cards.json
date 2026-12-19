@@ -802,6 +802,34 @@
     "page_lock": null, "notes": null
 },
   {
+    "number": "01-083L", "name_ja": "サイス", "color": "red", "atk": 3,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
+    "effect_ja": "【前のラウンドに受けた攻撃ダメージが10以下のとき】攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "prevDmgTakenAttack", "op": "<=", "value": 10, "of": "self"}, "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "頭像是ココ。條件與 01-088R 相同。"
+},
+  {
+    "number": "01-084R", "name_ja": "サイス", "color": "red", "atk": 7,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
+    "effect_ja": "【前のラウンドに受けた攻撃ダメージが10以下のとき】会心率+30%。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "效果不做：依賴会心（crit）系統，原作的觸發率與倍率無從得知，照專案紀律不臆測（見 TODO 1.3）。這是第 1 彈第二張撞到会心的卡。"
+},
+  {
+    "number": "01-085L", "name_ja": "結構強いのよ！！！", "color": "red", "atk": 5,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
+    "effect_ja": "次のラウンド中、相手の攻-5。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": -5, "of": "opponent"}]}]}
+    ],
+    "page_lock": null, "notes": "頭像是ココ。"
+},
+  {
     "number": "01-088R", "name_ja": "ティオのお弁当", "color": "red", "atk": 0,
     "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
     "effect_ja": "【前のラウンドに受けた攻撃ダメージが10以下のとき】♡+15。",
