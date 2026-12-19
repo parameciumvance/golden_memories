@@ -158,8 +158,10 @@
     "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": null,
     "effect_ja": "次のラウンド中 雷見開きの攻+8。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "效果未實作：排程到下回合的攻擊力加成要附帶「該頁是雷屬性」的條件，但排程佇列裡存的是裸動作，apply_action 不看 cond。需要一個帶條件的動作包裝。見 TODO 1.8。"
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "雷"}, "do": [{"type": "atk", "op": "add", "value": 8, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "「次のラウンド中 雷見開きの攻+8」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
   },
   {
     "number": "01-018R", "name_ja": "せいぎのみかた作戦", "color": "blue", "atk": 5,
@@ -303,11 +305,10 @@
     "effect_ja": "自分に直接ダメージ5。次のラウンド中 重力見開きの攻+10。",
     "effect_icon": null,
     "effects": [
-      {"timing": "onUse", "do": [{"type": "directDamage", "value": 5, "of": "self"}]}
+      {"timing": "onUse", "do": [{"type": "directDamage", "value": 5, "of": "self"}, {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "重力"}, "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}]}]}
     ],
     "page_lock": null,
-    "unimplemented": "後半的「次のラウンド中 重力見開きの攻+10」要排程動作帶條件，引擎還沒有（同 01-017L，見 TODO 1.8）",
-    "notes": "前半的自傷 5 照實作——那是這張卡的代價，少了它反而讓卡變強；後半待補齊。因為 effects 非空，光看是看不出沒實作完的，故明標 unimplemented。"
+    "notes": "前半的自傷 5 是這張卡的代價，照實作。「次のラウンド中 重力見開きの攻+10」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
   },
   {
     "number": "01-032R", "name_ja": "ケツを守るのはゴメンだ", "color": "blue", "atk": 6,
@@ -342,8 +343,10 @@
     "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": null,
     "effect_ja": "次のラウンド中 重力見開きの攻+5。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "效果未實作：排程到下回合的攻擊力加成要附帶「該頁是重力屬性」的條件，引擎還沒有。同 01-017L／01-031L，見 TODO 1.8。"
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "重力"}, "do": [{"type": "atk", "op": "add", "value": 5, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "「次のラウンド中 重力見開きの攻+5」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
 },
   {
     "number": "01-036R", "name_ja": "黒白の邂逅", "color": "blue", "atk": 3,
@@ -384,16 +387,20 @@
     "rarity": "sr", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
     "effect_ja": "【心5以上のとき】次のラウンド中 格闘見開きの攻+20。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "頭像是リィエン（ウォンレイ 的搭檔）。效果未實作：同 01-017L 的條件式排程加成，見 TODO 1.8。本卡屬性是信愛，加成對象卻是格闘見開き——兩者不必相同。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "格闘"}, "do": [{"type": "atk", "op": "add", "value": 20, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "頭像是リィエン（ウォンレイ 的搭檔）。本卡屬性是信愛，加成對象卻是格闘見開き——兩者不必相同。「次のラウンド中 格闘見開きの攻+20」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
 },
   {
     "number": "01-040R", "name_ja": "あなたを守りぬこう", "color": "blue", "atk": 12,
     "rarity": "sr", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
     "effect_ja": "【心5以上のとき】次のラウンド中 格闘見開きの攻+10。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "與 01-039L 成對（同句型、加成值不同）。效果未實作：條件式排程加成，見 TODO 1.8。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "格闘"}, "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "與 01-039L 成對（同句型、加成值不同）。「次のラウンド中 格闘見開きの攻+10」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
 },
   {
     "number": "01-041L", "name_ja": "ゴウ・レドルク", "color": "red", "atk": 10,
@@ -458,16 +465,20 @@
     "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
     "effect_ja": "【心3以上のとき】次のラウンド中 格闘見開きの攻+12。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "效果未實作：條件式排程加成，見 TODO 1.8。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "格闘"}, "do": [{"type": "atk", "op": "add", "value": 12, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "「次のラウンド中 格闘見開きの攻+12」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
 },
   {
     "number": "01-048R", "name_ja": "私のうしろへ", "color": "blue", "atk": 8,
     "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
     "effect_ja": "【心3以上のとき】次のラウンド中 格闘見開きの攻+5。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "與 01-047L 成對（同句型、加成值不同）。效果未實作：見 TODO 1.8。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "格闘"}, "do": [{"type": "atk", "op": "add", "value": 5, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "與 01-047L 成對（同句型、加成值不同）。「次のラウンド中 格闘見開きの攻+5」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
 },
   {
     "number": "01-049L", "name_ja": "ガル・レドルク", "color": "red", "atk": 5,
@@ -494,8 +505,10 @@
     "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
     "effect_ja": "次のラウンド中 格闘見開きの攻+7。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "效果未實作：條件式排程加成，見 TODO 1.8。"
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "格闘"}, "do": [{"type": "atk", "op": "add", "value": 7, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "「次のラウンド中 格闘見開きの攻+7」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
 },
   {
     "number": "01-052R", "name_ja": "ウォンレイの決意", "color": "blue", "atk": 10,
@@ -510,8 +523,10 @@
     "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
     "effect_ja": "次のラウンド中 格闘見開きの攻+10。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "效果未實作：條件式排程加成，見 TODO 1.8。"
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "格闘"}, "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "「次のラウンド中 格闘見開きの攻+10」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
 },
   {
     "number": "01-054R", "name_ja": "再見！！", "color": "blue", "atk": 2,
@@ -554,8 +569,10 @@
     "rarity": "sr", "exclusive": true, "character": "キャンチョメ", "attribute": null,
     "effect_ja": "【心3以上のとき】次のラウンド中 幻惑見開きの攻+15。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "頭像是フォルゴレ（キャンチョメ 的搭檔）。效果未實作：條件式排程加成，見 TODO 1.8。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "幻惑"}, "do": [{"type": "atk", "op": "add", "value": 15, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "頭像是フォルゴレ（キャンチョメ 的搭檔）。「次のラウンド中 幻惑見開きの攻+15」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
 },
   {
     "number": "01-058R", "name_ja": "ルシカに笑顔を", "color": "red", "atk": 2,
@@ -572,8 +589,10 @@
     "rarity": "sr", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
     "effect_ja": "【心10以上のとき】幸運：現在のラウンド数1につき攻+4。不運：自分に直接ダメージ20。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "原卡 FR（最終回合限定，暫不套用）。效果未實作：幸運／不運（luck）引擎有，缺的是 perN 以「現在的回合數」當基數——_stat_value 只認 PlayerState 上的欄位，回合數在 Game 上。見 TODO 1.9。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10}, "do": [{"type": "luck", "lucky": [{"type": "perN", "stat": "round", "n": 1, "each": {"type": "atk", "op": "add", "value": 4, "of": "self"}}], "unlucky": [{"type": "directDamage", "value": 20, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "原卡 FR（最終回合限定，暫不套用）。「現在のラウンド数1につき」＝ perN 以對局層級的 round 當基數。round 原本只有條件認得、perN 認不得（兩套取值），現已收斂到同一個 stat_value。見 TODO 1.9、design 決策 14。"
 },
   {
     "number": "01-060R", "name_ja": "ポルク", "color": "blue", "atk": 7,
@@ -590,8 +609,10 @@
     "rarity": "sr", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
     "effect_ja": "【心5以上のとき】幸運：現在のラウンド数1につき攻+3。不運：自分に直接ダメージ12。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "頭像是フォルゴレ。效果未實作：perN 的基數是回合數，見 TODO 1.9。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "luck", "lucky": [{"type": "perN", "stat": "round", "n": 1, "each": {"type": "atk", "op": "add", "value": 3, "of": "self"}}], "unlucky": [{"type": "directDamage", "value": 12, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "頭像是フォルゴレ。「現在のラウンド数1につき」＝ perN 以對局層級的 round 當基數。round 原本只有條件認得、perN 認不得（兩套取值），現已收斂到同一個 stat_value。見 TODO 1.9、design 決策 14。"
 },
   {
     "number": "01-062R", "name_ja": "コポルク", "color": "blue", "atk": 8,
@@ -768,8 +789,10 @@
     "rarity": "sr", "exclusive": true, "character": "ティオ", "attribute": "守護",
     "effect_ja": "【心3以上のとき】相手の心1につき盾+4。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "頭像是ココ。效果未實作：perN 的基數取的是**對手**的心之力，現行實作只取自己的（diff 也不是這個意思）。見 TODO 1.9。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "perN", "stat": "heart", "of": "opponent", "n": 1, "each": {"type": "shield", "value": 4, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "頭像是ココ。基數取對手的心之力、盾加在自己身上。「相手の○1につき」＝ perN 的 of 指定**基數取對手的值**；效果打在誰身上由 each 自己的 of 決定，兩者獨立。見 TODO 1.9、design 決策 14。"
 },
   {
     "number": "01-080R", "name_ja": "どっちが勝っても", "color": "blue", "atk": 0,
@@ -934,8 +957,10 @@
     "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "【♡75以下のとき】編成された金色メモリー1枚につき♡+2。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：perN 的基數要數「自己牌組裡金色化的卡有幾張」，現行 perN 只取 PlayerState 上的欄位。本作全卡固定金色化，現在恆為 24 張、等同 ♡+48，但不寫死——那會把現行設定烤進資料。見 TODO 1.9。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "op": "<=", "value": 75}, "do": [{"type": "perN", "stat": "goldenCards", "n": 1, "each": {"type": "heal", "value": 2, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。「編成された金色メモリー1枚につき」＝ perN 以 goldenCards 當基數，實際去數牌組裡金色化的卡。本作全卡固定金色化所以現在恆為 24，但不寫死 24——那會把現行設定烤進資料，金色化哪天變成可選的就會靜默算錯。見 TODO 1.9、design 決策 14。"
 },
   {
     "number": "01-096L", "name_ja": "変わらない心", "color": "red", "atk": 4,
@@ -970,8 +995,10 @@
     "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "【心8以上のとき】相手の心1につき相手の攻-2。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：perN 的基數取的是對手的心之力，見 TODO 1.9。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "perN", "stat": "heart", "of": "opponent", "n": 1, "each": {"type": "atk", "op": "add", "value": -2, "of": "opponent"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。基數與對象都是對手，故兩個 of 各寫各的。「相手の○1につき」＝ perN 的 of 指定**基數取對手的值**；效果打在誰身上由 each 自己的 of 決定，兩者獨立。見 TODO 1.9、design 決策 14。"
 },
   {
     "number": "01-100R", "name_ja": "渾身の突撃", "color": "red", "atk": 5,
@@ -1000,8 +1027,10 @@
     "rarity": "sr", "exclusive": false, "character": null, "attribute": "幻惑",
     "effect_ja": "【心3以上のとき】幸運：現在のラウンド数1につき♡+2。不運：自分に直接ダメージ8。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：perN 的基數是回合數，見 TODO 1.9。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "luck", "lucky": [{"type": "perN", "stat": "round", "n": 1, "each": {"type": "heal", "value": 2, "of": "self"}}], "unlucky": [{"type": "directDamage", "value": 8, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。「現在のラウンド数1につき」＝ perN 以對局層級的 round 當基數。round 原本只有條件認得、perN 認不得（兩套取值），現已收斂到同一個 stat_value。見 TODO 1.9、design 決策 14。"
 },
   {
     "number": "01-103L", "name_ja": "悲痛な訴え", "color": "red", "atk": 7,
@@ -1050,8 +1079,10 @@
     "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "【先攻のとき】このラウンド中、40以下の直接ダメージを受けない。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：動作 immuneDirectLE 早就有，卡在條件——cond 判不了先攻／後攻，見 TODO 1.12。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "isFirst", "op": "==", "value": 1}, "do": [{"type": "immuneDirectLE", "value": 40, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。「【先攻のとき】」＝條件讀 isFirst（本回合先攻為 1、後攻為 0）。先後攻記在 Game 上、不在任一方的狀態裡，故走對局層級的取值。見 TODO 1.12、design 決策 14。"
 },
   {
     "number": "01-108R", "name_ja": "今日はハッピーデー", "color": "blue", "atk": 7,
@@ -1154,8 +1185,10 @@
     "rarity": "r", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "【先攻のとき】このラウンド中、20以下の直接ダメージを受けない。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：與 01-107R 同句型，只差數值——動作 immuneDirectLE 早就有，卡在 cond 判不了先攻，見 TODO 1.12。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "isFirst", "op": "==", "value": 1}, "do": [{"type": "immuneDirectLE", "value": 20, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-107R 同句型，只差門檻。「【先攻のとき】」＝條件讀 isFirst（本回合先攻為 1、後攻為 0）。先後攻記在 Game 上、不在任一方的狀態裡，故走對局層級的取值。見 TODO 1.12、design 決策 14。"
 },
   {
     "number": "01-119L", "name_ja": "本当の家族", "color": "blue", "atk": 7,
@@ -1163,7 +1196,7 @@
     "effect_ja": "【先攻のとき】このラウンド中 お互いの♡は回復しない。",
     "effect_icon": null,
     "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框）。效果未實作，而且卡在兩個機制：cond 判不了先攻（TODO 1.12），以及沒有「這回合不能回復」這種封鎖狀態（TODO 1.15）。"
+    "page_lock": null, "notes": "通用卡（圓框）。先後攻條件已可表達，但仍缺「這回合不能回復」的封鎖狀態（TODO 1.15），故效果整條還不能寫。"
 },
   {
     "number": "01-120R", "name_ja": "大好きなおねーちゃん", "color": "blue", "atk": 3,
@@ -1191,7 +1224,7 @@
     "effect_ja": "【先攻のとき】このラウンド中、相手の心-2。",
     "effect_icon": null,
     "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框）。效果未實作，卡在兩個機制：cond 判不了先攻（TODO 1.12），以及心之力沒有「只在這一回合」的增減（TODO 1.16，同 01-003L）。"
+    "page_lock": null, "notes": "通用卡（圓框）。先後攻條件已可表達，但仍缺心之力的單回合增減（TODO 1.16，同 01-003L）。"
 },
   {
     "number": "01-123L", "name_ja": "ダレイド", "color": "blue", "atk": 6,
@@ -1378,16 +1411,20 @@
     "rarity": "r", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "【先攻のとき】攻+8。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：動作（加攻）做得到，卡在 cond 判不了先攻（見 TODO 1.12）。與 01-143R 成對：一張看先攻、一張看後攻。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "isFirst", "op": "==", "value": 1}, "do": [{"type": "atk", "op": "add", "value": 8, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-143R 成對：一張看先攻、一張看後攻。「【先攻のとき】」＝條件讀 isFirst（本回合先攻為 1、後攻為 0）。先後攻記在 Game 上、不在任一方的狀態裡，故走對局層級的取值。見 TODO 1.12、design 決策 14。"
 },
   {
     "number": "01-143R", "name_ja": "岩島守", "color": "red", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "【後攻のとき】盾+13。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：同 TODO 1.12，只是條件換成後攻。與 01-142L 成對。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "isFirst", "op": "==", "value": 0}, "do": [{"type": "shield", "value": 13, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-142L 成對；後攻＝同一個 stat 取 0，不另開名字。「【先攻のとき】」＝條件讀 isFirst（本回合先攻為 1、後攻為 0）。先後攻記在 Game 上、不在任一方的狀態裡，故走對局層級的取值。見 TODO 1.12、design 決策 14。"
 },
   {
     "number": "01-144R", "name_ja": "ブリ", "color": "blue", "atk": 3,
@@ -1395,7 +1432,7 @@
     "effect_ja": "【先攻のとき】このラウンド中 相手の心の最大値は15になる。",
     "effect_icon": null,
     "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框）。效果未實作，卡在兩個機制：cond 判不了先攻（TODO 1.12），以及心之力根本沒有上限可壓（TODO 1.19）。"
+    "page_lock": null, "notes": "通用卡（圓框）。先後攻條件已可表達，但仍缺心之力的上限（TODO 1.19）。"
 },
   {
     "number": "01-145R", "name_ja": "金山剛", "color": "red", "atk": 3,
@@ -1423,7 +1460,7 @@
     "effect_ja": "【先攻のとき】相手に直接ダメージ5。このラウンド中 相手は♡を回復できない。",
     "effect_icon": null,
     "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框）。效果未實作，卡在兩個機制：cond 判不了先攻（TODO 1.12），以及沒有「這回合不能回復」的封鎖狀態（TODO 1.15）。與 01-119L 同組，只是這張只封鎖對手。咒語名中譯沿用姊妹專案的「夫雷度」。爆炎是這批新出現的屬性。"
+    "page_lock": null, "notes": "通用卡（圓框）。先後攻條件已可表達，但仍缺「這回合不能回復」的封鎖狀態（TODO 1.15）。與 01-119L 同組，只是這張只封鎖對手。咒語名中譯沿用姊妹專案的「夫雷度」。爆炎是這批新出現的屬性。"
 },
   {
     "number": "01-148L", "name_ja": "木山つくし", "color": "blue", "atk": 4,
@@ -1491,15 +1528,17 @@
     "effect_ja": "【先攻のとき】このラウンド中 相手の効果で心は下がらない。心1につき 次のラウンド中 攻+1。",
     "effect_icon": null,
     "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框）。效果未實作，卡在兩個機制：cond 判不了先攻（TODO 1.12），以及沒有「這回合不准扣我的心之力」這種封鎖狀態（TODO 1.15 的同族）。後半的 perN 排程加攻本身做得到，但與前半同屬一個條件，拆不開。"
+    "page_lock": null, "notes": "通用卡（圓框）。先後攻條件已可表達，後半的 perN 排程加攻本身也做得到，但前半仍缺「這回合不准扣我的心之力」的封鎖狀態（TODO 1.15 的同族），兩半同屬一個條件、拆不開。"
 },
   {
     "number": "01-155L", "name_ja": "洋ナシちゃん", "color": "red", "atk": 1,
     "rarity": "r", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "編成された金色メモリー2枚につき攻+1。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：perN 的基數要數「自己牌組裡金色化的卡有幾張」，現行 perN 只取 PlayerState 上的欄位（同 01-095L，見 TODO 1.9）。本作全卡固定金色化，現在恆為 24 張、等同攻+12，但不寫死——那會把現行設定烤進資料。"
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "perN", "stat": "goldenCards", "n": 2, "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。本張是「2枚につき」，故 n=2。「編成された金色メモリー1枚につき」＝ perN 以 goldenCards 當基數，實際去數牌組裡金色化的卡。本作全卡固定金色化所以現在恆為 24，但不寫死 24——那會把現行設定烤進資料，金色化哪天變成可選的就會靜默算錯。見 TODO 1.9、design 決策 14。"
 },
   {
     "number": "01-156R", "name_ja": "ティーナ", "color": "blue", "atk": 5,
@@ -1585,23 +1624,27 @@
     "effect_ja": "【先攻のとき】攻+6。このラウンド中、相手の効果で攻は下がらない。",
     "effect_icon": null,
     "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框）。效果未實作，卡在兩個機制：cond 判不了先攻（TODO 1.12），以及沒有「擋下對手扣我攻擊力」的封鎖狀態（TODO 1.20）。與 01-162R 是同一件事的正反兩面。咒語名與 01-081L 同為「仙希爾」。"
+    "page_lock": null, "notes": "通用卡（圓框）。先後攻條件已可表達，但仍缺「擋下對手扣我攻擊力」的封鎖（TODO 1.20）。與 01-162R 是同一件事的正反兩面。咒語名與 01-081L 同為「仙希爾」。"
 },
   {
     "number": "01-165R", "name_ja": "やさしい王様を目指して", "color": "red", "atk": 4,
     "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "【心8以上のとき】編成中の金色メモリー1枚につき攻+1。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "通用卡（圓框——レジェンド的圓框是彩虹色，但仍是圓的，與星框不同）。效果未實作：perN 的基數要數「自己牌組裡金色化的卡有幾張」（同 01-095L、01-155L，見 TODO 1.9）。與 01-166L 成對，一張加攻一張加盾。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "perN", "stat": "goldenCards", "n": 1, "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（彩虹圓框）。與 01-166L 成對，一張加攻一張加盾。「編成された金色メモリー1枚につき」＝ perN 以 goldenCards 當基數，實際去數牌組裡金色化的卡。本作全卡固定金色化所以現在恆為 24，但不寫死 24——那會把現行設定烤進資料，金色化哪天變成可選的就會靜默算錯。見 TODO 1.9、design 決策 14。"
 },
   {
     "number": "01-166L", "name_ja": "王にしたい気持ち", "color": "red", "atk": 8,
     "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "【心8以上のとき】編成中の金色メモリー1枚につき盾+1。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "通用卡（彩虹圓框）。效果未實作，同 01-165R，見 TODO 1.9。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "perN", "stat": "goldenCards", "n": 1, "each": {"type": "shield", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（彩虹圓框）。與 01-165R 成對。「編成された金色メモリー1枚につき」＝ perN 以 goldenCards 當基數，實際去數牌組裡金色化的卡。本作全卡固定金色化所以現在恆為 24，但不寫死 24——那會把現行設定烤進資料，金色化哪天變成可選的就會靜默算錯。見 TODO 1.9、design 決策 14。"
 },
   {
     "number": "01-167L", "name_ja": "清麿の入院", "color": "red", "atk": 3,
@@ -1658,8 +1701,10 @@
     "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "【心8以上のとき】編成された金色メモリー1枚につき 次のラウンド中 攻+1。",
     "effect_icon": null,
-    "effects": [],
-    "page_lock": null, "notes": "通用卡（彩虹圓框）。效果未實作：perN 的基數要數牌組裡金色化的卡（同 01-095L、01-155L、01-165R、01-166L，見 TODO 1.9）。コルル 的中譯沿用姊妹專案的「可魯魯」。"
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "perN", "stat": "goldenCards", "n": 1, "each": {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 1, "of": "self"}]}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（彩虹圓框）。コルル 的中譯沿用姊妹專案的「可魯魯」。each 沒有 value 可放大，故 perN 改為重複套用 scale 次——排進下一回合的就是 24 個 +1，合計與 +24 相同。「編成された金色メモリー1枚につき」＝ perN 以 goldenCards 當基數，實際去數牌組裡金色化的卡。本作全卡固定金色化所以現在恆為 24，但不寫死 24——那會把現行設定烤進資料，金色化哪天變成可選的就會靜默算錯。見 TODO 1.9、design 決策 14。"
 },
   {
     "number": "01-173R", "name_ja": "バルカン300", "color": "blue", "atk": 15,

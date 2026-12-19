@@ -8,9 +8,8 @@ from golden.engine.deck import (
     CANDIDATES_PER_ROUND, DECK_PAGES, MAX_ROUNDS, Deck, Page,
     list_decks, load_deck, validate_deck,
 )
-from golden.engine.effects import _ACTIONS, _OPS, _stat_value
+from golden.engine.effects import _ACTIONS, _OPS, KNOWN_STATS
 from golden.engine.engine import legal_picks, new_game, submit_pick
-from golden.engine.state import PlayerState
 from golden.api.views import attr_table, attr_zh, card_view, character_table, skill_table
 
 
@@ -277,7 +276,7 @@ def _walk_actions(actions):
 
 
 def _cond_errors(cond, where):
-    """條件的結構錯誤。stat 是否存在交給引擎的 _stat_value 自己認，避免清單在測試裡走樣。"""
+    """條件的結構錯誤。stat 是否存在以引擎的 KNOWN_STATS 為準，避免清單在測試裡走樣。"""
     if not cond:
         return []
     if "all" in cond or "any" in cond:
@@ -301,9 +300,7 @@ def _cond_errors(cond, where):
         if not cond.get("has"):
             return [f"{where}：pageAttribute 條件缺 has：{cond}"]
         return []
-    try:
-        _stat_value(PlayerState(name="", deck=None, hp=0), stat)
-    except ValueError:
+    if stat not in KNOWN_STATS:
         return [f"{where}：未知 stat「{stat}」：{cond}"]
     cmp = cond.get("cmp")
     if cmp is not None:

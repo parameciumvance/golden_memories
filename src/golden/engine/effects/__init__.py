@@ -16,13 +16,20 @@
   {"stat":"hp","op":"<=","value":50,"of":"self"}
   {"stat":"atk","cmp":"self_gt_opp"}           # 相手より攻が高いとき
   {"stat":"round","op":"==","value":7}         # ラウンド7（value 可為 "final"＝最終回合）
+  {"stat":"isFirst","op":"==","value":1}       # 【先攻のとき】（後攻則 value 0）
   {"stat":"pageAttribute","has":"雷"}          # 自分が開いた見開きが「雷見開き」のとき
   {"stat":"prevCritLanded","op":">=","value":1}  # 会心が発生した次のラウンド（0/1）
+  {"stat":"goldenCards",...}                   # 編成された金色メモリーの枚数
 SET 條件另有：{"stat":"dmgTakenAttack","op":"<=","value":15}、{"stat":"dmgDealtAttack","op":">=","value":40}
 
+stat 的取值只有一個入口 stat_value，條件與 perN 的基數共用，所以同一個名字在兩邊
+意思相同；玩家身上的、對局層級的（round／isFirst）都走它，不另開特判。
+
 動作（action）= dict，型別見下方 _ACTIONS。of ∈ {self,opponent,both}（預設 self）。
-  perN 預設以 actor 自己的 stat 計算倍數；加 "diff": true 則改用雙方該 stat 的差額
-  （絕對值），對應「お互いの♡の差1につき」這類寫法。
+  perN 的 of 決定「基數取誰的」，效果打在誰身上由 each 自己的 of 決定；
+  加 "diff": true 則改用雙方該 stat 的差額（絕對值），對應「お互いの♡の差1につき」。
+  when 是帶條件的動作包裝（{"type":"when","cond":…,"do":[…]}），讓排程到下一回合的
+  動作也能附帶條件——「次のラウンド中 雷見開きの攻+8」就是排程 + when。
 權威來源為日文效果文；無法 1:1 對應時取可結算詮釋並於卡片 notes / design 記錄（見 AGENTS 風格）。
 """
 
@@ -48,25 +55,50 @@ def _targets(game: Game, actor: int, of: str) -> list[int]:
     return [actor]
 
 
-def _stat_value(p: PlayerState, stat: str) -> int:
-    if stat == "heart":
-        return p.heart
-    if stat == "hp":
-        return p.hp
-    if stat == "atk":
-        return p.current_atk
-    if stat == "dmgTakenAttack":
-        return p.dmg_taken_attack
-    if stat == "dmgDealtAttack":
-        return p.dmg_dealt_attack
-    if stat == "prevDmgTakenAttack":
-        return p.prev_dmg_taken_attack
-    if stat == "bodyLevel":
-        return p.body_level
-    if stat == "prevCritLanded":
-        # 布林當 0/1 用，好讓它跟其他 stat 共用同一組 _OPS，不必為它另開一種條件語法。
-        return 1 if p.prev_crit_landed else 0
-    raise ValueError(f"未知 stat: {stat}")
+# 取值表。分兩層只因為資料從哪裡來不同：一層在某一方的狀態上，一層在對局上。
+# 兩層共用同一個入口 stat_value，所以同一個 stat 名字在「條件」與「perN 的基數」
+# 永遠是同一個意思——先前 round 只在條件裡認得、perN 裡認不得，就是因為有兩套取值。
+_PLAYER_STATS = {
+    "heart": lambda p: p.heart,
+    "hp": lambda p: p.hp,
+    "atk": lambda p: p.current_atk,
+    "dmgTakenAttack": lambda p: p.dmg_taken_attack,
+    "dmgDealtAttack": lambda p: p.dmg_dealt_attack,
+    "prevDmgTakenAttack": lambda p: p.prev_dmg_taken_attack,
+    "bodyLevel": lambda p: p.body_level,
+    # 布林當 0/1 用，好讓它跟其他 stat 共用同一組 _OPS，不必為它另開一種條件語法。
+    "prevCritLanded": lambda p: 1 if p.prev_crit_landed else 0,
+    # 「編成された金色メモリー1枚につき」：數該方牌組裡金色化的卡。本作全卡固定金色化，
+    # 現在恆為 24，但不寫死——哪天金色化變成可選的，這裡自動跟著變，資料不必動。
+    "goldenCards": lambda p: p.deck.golden_cards,
+}
+_GAME_STATS = {
+    "round": lambda game, idx: game.round,
+    # 「【先攻のとき】」：本回合誰先攻記在 Game 上，不在任何一方的狀態裡，故走對局層。
+    # of="opponent" 時問的就是「對手是不是先攻」，語意自然成立。
+    "isFirst": lambda game, idx: 1 if game.first == idx else 0,
+}
+# pageAttribute 不是數值而是述詞（問「有沒有這個屬性」），取值表裡沒有它，
+# 但它仍是合法的 stat 名字，故資料檢查用的名單要含它。
+KNOWN_STATS = frozenset(_PLAYER_STATS) | frozenset(_GAME_STATS) | {"pageAttribute"}
+
+
+def _stat_at(game: Game, idx: int, stat: str) -> int:
+    fn = _GAME_STATS.get(stat)
+    if fn is not None:
+        return fn(game, idx)
+    fn = _PLAYER_STATS.get(stat)
+    if fn is None:
+        raise ValueError(f"未知 stat: {stat}")
+    return fn(game.players[idx])
+
+
+def stat_value(game: Game, actor: int, stat: str, of: str = "self") -> int:
+    """取一個 stat 的值。條件與 perN 的基數都只走這一個入口。
+
+    of ∈ {self, opponent}（"both" 在取值上沒有意義，照 _targets 取第一個，即 actor）。
+    """
+    return _stat_at(game, _targets(game, actor, of)[0], stat)
 
 
 def page_attributes(page) -> set[str]:
@@ -91,23 +123,18 @@ def eval_cond(cond: dict | None, game: Game, actor: int) -> bool:
         return any(eval_cond(c, game, actor) for c in cond["any"])
     of = cond.get("of", "self")
     idx = _targets(game, actor, of)[0]
-    p = game.players[idx]
     stat = cond["stat"]
-    if stat == "round":
-        value = cond["value"]
-        value = MAX_ROUNDS if value == "final" else value   # ファイナルラウンド
-        return _OPS[cond["op"]](game.round, value)
     if stat == "pageAttribute":
-        return cond["has"] in page_attributes(p.current_page)
+        return cond["has"] in page_attributes(game.players[idx].current_page)
     cmp = cond.get("cmp")
-    if cmp == "self_gt_opp":
-        opp = game.players[game.opponent(idx)]
-        return _stat_value(p, stat) > _stat_value(opp, stat)
-    if cmp == "self_lt_opp":
-        opp = game.players[game.opponent(idx)]
-        return _stat_value(p, stat) < _stat_value(opp, stat)
-    op = _OPS[cond["op"]]
-    return op(_stat_value(p, stat), cond["value"])
+    if cmp in ("self_gt_opp", "self_lt_opp"):
+        mine = _stat_at(game, idx, stat)
+        theirs = _stat_at(game, game.opponent(idx), stat)
+        return mine > theirs if cmp == "self_gt_opp" else mine < theirs
+    value = cond["value"]
+    if stat == "round" and value == "final":
+        value = MAX_ROUNDS                                  # ファイナルラウンド
+    return _OPS[cond["op"]](_stat_at(game, idx, stat), value)
 
 
 # ---- actions ----
@@ -269,20 +296,24 @@ def _act_body_level(game, actor, a):
 
 
 def _act_per_n(game, actor, a):
-    """心/攻 N につき … ：以 actor 的 stat 計算倍數。
+    """○N につき … ：用一個 stat 算出倍數，再把 each 放大那麼多倍。
 
+    `of` 決定**基數取誰的**，不是效果打在誰身上——效果打誰由 each 自己的 of 決定。
+    兩者是獨立的，01-099L「相手の心1につき相手の攻-2」就要兩個都寫 opponent，
+    而 01-079L「相手の心1につき盾+4」是基數取對手、盾加自己。
     `diff: true` 則改用「お互いの○の差」——雙方該 stat 的差額（取絕對值，如 01-056R 的
-    「お互いの♡の差1につき」）。
+    「お互いの♡の差1につき」）；此時 of 不適用。
+    基數也可以是對局層級的值（如「現在のラウンド数1につき」＝ stat: round），
+    走的是與條件同一個 stat_value，不另開特判。
     each 有 value → 放大 value；each 無 value（如 scheduleNextRound）→ 重複套用 scale 次。
     """
     stat = a.get("stat", "heart")
     n = a.get("n", 1)
-    me = game.players[actor]
     if a.get("diff"):
-        opp = game.players[game.opponent(actor)]
-        base = abs(_stat_value(me, stat) - _stat_value(opp, stat))
+        base = abs(stat_value(game, actor, stat, "self")
+                   - stat_value(game, actor, stat, "opponent"))
     else:
-        base = _stat_value(me, stat)
+        base = stat_value(game, actor, stat, a.get("of", "self"))
     scale = base // n
     if scale <= 0:
         return
@@ -292,6 +323,21 @@ def _act_per_n(game, actor, a):
     else:
         for _ in range(scale):
             apply_action(game, actor, each)
+
+
+def _act_when(game, actor, a):
+    """條件包裝：cond 成立才跑 do。
+
+    動作層需要條件，是因為排程佇列（scheduleNextRound）存的是裸動作，而 cond 原本只存在於
+    「效果」那一層——所以「次のラウンド中 雷見開きの攻+8」這種「排到下回合、屆時才判屬性」
+    表達不出來。把條件做成動作，排程佇列不必認得 cond，照樣存一個 action 就好。
+    判定時點就是動作被執行的時點：排程的在下一回合開牌後（_apply_pending_round），
+    直接寫在效果裡的則是當下。
+    """
+    if not eval_cond(a.get("cond"), game, actor):
+        return
+    for act in a["do"]:
+        apply_action(game, actor, act)
 
 
 def _act_schedule(game, actor, a):
@@ -327,6 +373,7 @@ _ACTIONS = {
     "zeroCritRate": _act_zero_crit_rate,
     "zeroEvasion": _act_zero_evasion,
     "perN": _act_per_n,
+    "when": _act_when,
     "scheduleNextRound": _act_schedule,
     "luck": _act_luck,
     "pageAtk": _act_page_atk,

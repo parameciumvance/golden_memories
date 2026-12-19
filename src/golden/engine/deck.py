@@ -168,6 +168,15 @@ class Deck:
         """
         return self.character.base_hp + sum(p.hp_bonus for p in self.pages)
 
+    @property
+    def golden_cards(self) -> int:
+        """牌組裡金色化的卡有幾張——「編成された金色メモリー1枚につき」這類寫法的基數。
+
+        本作全卡固定金色化（見 cards.GOLDEN_BY_DEFAULT），所以現在恆為 24（12 頁 ×2）。
+        仍然逐張數而不是寫 24：金色化哪天變成可選的，這裡自動跟著變，卡片資料不必動。
+        """
+        return sum(1 for page in self.pages for card in page.cards if card.golden)
+
 
 def validate_deck(deck: Deck) -> list[str]:
     """回傳錯誤訊息清單；空清單表示合法。"""

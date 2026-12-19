@@ -279,3 +279,238 @@ def test_per_n_without_diff_still_uses_own_stat():
         {"type": "perN", "stat": "heart", "n": 1,
          "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}]})
     assert g.players[0].current_atk == 5            # 自己的心，不是差額 4
+
+
+# ================================================================================
+# TODO 1.8／1.9／1.12 解封的 24 張（design 決策 14）。
+# 這一批的動作全是引擎早就有的，所以測試盯的是**條件與基數有沒有讀對東西**：
+# 排程的加成在下一回合對「當時那一頁」判屬性、perN 的基數取誰的、先後攻讀的是 Game.first。
+# ================================================================================
+
+import pytest
+
+from golden.engine.cards import Card
+from golden.engine.characters import Character
+from golden.engine.deck import DECK_PAGES, Deck, Page
+from golden.engine.effects import apply_action
+
+
+def _card(number, attribute=None, golden=False):
+    return Card(number=number, name_ja=number, color="red", atk=0, rarity="r",
+                exclusive=False, character=None, attribute=attribute, effect_ja="",
+                effect_icon=None, effects=(), golden=golden)
+
+
+def page_of(attribute):
+    return Page(_card("x-L", attribute), _card("x-R", attribute))
+
+
+def fire_pending_round(g, actor, page):
+    """把排到本回合的動作跑掉，模擬 engine._apply_pending_round（開牌後、卡片效果前）。"""
+    p = g.players[actor]
+    p.current_page = page
+    pend, p.pending_round = p.pending_round, []
+    for act in pend:
+        apply_action(g, actor, act)
+
+
+def golden_deck(n_golden):
+    """前 n_golden 張金色化、其餘不金的 12 頁牌組。"""
+    pages = []
+    for i in range(DECK_PAGES):
+        pages.append(Page(_card(f"g{i}-L", golden=n_golden > i * 2),
+                          _card(f"g{i}-R", golden=n_golden > i * 2 + 1)))
+    return Deck("gold", pages, Character(id="t", name_ja="テスト", base_hp=100), ())
+
+
+# ---- 1.8 次のラウンド中 ○見開きの攻+X ----
+
+SCHEDULED = [
+    ("01-017L", "雷", 8, None),
+    ("01-035L", "重力", 5, None),
+    ("01-039L", "格闘", 20, 5),
+    ("01-040R", "格闘", 10, 5),
+    ("01-047L", "格闘", 12, 3),
+    ("01-048R", "格闘", 5, 3),
+    ("01-051L", "格闘", 7, None),
+    ("01-053L", "格闘", 10, None),
+    ("01-057L", "幻惑", 15, 3),
+]
+
+
+@pytest.mark.parametrize("number,attribute,value,need_heart", SCHEDULED)
+def test_scheduled_attribute_buff_only_pays_out_on_a_matching_page(
+        number, attribute, value, need_heart):
+    """排程的加成只在下一回合打出該屬性見開き時生效，打別的屬性就沒有。"""
+    g = mkgame(heart=(10, 1), atk=(0, 0))
+    run_card(g, number)
+    assert g.players[0].pending_round, f"{number} 沒排程"
+    fire_pending_round(g, 0, page_of(attribute))
+    assert g.players[0].current_atk == value
+
+    g2 = mkgame(heart=(10, 1), atk=(0, 0))
+    run_card(g2, number)
+    fire_pending_round(g2, 0, page_of("斬撃"))
+    assert g2.players[0].current_atk == 0
+
+
+@pytest.mark.parametrize("number,attribute,value,need_heart",
+                         [t for t in SCHEDULED if t[3]])
+def test_scheduled_attribute_buff_needs_its_heart_at_use_time(
+        number, attribute, value, need_heart):
+    """【心N以上のとき】是**打出當下**判的，心不夠就連排程都不該發生。"""
+    g = mkgame(heart=(need_heart - 1, 1), atk=(0, 0))
+    run_card(g, number)
+    assert not g.players[0].pending_round
+
+
+def test_031L_self_damage_now_and_gravity_buff_next_round():
+    """01-031L：自傷 5 是當下的代價，重力加成是下一回合的事——兩件事分開發生。"""
+    g = mkgame(hp=(180, 180), heart=(1, 1), atk=(0, 0))
+    run_card(g, "01-031L")
+    assert g.players[0].hp == 175
+    assert g.players[0].current_atk == 0            # 加成還沒到
+    fire_pending_round(g, 0, page_of("重力"))
+    assert g.players[0].current_atk == 10
+
+
+# ---- 1.9 perN 的基數：回合數 ----
+
+@pytest.mark.parametrize("number,per_round,unlucky_dmg,need_heart",
+                         [("01-059L", 4, 20, 10), ("01-061L", 3, 12, 5)])
+def test_round_count_scales_the_lucky_branch(number, per_round, unlucky_dmg, need_heart):
+    for rnd in (1, 4, 7):
+        g = mkgame(heart=(need_heart, 1), atk=(0, 0), lucky0=True)
+        g.round = rnd
+        run_card(g, number)
+        assert g.players[0].current_atk == per_round * rnd, f"{number} R{rnd}"
+
+
+@pytest.mark.parametrize("number,unlucky_dmg,need_heart",
+                         [("01-059L", 20, 10), ("01-061L", 12, 5)])
+def test_the_unlucky_branch_is_a_flat_self_hit(number, unlucky_dmg, need_heart):
+    """不運側不隨回合數變——只有幸運側是「ラウンド数1につき」。"""
+    g = mkgame(heart=(need_heart, 1), hp=(180, 180), atk=(0, 0), seed=1)
+    g.round = 7
+    g.players[0].guarantee_lucky = False
+    run_card(g, number)
+    # 不用 skip：種子擲到幸運就讓這條紅掉，換一顆種子，而不是靜悄悄地什麼都沒驗
+    assert [e for e in g.log if e["kind"] == "luck"][0]["lucky"] is False, "換一顆種子"
+    assert g.players[0].hp == 180 - unlucky_dmg
+
+
+def test_102R_heals_per_round_on_the_lucky_branch():
+    g = mkgame(heart=(3, 1), hp=(100, 180), atk=(0, 0), lucky0=True)
+    g.round = 6
+    run_card(g, "01-102R")
+    assert g.players[0].hp == 112                    # ♡+2 × 6 回合
+
+
+# ---- 1.9 perN 的基數：對手的數值 ----
+
+def test_079L_takes_the_opponents_heart_and_shields_itself():
+    """基數取對手、效果打自己——兩個 of 指的不是同一件事。"""
+    g = mkgame(heart=(3, 7))
+    run_card(g, "01-079L")
+    assert g.players[0].shield == 28                 # 對手心 7 × 4
+    assert g.players[1].shield == 0
+
+
+def test_099L_takes_the_opponents_heart_and_hits_the_opponent():
+    g = mkgame(heart=(8, 5), atk=(0, 30))
+    run_card(g, "01-099L")
+    assert g.players[1].current_atk == 20            # 30 − 5×2
+    assert g.players[0].current_atk == 0
+
+
+def test_099L_does_nothing_when_its_own_heart_is_short():
+    g = mkgame(heart=(7, 5), atk=(0, 30))
+    run_card(g, "01-099L")
+    assert g.players[1].current_atk == 30
+
+
+# ---- 1.9 perN 的基數：牌組裡金色化的卡 ----
+
+@pytest.mark.parametrize("n_golden", [0, 5, 24])
+def test_165R_scales_with_the_golden_cards_actually_in_the_deck(n_golden):
+    g = mkgame(heart=(8, 1), atk=(0, 0))
+    g.players[0].deck = golden_deck(n_golden)
+    run_card(g, "01-165R")
+    assert g.players[0].current_atk == n_golden      # 1枚につき攻+1
+
+
+def test_166L_is_the_shield_half_of_the_same_pair():
+    g = mkgame(heart=(8, 1))
+    g.players[0].deck = golden_deck(24)
+    run_card(g, "01-166L")
+    assert g.players[0].shield == 24
+
+
+def test_155L_counts_every_two_cards():
+    """「2枚につき攻+1」＝ n=2，24 張金色化只加 12。"""
+    g = mkgame(atk=(0, 0))
+    g.players[0].deck = golden_deck(24)
+    run_card(g, "01-155L")
+    assert g.players[0].current_atk == 12
+
+
+def test_095L_heals_two_per_golden_card_but_only_when_low():
+    g = mkgame(hp=(70, 180))
+    g.players[0].deck = golden_deck(24)
+    run_card(g, "01-095L")
+    assert g.players[0].hp == 70 + 48
+
+    g2 = mkgame(hp=(76, 180))                        # ♡76 > 75，不發動
+    g2.players[0].deck = golden_deck(24)
+    run_card(g2, "01-095L")
+    assert g2.players[0].hp == 76
+
+
+def test_172L_schedules_one_point_per_golden_card_to_next_round():
+    """加成排到下一回合，當下不動。each 沒有 value 可放大，故排了 24 個 +1。"""
+    g = mkgame(heart=(8, 1), atk=(0, 0))
+    g.players[0].deck = golden_deck(24)
+    run_card(g, "01-172L")
+    assert g.players[0].current_atk == 0
+    assert len(g.players[0].pending_round) == 24
+    fire_pending_round(g, 0, page_of(None))
+    assert g.players[0].current_atk == 24
+
+
+# ---- 1.12 先攻／後攻 ----
+
+@pytest.mark.parametrize("number,threshold", [("01-107R", 40), ("01-118R", 20)])
+def test_direct_damage_immunity_only_while_going_first(number, threshold):
+    g = mkgame()
+    g.first = 0
+    run_card(g, number)
+    assert g.players[0].immune_direct_le == threshold
+
+    g2 = mkgame()
+    g2.first = 1                                     # 自己是後攻
+    run_card(g2, number)
+    assert g2.players[0].immune_direct_le == 0
+
+
+def test_142L_adds_attack_only_while_going_first():
+    g = mkgame(atk=(10, 0))
+    g.first = 0
+    run_card(g, "01-142L")
+    assert g.players[0].current_atk == 18
+
+    g2 = mkgame(atk=(10, 0))
+    g2.first = 1
+    run_card(g2, "01-142L")
+    assert g2.players[0].current_atk == 10
+
+
+def test_143R_is_the_second_player_mirror():
+    g = mkgame()
+    g.first = 1                                      # 玩家 0 是後攻
+    run_card(g, "01-143R")
+    assert g.players[0].shield == 13
+
+    g2 = mkgame()
+    g2.first = 0
+    run_card(g2, "01-143R")
+    assert g2.players[0].shield == 0
