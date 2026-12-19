@@ -1252,6 +1252,60 @@
     "page_lock": null, "notes": "通用卡（圓框）。與 01-100R 同型，但無條件。咒語名中譯沿用姊妹專案的「葛嵐先」。大地是這批新出現的屬性。"
 },
   {
+    "number": "01-130R", "name_ja": "グランバイソン", "color": "blue", "atk": 8,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "大地",
+    "effect_ja": "【相手の盾が60以上のとき】相手に直接ダメージ30。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：動作做得到，卡在條件——cond 讀不到盾（見 TODO 1.14）。咒語名中譯沿用姊妹專案的「葛蘭拜頌」。"
+},
+  {
+    "number": "01-131L", "name_ja": "ゼベルオン", "color": "blue", "atk": 6,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "鋼鉄",
+    "effect_ja": "【相手の盾が30以上のとき】相手に直接ダメージ20。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-130R 同句型、門檻較低，同樣卡在 TODO 1.14。咒語名中譯沿用姊妹專案的「捷貝嚕嗡」。鋼鉄是這批新出現的屬性。"
+},
+  {
+    "number": "01-132R", "name_ja": "ゼベルセン", "color": "blue", "atk": 8,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "鋼鉄",
+    "effect_ja": "このラウンド中、受ける攻撃ダメージは最大100になる。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "damageCap", "value": 100, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-094R 同型，但無條件、上限較寬（100）。咒語名中譯沿用姊妹專案的「捷貝嚕先」。"
+},
+  {
+    "number": "01-133L", "name_ja": "セッコロ", "color": "red", "atk": 0,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【SETがあるとき】お互いのSETを破壊する。♡+10。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：引擎沒有「破壞 SET」這件事，條件「SETがあるとき」也問不到（見 TODO 1.17）。只實作 ♡+10 會讓它變成一張無條件的回復卡，與卡面不符，故整條留空。咒語名中譯沿用姊妹專案的「賽克羅」。"
+},
+  {
+    "number": "01-134R", "name_ja": "馬場杏杏", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【♡100以下のとき】お互いの♡+25。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "op": "<=", "value": 100, "of": "self"}, "do": [{"type": "heal", "value": 25, "of": "both"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。雙方都回復，條件只看自己。"
+},
+  {
+    "number": "01-135L", "name_ja": "高嶺華", "color": "blue", "atk": 6,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心3以上のとき】♡+7。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "heal", "value": 7, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。高嶺清麿的母親。"
+},
+  {
     "number": "01-137R", "name_ja": "ジュロン", "color": "red", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
     "effect_ja": "心-1。相手の攻-10。",
