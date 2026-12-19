@@ -946,6 +946,32 @@
     "page_lock": null, "notes": "通用卡（圓框）。卡號從這裡起不再嚴格 L/R 交替：095L、096L、097L 連三張 L。"
 },
   {
+    "number": "01-097L", "name_ja": "鬼の清麿", "color": "blue", "atk": 0,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心6以上のとき】心1につき相手に直接ダメージ2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "directDamage", "value": 2, "of": "opponent"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。"
+},
+  {
+    "number": "01-098R", "name_ja": "いでよ電撃", "color": "blue", "atk": 8,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心8以上のとき】ラウンド7の攻+20。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：「ラウンドNの⚡+X」是對第 N 回合那一頁的預先加成，pageAtk 還不能指定回合。見 TODO 1.7。"
+},
+  {
+    "number": "01-099L", "name_ja": "音のない世界の会話", "color": "red", "atk": 10,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心8以上のとき】相手の心1につき相手の攻-2。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：perN 的基數取的是對手的心之力，見 TODO 1.9。"
+},
+  {
     "number": "01-137R", "name_ja": "ジュロン", "color": "red", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
     "effect_ja": "心-1。相手の攻-10。",
