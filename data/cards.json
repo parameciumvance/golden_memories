@@ -278,6 +278,36 @@
     "page_lock": null, "notes": null
   },
   {
+    "number": "01-029L", "name_ja": "ギガノ・レイス", "color": "red", "atk": 15,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "自分に直接ダメージ5。相手の攻-7。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "directDamage", "value": 5, "of": "self"}, {"type": "atk", "op": "add", "value": -7, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "原卡 R4（暫不套用）。"
+  },
+  {
+    "number": "01-030R", "name_ja": "ギガノ・レイス", "color": "red", "atk": 10,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "【相手より攻が高いとき】相手に直接ダメージ10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "atk", "cmp": "self_gt_opp"}, "do": [{"type": "directDamage", "value": 10, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "原卡 R4（暫不套用）。效果文與 01-028R 相同，差在攻擊力與指定回合。"
+  },
+  {
+    "number": "01-031L", "name_ja": "お引き取りねがいます", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": null,
+    "effect_ja": "自分に直接ダメージ5。次のラウンド中 重力見開きの攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "directDamage", "value": 5, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "效果只實作了一半：後半的「次のラウンド中 重力見開きの攻+10」要排程動作帶條件，引擎還沒有（同 01-017L，見 TODO 1.8）。前半的自傷 5 照實作——那是這張卡的代價，少了它反而讓卡變強。待補齊。"
+  },
+  {
     "number": "01-037L", "name_ja": "ゴウ・バウレン", "color": "red", "atk": 8,
     "rarity": "legend", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
     "effect_ja": "【心7以上のとき】攻2につき攻+1。",
