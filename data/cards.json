@@ -1116,6 +1116,60 @@
     "page_lock": null, "notes": "通用卡（圓框）。與 01-113L 成對。"
 },
   {
+    "number": "01-115L", "name_ja": "リィエンの手当て", "color": "blue", "atk": 8,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "格闘",
+    "effect_ja": "【心5以上のとき】攻3につき 次のラウンド中 攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "perN", "stat": "atk", "n": 3, "each": {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 1, "of": "self"}]}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-038R、01-042R 同型，只差門檻與除數。"
+},
+  {
+    "number": "01-116R", "name_ja": "小鳥の安らぐ魔物", "color": "blue", "atk": 6,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "格闘",
+    "effect_ja": "攻3につき盾+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "perN", "stat": "atk", "n": 3, "each": {"type": "shield", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-044R 同型，無條件、除數 3。"
+},
+  {
+    "number": "01-117L", "name_ja": "今日のために…", "color": "red", "atk": 8,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【前のラウンドに受けた攻撃ダメージが10以下のとき】会心率+20%。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果不做：依賴会心（crit）系統（見 TODO 1.3）。這是第 1 彈第四張撞到会心的卡，條件與 01-084R 相同。"
+},
+  {
+    "number": "01-118R", "name_ja": "楽しみにしてたのよ！", "color": "red", "atk": 8,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【先攻のとき】このラウンド中、20以下の直接ダメージを受けない。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：與 01-107R 同句型，只差數值——動作 immuneDirectLE 早就有，卡在 cond 判不了先攻，見 TODO 1.12。"
+},
+  {
+    "number": "01-119L", "name_ja": "本当の家族", "color": "blue", "atk": 7,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【先攻のとき】このラウンド中 お互いの♡は回復しない。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作，而且卡在兩個機制：cond 判不了先攻（TODO 1.12），以及沒有「這回合不能回復」這種封鎖狀態（TODO 1.15）。"
+},
+  {
+    "number": "01-120R", "name_ja": "大好きなおねーちゃん", "color": "blue", "atk": 3,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【♡100以下のとき】心1につき♡+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "op": "<=", "value": 100, "of": "self"}, "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "heal", "value": 2, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。"
+},
+  {
     "number": "01-137R", "name_ja": "ジュロン", "color": "red", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
     "effect_ja": "心-1。相手の攻-10。",
