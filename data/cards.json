@@ -1524,6 +1524,62 @@
     "page_lock": null, "notes": "通用卡（圓框）。ノーマル。"
 },
   {
+    "number": "01-159R", "name_ja": "走ってしまえ！！！", "color": "red", "atk": 8,
+    "rarity": "c", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心10以上のとき】攻+14。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10}, "do": [{"type": "atk", "op": "add", "value": 14, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。ノーマル。"
+},
+  {
+    "number": "01-160L", "name_ja": "黒の来訪者", "color": "red", "atk": 15,
+    "rarity": "c", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "心-1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "heart", "op": "add", "value": -1, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。ノーマル，攻 15 配一個純代價的心-1。"
+},
+  {
+    "number": "01-161R", "name_ja": "あがるぞ", "color": "red", "atk": 8,
+    "rarity": "c", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：相手の心-1。25以上の攻撃ダメージを与えたとき発動。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "dmgDealtAttack", "op": ">=", "value": 25}, "do": [{"type": "heart", "op": "add", "value": -1, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。ノーマル。SET 條件與 01-139R 同為 25 以上攻擊傷害，但這張的動作做得到。"
+},
+  {
+    "number": "01-162R", "name_ja": "サイス", "color": "blue", "atk": 4,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：次のラウンド中 攻+20。相手の効果で攻が下がったとき発動。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：動作（排程加攻）做得到，卡在 SET 條件——引擎沒記「我的攻擊力被對手的效果扣過」（見 TODO 1.20）。同名卡另有 01-083L、01-084R，效果各不相同。"
+},
+  {
+    "number": "01-163L", "name_ja": "お昼ご飯", "color": "blue", "atk": 4,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "守護",
+    "effect_ja": "【相手の攻が50以上のとき】相手に直接ダメージ20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "atk", "op": ">=", "value": 50, "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。條件讀的是對手本回合那一頁的攻擊力（_stat_value 的 atk 即 current_atk）。"
+},
+  {
+    "number": "01-164R", "name_ja": "セウシル", "color": "blue", "atk": 7,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【先攻のとき】攻+6。このラウンド中、相手の効果で攻は下がらない。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作，卡在兩個機制：cond 判不了先攻（TODO 1.12），以及沒有「擋下對手扣我攻擊力」的封鎖狀態（TODO 1.20）。與 01-162R 是同一件事的正反兩面。咒語名與 01-081L 同為「仙希爾」。"
+},
+  {
     "number": "01-178R", "name_ja": "身を挺した守り", "color": "red", "atk": 0,
     "rarity": "sr", "exclusive": false, "character": null, "attribute": "守護",
     "effect_ja": "心-2。盾+30。相手の会心率を0にする。",
