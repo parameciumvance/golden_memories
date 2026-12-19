@@ -871,6 +871,16 @@
     "page_lock": null, "notes": "卡圖畫的是ガッシュ與ティオ，但星框頭像是ティオ，牌組歸屬照星框。"
 },
   {
+    "number": "01-090R", "name_ja": "それはどうかしら？", "color": "red", "atk": 7,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
+    "effect_ja": "【前のラウンドに受けた攻撃ダメージが5以下のとき】攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "prevDmgTakenAttack", "op": "<=", "value": 5, "of": "self"}, "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
     "number": "01-091L", "name_ja": "ヨポポの踊り", "color": "blue", "atk": 0,
     "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "相手と同じ攻になる。このラウンド中 自分の攻は変化しない。",
@@ -917,6 +927,24 @@
     ],
     "page_lock": null, "notes": "原卡 R6（暫不套用）。"
   },
+  {
+    "number": "01-095L", "name_ja": "極上のブリ", "color": "blue", "atk": 0,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【♡75以下のとき】編成された金色メモリー1枚につき♡+2。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：perN 的基數要數「自己牌組裡金色化的卡有幾張」，現行 perN 只取 PlayerState 上的欄位。本作全卡固定金色化，現在恆為 24 張、等同 ♡+48，但不寫死——那會把現行設定烤進資料。見 TODO 1.9。"
+},
+  {
+    "number": "01-096L", "name_ja": "変わらない心", "color": "red", "atk": 4,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "心+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "heart", "op": "add", "value": 1, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。卡號從這裡起不再嚴格 L/R 交替：095L、096L、097L 連三張 L。"
+},
   {
     "number": "01-137R", "name_ja": "ジュロン", "color": "red", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
