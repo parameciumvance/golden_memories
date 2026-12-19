@@ -136,9 +136,10 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 /* 戰場 */
 .field { margin: 12px 0; }
 /* 輔助文字（回合／VS／跳過）集中一區，不夾在兩個對頁之間佔直向空間 */
-/* 合計攻擊力改放對頁正中央之後，這裡不必再為星芒讓位，留一般間距即可 */
+/* 合計攻擊力壓在對頁上緣那一帶，有一截探到對頁之上，這裡要讓得出來：
+   半個星芒 0.21 × --cw，減去星芒中心離對頁上緣的 0.112 × --cw，約 0.1 × --cw。 */
 .fieldaux { display: flex; align-items: center; justify-content: center; gap: 16px;
-  min-height: 62px; margin-bottom: 12px; }
+  min-height: 62px; margin-bottom: calc(var(--cw) * 0.1 + 8px); }
 /* 回合數：原作是畫面左上角一塊金邊小牌子（教學2 的「R1」） */
 .roundinfo { text-align: center; color: #ffe29a; font-weight: 800; font-size: 13px;
   padding: 5px 10px; border-radius: 8px; line-height: 1.25;
@@ -164,8 +165,12 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .atk-total { position: absolute; left: 50%; z-index: 6; pointer-events: none;
   transform: translate(-50%, -50%);
   display: flex; align-items: center; line-height: 1; white-space: nowrap; }
-#atk-opp { top: calc((var(--cw) * 1.45 + 8px) / 2); }                   /* 上面那頁的中心 */
-#atk-you { top: calc((var(--cw) * 1.45 + 8px) * 1.5 + 32px); }          /* 下面那頁的中心 */
+/* 放在「兩塊遮罩合起來那一帶」的正中央：橫向是兩卡交界，直向是遮罩高度的一半。
+   遮罩高 = 卡圖高 × 15.5% = (--cw − 4) × 1.44595 × 0.155 = (--cw − 4) × 0.2241，
+   取一半 0.1121；再加 6px＝卡片在 .page-slot 裡上方的空隙 4px ＋ 卡片上邊框 2px
+   （box-sizing 是 border-box，卡圖是從邊框內側才開始的）。 */
+#atk-opp { top: calc(6px + (var(--cw) - 4px) * 0.1121); }
+#atk-you { top: calc(var(--cw) * 1.45 + 8px + 32px + 6px + (var(--cw) - 4px) * 0.1121); }
 .atk-burst { position: relative; display: grid; place-items: center;
   width: 1.45em; height: 1.45em;
   font-size: clamp(18px, calc(var(--cw) * 0.29), 70px); }   /* 上限夠高，--cw 到 230 都還是等比 */
@@ -383,7 +388,7 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   /* 卡片填滿視窗寬度（原作是直式手機、見開き佔滿整個寬度），上限 190 避免平板上過大 */
   .field { --cw: min(calc((100vw - 44px) / 2), 190px); }
   .pages { gap: 20px; } .handrow { --cw: 76px; }
-  #atk-you { top: calc((var(--cw) * 1.45 + 8px) * 1.5 + 20px); }   /* 此處 gap 是 20 */
+  #atk-you { top: calc(var(--cw) * 1.45 + 8px + 20px + 6px + (var(--cw) - 4px) * 0.1121); }
   .fieldaux { gap: 10px; }
   .deckpick { gap: 10px; }
   /* 手機候選頁會換成多列，讓選牌區可以長高而非被切掉 */
@@ -408,7 +413,7 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 
   /* 輔助文字移到左側窄欄垂直置中，兩個對頁因此直接相鄰，省下的直向空間給卡圖 */
   /* 上方留白比下方多：對手的合計攻擊力星芒有一半落在對頁上緣之上，要讓得出位置 */
-  #battle > .field { grid-area: field; margin: 12px 0 10px;
+  #battle > .field { grid-area: field; margin: calc(var(--cw) * 0.1 + 8px) 0 10px;
     display: flex; align-items: center; gap: 16px; }
   /* 合計攻擊力搬到對頁上之後，這一欄只剩回合牌與跳過鈕，收窄 108 → 84 */
   #battle > .field > .fieldaux {
@@ -419,14 +424,14 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   #battle > .field > .pages { flex: 1 1 auto; }
 
   /* 卡寬取「直向可用空間」與「對頁欄可用寬度」兩者的較小值：
-     直向＝(100vh − 上下資訊列與留白 296px) ÷ 2 個對頁 ÷ 比例 1.45
+     直向＝(100vh − 上下資訊列與留白 312px) ÷ 2 個對頁 ÷ 比例 1.45
        （資訊列照原作拆成「HP 條＋資訊」兩列，上下各多 24px；兩個對頁之間 32px；
          合計攻擊力改放對頁正中央之後，先前為星芒讓出的上方留白收了回來——
          量法：把這個常數調到「我方資訊列底下只剩 10 幾 px」，見 README 的 probe=）
      橫向＝(版面寬 − 側欄 480 − 間距 − 輔助欄 100 − 卡間距) ÷ 2 張卡
        （輔助欄由 108 收到 84，橫向常數跟著由 632 降為 608） */
   #battle > .field {
-    --cw: clamp(96px, min((100vh - 296px) / 2.9, (min(1104px, 100vw - 36px) - 608px) / 2), 230px);
+    --cw: clamp(96px, min((100vh - 312px) / 2.9, (min(1104px, 100vw - 36px) - 608px) / 2), 230px);
   }
   #battle > .sidebar .handrow { --cw: 106px; }
   #battle > .sidebar {
