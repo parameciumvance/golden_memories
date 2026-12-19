@@ -140,9 +140,24 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .card.sr { border-color: var(--sr); }
 .card.r { border-color: var(--r); }
 .card.c { border-color: var(--c); }
-.card .art { flex: 1 1 auto; min-height: 0; background-color: #241a10; background-repeat: no-repeat;
-  background-position: top center; background-size: 100% auto;
+.card .art { flex: 1 1 auto; min-height: 0; background-color: #241a10; overflow: hidden;
   display: flex; align-items: center; justify-content: center; color: #6a5a3a; font-size: 1em; }
+/* 有卡圖時改為上緣對齊：卡圖比插圖區高，露出的是上半截（含攻擊力與頭像），下半截裁掉 */
+.card .art.hasimg { align-items: flex-start; }
+
+/* 卡圖與其上的覆蓋層。.artwrap 與卡圖等大，覆蓋層的百分比才是對卡圖算的；
+   container-type 讓字級也跟著卡圖寬度走，對局中的小卡與詳情頁的大圖共用同一份樣式。 */
+.artwrap { position: relative; width: 100%; flex: 0 0 auto; container-type: inline-size; }
+.artimg { display: block; width: 100%; }
+/* 蓋掉卡圖印的「金色化前」攻擊力，改顯示引擎實際使用的值（見 app.js 的 artWithOverlay）。
+   0〜31% / 69〜100% 寬、0〜20% 高是第1彈 180 張實測出來的數字框範圍。 */
+.atkover { position: absolute; top: 0; width: 31%; height: 20%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(10, 7, 4, .93); color: #fff; font-weight: 900; font-size: 19cqw;
+  line-height: 1; letter-spacing: -.04em; text-shadow: 0 0 6px rgba(0,0,0,.8);
+  border: 1px solid var(--gold2); }
+.atkover.left  { left: 0;  border-top: none; border-left: none;  border-radius: 0 0 8px 0; }
+.atkover.right { right: 0; border-top: none; border-right: none; border-radius: 0 0 0 8px; }
 .card.red .banner { background: var(--red); }
 .card.blue .banner { background: var(--blue); }
 .card .banner { flex: 0 0 auto; padding: 3px 5px; font-weight: 700; color: #fff; white-space: nowrap;
@@ -208,9 +223,12 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .detail-box { position: relative; display: flex; gap: 18px; align-items: flex-start;
   background: var(--panel); border: 2px solid var(--gold); border-radius: 14px;
   padding: 20px; max-width: 640px; margin: 16px; }
-.detail-img { flex: 0 0 240px; width: 240px; aspect-ratio: 300 / 420; border-radius: 8px;
-  background: #241a10 center / contain no-repeat; border: 1px solid var(--gold2);
+/* 寬度固定、高度交給卡圖本身決定：各彈卡圖長寬比不盡相同，寫死 aspect-ratio 會留黑邊，
+   覆蓋層的百分比也會跟著算錯。沒有卡圖時才退回固定比例的替身方塊。 */
+.detail-img { flex: 0 0 240px; width: 240px; border-radius: 8px; overflow: hidden;
+  background: #241a10; border: 1px solid var(--gold2);
   display: flex; align-items: center; justify-content: center; color: #6a5a3a; }
+.detail-img.noimg { aspect-ratio: 300 / 420; }
 .detail-info { flex: 1; min-width: 0; }
 .detail-name { font-size: 20px; font-weight: 800; color: var(--gold); margin-bottom: 6px; }
 .detail-meta { font-size: 13px; color: #c9b98f; margin-bottom: 12px; }

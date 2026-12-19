@@ -88,7 +88,7 @@ function cardEl(c, { mini = false } = {}) {
   el.dataset.number = c.number;
   el.title = "右鍵看完整卡圖與效果";
   el.oncontextmenu = (e) => { e.preventDefault(); showCardDetail(c); };
-  // 攻擊力疊字只在「沒有卡圖」時當備援；卡圖本身上方已印有數值，載入後就移除以免重複
+  // 沒有卡圖時的備援數值；有卡圖時改由卡圖上的覆蓋層顯示，見 artWithOverlay
   const atkBadge = document.createElement("div");
   atkBadge.className = "atk";
   atkBadge.textContent = c.atk;
@@ -97,13 +97,12 @@ function cardEl(c, { mini = false } = {}) {
   art.className = "art";
   art.textContent = c.attribute || c.name || "";
   if (c.image) {
-    const img = new Image();
-    img.onload = () => {
-      art.style.backgroundImage = `url(${c.image})`;
+    artWithOverlay(c, (wrap) => {
       art.textContent = "";
+      art.classList.add("hasimg");
+      art.appendChild(wrap);
       atkBadge.remove();
-    };
-    img.src = c.image;
+    });
   }
   el.appendChild(art);
   const banner = document.createElement("div");
@@ -124,6 +123,32 @@ function cardEl(c, { mini = false } = {}) {
   meta.innerHTML = `<span>${c.number}</span><span>${(c.rarity || "").toUpperCase()}</span>`;
   el.appendChild(meta);
   return el;
+}
+
+/* 卡圖上印的攻擊力是「金色化前」的數值，而本作全卡固定金色化（攻 +1，見 cards.GOLDEN_ATK_BONUS），
+ * 所以卡圖印的永遠比引擎實際使用的少 1。第 1 彈 180 張裡只有 01-015L 是金色化後的截圖。
+ * 與其讓玩家看到一個不作數的數字，就在原數字上蓋一塊，顯示引擎真正在用的值。
+ *
+ * 位置取自 180 張卡圖的實測：數字框落在卡圖寬的 0〜31%（R 卡，印在左上）或 69〜100%
+ * （L 卡，印在右上），高的 0〜20%。L/R 版面是鏡像的，故看卡號尾碼決定邊。
+ * 覆蓋層掛在一層與卡圖等大的 .artwrap 裡，百分比才是對卡圖本身算的——.art 會把卡圖
+ * 下半截裁掉，直接拿 .art 當基準會算錯。 */
+function artWithOverlay(c, onReady) {
+  const img = new Image();
+  img.className = "artimg";
+  img.alt = "";
+  img.onload = () => {
+    const wrap = document.createElement("div");
+    wrap.className = "artwrap";
+    wrap.appendChild(img);
+    const over = document.createElement("div");
+    over.className = "atkover " + (c.number.endsWith("L") ? "right" : "left");
+    over.textContent = c.atk;
+    over.title = `攻擊力 ${c.atk}（已含金色化加成）`;
+    wrap.appendChild(over);
+    onReady(wrap);
+  };
+  img.src = c.image;
 }
 
 /* SET 卡的文字格式是「SET：<效果>。<條件>時發動。」──把條件句切成獨立一行，
@@ -627,10 +652,16 @@ async function pick(pageIndex, page, pickedEl) {
 
 function showCardDetail(c) {
   if (!c) return;
-  const img = $("detail-img");
-  img.style.backgroundImage = c.image ? `url(${c.image})` : "";
-  img.classList.toggle("noimg", !c.image);
-  img.textContent = c.image ? "" : (c.attribute || c.name || c.number);
+  const box = $("detail-img");
+  box.classList.toggle("noimg", !c.image);
+  box.textContent = c.attribute || c.name || c.number;   // 卡圖載入前／沒有卡圖時的替身
+  box.dataset.number = c.number;
+  // 連續開兩張卡的詳情時，先前那張的卡圖可能較慢才載完；認卡號，不讓它蓋到後開的這張
+  if (c.image) artWithOverlay(c, (wrap) => {
+    if (box.dataset.number !== c.number) return;
+    box.textContent = "";
+    box.appendChild(wrap);
+  });
   $("detail-name").textContent = c.name || c.name_ja || c.number;
   const bits = [`${c.number}`, `攻 ${c.atk}`, (c.rarity || "").toUpperCase()];
   if (c.attribute) bits.push(c.attribute);
