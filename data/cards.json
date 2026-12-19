@@ -1580,6 +1580,62 @@
     "page_lock": null, "notes": "通用卡（圓框）。效果未實作，卡在兩個機制：cond 判不了先攻（TODO 1.12），以及沒有「擋下對手扣我攻擊力」的封鎖狀態（TODO 1.20）。與 01-162R 是同一件事的正反兩面。咒語名與 01-081L 同為「仙希爾」。"
 },
   {
+    "number": "01-165R", "name_ja": "やさしい王様を目指して", "color": "red", "atk": 4,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心8以上のとき】編成中の金色メモリー1枚につき攻+1。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框——レジェンド的圓框是彩虹色，但仍是圓的，與星框不同）。效果未實作：perN 的基數要數「自己牌組裡金色化的卡有幾張」（同 01-095L、01-155L，見 TODO 1.9）。與 01-166L 成對，一張加攻一張加盾。"
+},
+  {
+    "number": "01-166L", "name_ja": "王にしたい気持ち", "color": "red", "atk": 8,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心8以上のとき】編成中の金色メモリー1枚につき盾+1。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（彩虹圓框）。效果未實作，同 01-165R，見 TODO 1.9。"
+},
+  {
+    "number": "01-167L", "name_ja": "清麿の入院", "color": "red", "atk": 3,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【相手より♡が少ないとき】♡+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "cmp": "self_lt_opp"}, "do": [{"type": "heal", "value": 10, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。第 1 彈第一張用到 self_lt_opp 的卡（既有的都是 self_gt_opp）。"
+},
+  {
+    "number": "01-168R", "name_ja": "ガッシュの追跡", "color": "red", "atk": 4,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【相手より♡が少ないとき】次のラウンド中 攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "cmp": "self_lt_opp"}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-167L 同為落後時才發動的卡。"
+},
+  {
+    "number": "01-169L", "name_ja": "気持ちがいいや", "color": "red", "atk": 15,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "心1につき攻+3。心を0にする。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "atk", "op": "add", "value": 3, "of": "self"}}, {"type": "heart", "op": "set", "value": 0, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（彩虹圓框）。原卡 R9（暫不套用，見 1.2）。兩個動作的順序是關鍵：先依當下心之力加攻，再把心之力歸零——反過來就永遠加 0。"
+},
+  {
+    "number": "01-170R", "name_ja": "ディノ・リグノオン", "color": "red", "atk": 25,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "お互いの心の差1につき攻+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "perN", "stat": "heart", "diff": true, "n": 1, "each": {"type": "atk", "op": "add", "value": 2, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（彩虹圓框）。原卡 R9（暫不套用，見 1.2）。perN 的 diff: true＝取雙方該 stat 的差額絕對值，與 01-056R 的「お互いの♡の差1につき」同一個用法。咒語名中譯沿用姊妹專案的「迪諾・呤固嗡」。"
+},
+  {
     "number": "01-178R", "name_ja": "身を挺した守り", "color": "red", "atk": 0,
     "rarity": "sr", "exclusive": false, "character": null, "attribute": "守護",
     "effect_ja": "心-2。盾+30。相手の会心率を0にする。",
