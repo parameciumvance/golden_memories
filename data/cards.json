@@ -416,6 +416,34 @@
     "page_lock": null, "notes": "原卡 R6（暫不套用）。與 01-038R 同句型，除數不同。"
 },
   {
+    "number": "01-043L", "name_ja": "レルド", "color": "red", "atk": 0,
+    "rarity": "sr", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "【心3以上のとき】盾+10。次のラウンド中 盾+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "shield", "value": 10, "of": "self"}, {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "shield", "value": 10, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "盾是每回合重置的，所以「次のラウンド中 盾+10」要排程而不是一次加 20。排程效果在下一回合重置之後才套用（engine._apply_pending_round）。"
+},
+  {
+    "number": "01-044R", "name_ja": "レルド", "color": "red", "atk": 5,
+    "rarity": "sr", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "【心3以上のとき】攻1につき盾+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "perN", "stat": "atk", "n": 1, "each": {"type": "shield", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-045L", "name_ja": "腕ずくの交渉", "color": "red", "atk": 10,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "効果なし。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": null
+},
+  {
     "number": "01-055L", "name_ja": "遅れてきた英雄", "color": "red", "atk": 19,
     "rarity": "legend", "exclusive": true, "character": "キャンチョメ", "attribute": null,
     "effect_ja": "【心7以上のとき】このバトル中 常に幸運状態になる。",
