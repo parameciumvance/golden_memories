@@ -4,7 +4,11 @@
 三張一批最順：文字仍清晰可讀，又比一張張開有效率得多。
 
 用法：python tools/sheet.py 01-032R 01-033L 01-034R [-o 輸出路徑]
-預設輸出 /tmp/sheet.png。卡圖取自 frontend/assets/cards/<卡號>.jpg。
+預設輸出 /tmp/sheet.png。
+
+卡圖優先取自 `frontend/assets/cards-raw/`（對齊前的原始裁切），沒有才退回
+`frontend/assets/cards/`。因為稀有度字樣與卡號印在卡框**之外**，屬遊戲 UI 而非卡面，
+`tools/align_cards.py` 裁到卡框就把它們去掉了——轉錄要讀稀有度，得看原始裁切。
 """
 from __future__ import annotations
 
@@ -13,6 +17,7 @@ import pathlib
 
 from PIL import Image
 
+RAW = pathlib.Path("frontend/assets/cards-raw")
 CARDS = pathlib.Path("frontend/assets/cards")
 
 
@@ -25,9 +30,11 @@ def main() -> None:
 
     ims = []
     for n in args.numbers:
-        p = CARDS / f"{n}.jpg"
+        p = RAW / f"{n}.jpg"
         if not p.exists():
-            raise SystemExit(f"找不到卡圖：{p}")
+            p = CARDS / f"{n}.jpg"
+        if not p.exists():
+            raise SystemExit(f"找不到卡圖：{n}")
         im = Image.open(p).convert("RGB")
         w = round(im.width * args.height / im.height)
         ims.append(im.resize((w, args.height), Image.LANCZOS))
