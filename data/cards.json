@@ -772,6 +772,36 @@
     "page_lock": null, "notes": "頭像是ココ。效果未實作：perN 的基數取的是**對手**的心之力，現行實作只取自己的（diff 也不是這個意思）。見 TODO 1.9。"
 },
   {
+    "number": "01-080R", "name_ja": "どっちが勝っても", "color": "blue", "atk": 0,
+    "rarity": "sr", "exclusive": true, "character": "ティオ", "attribute": "守護",
+    "effect_ja": "【心3以上のとき】盾+10。次のラウンド中 盾+15。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "shield", "value": 10, "of": "self"}, {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "shield", "value": 15, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "卡面寫的是「次ラウンド中」（省略了の），語意同「次のラウンド中」，effect_ja 統一記成後者。"
+},
+  {
+    "number": "01-081L", "name_ja": "セウシル", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": "守護",
+    "effect_ja": "盾+10。このラウンド中、20以下の直接ダメージを受けない。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "shield", "value": 10, "of": "self"}, {"type": "immuneDirectLE", "value": 20, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "頭像是ココ。immuneDirectLE 本來就是單回合的（reset_round_transient 會清），正合「このラウンド中」。"
+},
+  {
+    "number": "01-082R", "name_ja": "セウシル", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": "守護",
+    "effect_ja": "盾+15。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "shield", "value": 15, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
     "number": "01-088R", "name_ja": "ティオのお弁当", "color": "red", "atk": 0,
     "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
     "effect_ja": "【前のラウンドに受けた攻撃ダメージが10以下のとき】♡+15。",
