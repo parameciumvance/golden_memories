@@ -632,6 +632,34 @@
     "page_lock": null, "notes": "頭像是フォルゴレ。無條件的幸運判定。"
 },
   {
+    "number": "01-066R", "name_ja": "ポルク", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "幸運：盾+20。不運：自分に直接ダメージ7。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "luck", "lucky": [{"type": "shield", "value": 20, "of": "self"}], "unlucky": [{"type": "directDamage", "value": 7, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "與 01-065L 成對：幸運時一邊回血一邊擋刀，不運的代價相同。"
+},
+  {
+    "number": "01-067L", "name_ja": "絶世の美男子", "color": "red", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": null,
+    "effect_ja": "盾+5。♡+7。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "shield", "value": 5, "of": "self"}, {"type": "heal", "value": 7, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "頭像是フォルゴレ。無條件。"
+},
+  {
+    "number": "01-068R", "name_ja": "自慢のポケット", "color": "red", "atk": 9,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": null,
+    "effect_ja": "SET：次のラウンド中 幸運状態になる。1ラウンド経過すると発動。",
+    "effect_icon": "set",
+    "effects": [],
+    "page_lock": null, "notes": "效果未實作，缺兩樣：單回合的幸運狀態（見 TODO 1.10），以及 SET 的「經過 1 回合才發動」條件（見 TODO 1.11）。"
+},
+  {
     "number": "01-073L", "name_ja": "マ・セシルド", "color": "blue", "atk": 0,
     "rarity": "legend", "exclusive": true, "character": "ティオ", "attribute": "守護",
     "effect_ja": "【心7以上のとき】心1につき盾+10。このラウンド中、30以下の直接ダメージを受けない。",
