@@ -1306,6 +1306,16 @@
     "page_lock": null, "notes": "通用卡（圓框）。高嶺清麿的母親。"
 },
   {
+    "number": "01-136R", "name_ja": "高嶺清太郎", "color": "blue", "atk": 7,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心3以上のとき】盾+8。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "shield", "value": 8, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。高嶺清麿的父親。"
+},
+  {
     "number": "01-137R", "name_ja": "ジュロン", "color": "red", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
     "effect_ja": "心-1。相手の攻-10。",
@@ -1318,6 +1328,22 @@
     "page_lock": null, "notes": "通用卡（圓框）。"
   },
   {
+    "number": "01-138L", "name_ja": "ラージア・ジュガロ", "color": "red", "atk": 24,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
+    "effect_ja": "効果なし。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。原卡 R8（暫不套用，見 1.2）——攻 24 沒有效果，代價就是那個回合限制，與 01-126L（FR、攻 35）同一個路數。卡面明寫「効果なし」，不算待實作。咒語名中譯沿用姊妹專案的「啦及亞・茱喀蘿」。"
+},
+  {
+    "number": "01-139R", "name_ja": "バルンルン", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：次のラウンド開始時 先攻後攻は入れ替わらない。25以上の攻撃ダメージを与えたとき発動。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：SET 的條件（25 以上攻擊傷害）做得到，卡在動作——先後攻在 _start_round 是無條件互換的，沒有東西改得動（見 TODO 1.18）。咒語名中譯沿用姊妹專案的「巴倫倫」。"
+},
+  {
     "number": "01-140L", "name_ja": "水野スズメ", "color": "blue", "atk": 6,
     "rarity": "r", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "心+1。相手の心+2。",
@@ -1329,6 +1355,32 @@
     ],
     "page_lock": null, "notes": "通用卡（圓框）。"
   },
+  {
+    "number": "01-141L", "name_ja": "ナオミちゃんの救い", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "守護",
+    "effect_ja": "【♡100以下のとき】盾+20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "op": "<=", "value": 100, "of": "self"}, "do": [{"type": "shield", "value": 20, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。ナオミ 的中譯沿用姊妹專案的「直美」。"
+},
+  {
+    "number": "01-142L", "name_ja": "山中浩", "color": "red", "atk": 7,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【先攻のとき】攻+8。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：動作（加攻）做得到，卡在 cond 判不了先攻（見 TODO 1.12）。與 01-143R 成對：一張看先攻、一張看後攻。"
+},
+  {
+    "number": "01-143R", "name_ja": "岩島守", "color": "red", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【後攻のとき】盾+13。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "通用卡（圓框）。效果未實作：同 TODO 1.12，只是條件換成後攻。與 01-142L 成對。"
+},
   {
     "number": "01-178R", "name_ja": "身を挺した守り", "color": "red", "atk": 0,
     "rarity": "sr", "exclusive": false, "character": null, "attribute": "守護",
