@@ -35,6 +35,20 @@ python tools/align_cards.py --check out.png # 先驗：偵測框疊在原圖上�
 
 `--check` 的平均圖是驗收標準：邊框、角落星框、名稱橫幅若保持銳利就是對齊了，糊掉代表沒有。
 
+## 改版面時先截圖
+
+對戰畫面是疊出來的——合計攻擊力的星芒疊在見開き交界、卡面自己的攻擊力疊在卡圖角落、
+卡圖本身又裁過。這些會不會互相蓋掉，只有看畫面才知道，所以動版面前後都該拍一張：
+
+```bash
+python tools/shot.py out.png                 # 1440x1000，自動開局打 1 回合
+python tools/shot.py out.png w=430 h=932     # 手機直式（最接近原作的畫面比例）
+```
+
+需要一份 headless Chrome 與三個系統函式庫，兩者都**不必 root**，取得方式寫在
+`tools/shot.py` 的開頭。版面要像什麼樣子，依據是原作實機截圖（`教學2`／`教學3`），
+規格記在 `openspec .../specs/battle-ui/spec.md` 的「版面編排比照原作對戰畫面」。
+
 ## 測試
 
 ```bash

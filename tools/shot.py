@@ -1,0 +1,144 @@
+"""對戰畫面截圖：自動開一場、打幾回合、拍下畫面。UI 改動的驗收用。
+
+為什麼需要這個：卡牌對戰的版面是疊出來的——合計攻擊力的星芒疊在見開き交界、卡面自己的
+攻擊力疊在卡圖角落、卡圖又被裁過。這些東西會不會互相蓋掉，只有看畫面才知道；
+2026-12-19 照原作教學圖調版面時，光是「星芒蓋住卡號」就來回修了三次。
+
+用法：
+    .venv/bin/python tools/shot.py out.png              # 1440x1000，打 1 回合
+    .venv/bin/python tools/shot.py out.png w=430 h=932  # 手機尺寸
+    .venv/bin/python tools/shot.py out.png rounds=3 pick=1 deck=tio opp=wonrei
+
+前置（都不需要 root）：
+  1. 瀏覽器：`~/.cache/ms-playwright/.../chrome-headless-shell`（Playwright 裝過就有）。
+     沒有的話在別處裝一份，或把 CHROME 指到任何 Chrome/Chromium。
+  2. 它缺的系統函式庫（libnss3／libnspr4／libasound2）本機沒裝，但不必 sudo：
+         mkdir -p /tmp/chromelibs && cd /tmp/chromelibs
+         apt-get download libnss3 libnspr4 libasound2t64
+         for d in *.deb; do dpkg-deb -x "$d" root/; done
+     然後把 GOLDEN_CHROME_LIBS 指到 `/tmp/chromelibs/root/usr/lib/x86_64-linux-gnu`。
+  3. 中日文字型：容器沒有的話整頁會是方框。WSL 可直接借 Windows 的：
+         cp /mnt/c/Windows/Fonts/msjh.ttc ~/.local/share/fonts/ && fc-cache -f
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
+import urllib.request
+
+import websockets   # uvicorn 的相依，venv 裡本來就有
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+CHROME = pathlib.Path(os.environ.get("GOLDEN_CHROME") or (
+    pathlib.Path.home() /
+    ".cache/ms-playwright/chromium_headless_shell-1254/chrome-headless-shell-linux64/chrome-headless-shell"))
+LIBS = os.environ.get("GOLDEN_CHROME_LIBS", "")
+APP_PORT, CDP_PORT = 8311, 9311
+
+
+def wait_http(url: str, timeout: float = 25) -> bool:
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            urllib.request.urlopen(url, timeout=1).read()
+            return True
+        except Exception:
+            time.sleep(0.25)
+    return False
+
+
+class CDP:
+    """DevTools 協定的最小客戶端：夠拍照與點按鈕，不值得為此裝 playwright。"""
+
+    def __init__(self, ws):
+        self.ws, self.n = ws, 0
+
+    async def send(self, method: str, **params):
+        self.n += 1
+        await self.ws.send(json.dumps({"id": self.n, "method": method, "params": params}))
+        while True:
+            msg = json.loads(await self.ws.recv())
+            if msg.get("id") == self.n:
+                if "error" in msg:
+                    raise RuntimeError(f"{method}: {msg['error']}")
+                return msg.get("result", {})
+
+    async def js(self, expr: str):
+        r = await self.send("Runtime.evaluate", expression=expr, awaitPromise=True,
+                            returnByValue=True)
+        if r.get("exceptionDetails"):
+            raise RuntimeError(f"頁面擲出例外：{r['exceptionDetails'].get('text')}\n{expr[:120]}")
+        return r["result"].get("value")
+
+
+async def main() -> None:
+    if len(sys.argv) < 2:
+        raise SystemExit(__doc__)
+    out = pathlib.Path(sys.argv[1])
+    a = dict(x.split("=", 1) for x in sys.argv[2:] if "=" in x)
+    W, H = int(a.get("w", 1440)), int(a.get("h", 1000))
+    rounds, pick = int(a.get("rounds", 1)), int(a.get("pick", 0))
+    if not CHROME.exists():
+        raise SystemExit(f"找不到瀏覽器：{CHROME}（見本檔開頭的前置說明，或設 GOLDEN_CHROME）")
+
+    app = subprocess.Popen([str(ROOT / ".venv/bin/python"), "-m", "uvicorn", "golden.api.app:app",
+                            "--port", str(APP_PORT), "--log-level", "error"],
+                           cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    env = {**os.environ, **({"LD_LIBRARY_PATH": LIBS} if LIBS else {})}
+    chrome = subprocess.Popen([str(CHROME), f"--remote-debugging-port={CDP_PORT}", "--no-sandbox",
+                               "--disable-gpu", "--hide-scrollbars", f"--window-size={W},{H}",
+                               "about:blank"],
+                              env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        if not wait_http(f"http://localhost:{APP_PORT}/api/meta"):
+            raise SystemExit("後端沒起來")
+        if not wait_http(f"http://localhost:{CDP_PORT}/json/version"):
+            raise SystemExit("瀏覽器沒起來（多半是缺系統函式庫，見本檔開頭）")
+        tabs = json.load(urllib.request.urlopen(f"http://localhost:{CDP_PORT}/json/list"))
+        ws_url = [t for t in tabs if t["type"] == "page"][0]["webSocketDebuggerUrl"]
+        async with websockets.connect(ws_url, max_size=64 * 1024 * 1024) as ws:
+            c = CDP(ws)
+            await c.send("Page.enable")
+            await c.send("Runtime.enable")
+            await c.send("Emulation.setDeviceMetricsOverride", width=W, height=H,
+                         deviceScaleFactor=1, mobile=False)
+            await c.send("Page.navigate", url=f"http://localhost:{APP_PORT}/")
+            await asyncio.sleep(1.6)
+            for key, sel in (("deck", "your-deck"), ("opp", "ai-deck")):
+                if key in a:
+                    await c.js(f"(() => {{ const s = document.getElementById('{sel}');"
+                               f" s.value = {json.dumps(a[key])}; return s.value; }})()")
+            await c.js("document.getElementById('start-btn').click(); 0")
+            await asyncio.sleep(1.4)
+            for _ in range(rounds):
+                got = await c.js(
+                    "(() => { const c = document.querySelectorAll('#hand .cand');"
+                    f" if (!c.length) return 'no-cand'; c[Math.min({pick}, c.length - 1)].click();"
+                    " return 'ok'; })()")
+                if got != "ok":
+                    print("選牌中止：", got)
+                    break
+                await asyncio.sleep(3.2)      # 等演出跑完
+            shot = await c.send("Page.captureScreenshot", format="png")
+            out.write_bytes(base64.b64decode(shot["data"]))
+            print(await c.js("JSON.stringify({round: document.getElementById('roundinfo').innerText,"
+                             " atkOpp: document.getElementById('atk-opp').innerText,"
+                             " atkYou: document.getElementById('atk-you').innerText})"))
+    finally:
+        for proc in (chrome, app):
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+    print(f"寫出 {out}（{out.stat().st_size} bytes）")
+
+
+asyncio.run(main())

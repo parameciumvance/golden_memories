@@ -37,14 +37,15 @@
     <div class="field">
       <div class="fieldaux">
         <div class="roundinfo" id="roundinfo"></div>
-        <div class="atk-total opp" id="atk-opp"></div>
-        <div class="vs" id="vs">VS</div>
-        <div class="atk-total you" id="atk-you"></div>
         <button id="skip-btn" class="skip invisible">跳過演出 »</button>
       </div>
+      <!-- 合計攻擊力疊在各自見開き兩卡交界的頂端（原作的位置，見教學2／教學3）。
+           絕對定位：它的大小不影響 .pages 的高度，固定版面因此不被動到。 -->
       <div class="pages">
         <div class="page-slot" id="opp-page"></div>
         <div class="page-slot" id="you-page"></div>
+        <div class="atk-total opp" id="atk-opp"></div>
+        <div class="atk-total you" id="atk-you"></div>
         <div class="toast" id="toast"></div>
       </div>
     </div>

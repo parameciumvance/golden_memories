@@ -169,7 +169,9 @@ function pageInner(page, opts) {
   return row;
 }
 
-/* 本回合合計攻擊力顯示在輔助欄（對手在 VS 上、我方在 VS 下，對應上下兩個對頁）。
+/* 本回合合計攻擊力，疊在該方見開き兩卡交界的頂端——原作就放這裡（教學2／教學3），
+ * 而且卡面本身的攻擊力也印在卡的上緣角落，合計接在它們中間讀起來才連得上。
+ * 不加「對手／你」標籤：位置已經說明了是誰的。
  * 「連号+2」標籤永遠佔位、只切換可見性，避免有無加成時版面高度改變。 */
 function renderAtkTotal(side) {
   const idx = side === "opp" ? OPP : PLAYER;
@@ -180,9 +182,9 @@ function renderAtkTotal(side) {
   const combo = shown && b.consecutives[idx] ? "" : " invisible";
   const changed = el.dataset.val !== undefined && el.dataset.val !== val && shown;
   el.dataset.val = val;
+  el.classList.toggle("empty", !shown);
   el.innerHTML =
-    `<span class="atk-who">${side === "opp" ? "對手" : "你"}</span>` +
-    `<span class="atk-num">${val}</span>` +
+    `<span class="atk-burst"><span class="atk-num">${val}</span></span>` +
     `<span class="combo${combo}">連号+2</span>`;
   if (changed) pulse(el.querySelector(".atk-num"), "bump");
 }
@@ -207,21 +209,32 @@ function renderPageSlot(slotId, page, { flip = false } = {}) {
 
 // ---------- 玩家資訊列 ----------
 
+/* 版面照原作（教學2 的中央截圖）：HP 是一條橫跨整列的粗條，放在畫面最外緣
+ * （對手的在最上、我方的在最下）；其餘資訊擠在靠中央的那一列，順序是
+ * 先/後 徽章 → 魔物＋搭檔頭像 → 心之力 → （我們多加的盾／SET）→ 山札。
+ * 兩列的上下順序由 CSS 的 column / column-reverse 決定，HTML 只有一種寫法。 */
 function barHtml(side, b, idx) {
   const hp = b.hps[idx], mhp = state.maxHp[idx] || hp || 1;
   const pct = Math.max(0, Math.min(100, (hp / mhp) * 100));
-  const name = idx === PLAYER ? (state.snapshot?.you.name || "你") : (state.snapshot?.opponent.name || "AI");
+  const view = idx === PLAYER ? state.snapshot?.you : state.snapshot?.opponent;
+  const name = view?.name || (idx === PLAYER ? "你" : "AI");
   const isFirst = b.first === idx;
-  return `<div class="pname">${name}</div>
-    <div class="hpwrap">
+  const pool = view?.pool_count;
+  return `<div class="hprow">
+      <span class="hpheart">♥</span>
+      <span class="hpnum"><span id="hpnum-${side}">${hp}</span><small>/${mhp}</small></span>
       <div class="hpbar"><div class="hpfill" id="hpfill-${side}" style="width:${pct}%"></div></div>
-      <div class="hpnum">HP <span id="hpnum-${side}">${hp}</span> / ${mhp}</div>
     </div>
-    <span class="stat heart" id="heart-${side}">心 ${b.hearts[idx]}</span>
-    <span class="stat shield ${b.shields[idx] ? "" : "off"}" id="shield-${side}">盾 ${b.shields[idx]}</span>
-    <span class="stat set ${b.sets[idx] ? "" : "off"}" id="set-${side}">SET</span>
-    <span class="firsttag ${isFirst ? "first" : "second"}">${isFirst ? "先攻" : "後攻"}</span>
-    ${avatarsHtml(idx)}`;
+    <div class="inforow">
+      <span class="firsttag ${isFirst ? "first" : "second"}"
+        title="${isFirst ? "本回合先攻" : "本回合後攻"}">${isFirst ? "先" : "後"}</span>
+      ${avatarsHtml(idx)}
+      <span class="pname">${esc(name)}</span>
+      <span class="gem heart" id="heart-${side}" title="心之力"><i></i>${b.hearts[idx]}</span>
+      <span class="stat shield ${b.shields[idx] ? "" : "off"}" id="shield-${side}">盾 ${b.shields[idx]}</span>
+      <span class="stat set ${b.sets[idx] ? "" : "off"}" id="set-${side}">SET</span>
+      <span class="deckpile${pool === undefined ? " invisible" : ""}" title="山札剩餘">${pool ?? 0}</span>
+    </div>`;
 }
 
 /* 原作的做法：資訊列放魔物與搭檔兩個頭像，點下去才看能力（教學2「點擊角色頭像能確認角色效果」）。
@@ -400,7 +413,8 @@ function applySnapshot(snap, { resetBoard = false } = {}) {
     round: snap.round,
   };
   renderBars();
-  $("roundinfo").textContent = `第 ${snap.round} / ${snap.max_rounds} 回合`;
+  // 原作是左上角一塊寫著「R1」的小牌子；這裡照它做成兩行，窄欄位也不會折行折得難看
+  $("roundinfo").innerHTML = `第 ${snap.round} 回合<br><small>／共 ${snap.max_rounds}</small>`;
   if (resetBoard) {
     renderPageSlot("opp-page", null);
     renderPageSlot("you-page", null);
@@ -451,10 +465,15 @@ function renderHand(snap) {
     c.dataset.slot = i;
     c.tabIndex = 0;
     const p = cand.page;
+    // 合計攻擊力擺在該組的右上角（原作教學2 的候選列就是這樣標），不再是卡片下方的一行字
+    const atk = document.createElement("span");
+    atk.className = "cand-atk";
+    atk.textContent = p ? p.atk : 0;
+    c.appendChild(atk);
     c.appendChild(pageInner(p, { mini: true }));
     const info = document.createElement("div");
     info.className = "cand-info";
-    info.innerHTML = `攻 <b>${p ? p.atk : 0}</b>` + (p && p.consecutive ? ` <span class="combo">連号+2</span>` : "")
+    info.innerHTML = (p && p.consecutive ? `<span class="combo">連号+2</span>` : "")
       + ` <span class="kbd">${i + 1}</span>`;
     c.appendChild(info);
     const go = () => pick(cand.index, p, c);
@@ -511,7 +530,7 @@ async function step(ev) {
     case "round_start":
       state.board.round = ev.round;
       state.board.first = ev.first;
-      $("roundinfo").textContent = `第 ${ev.round} 回合`;
+      $("roundinfo").innerHTML = `第 ${ev.round} 回合<br><small>／共 ${state.snapshot?.max_rounds ?? 10}</small>`;
       updateBoard(ev, { skipAtks: true });   // 不清場：上一回合的對頁留到玩家選牌時才換掉
       logLine(`── 第 ${ev.round} 回合（${who(ev.first)}先攻）`, null, true);
       await d(420);

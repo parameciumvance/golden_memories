@@ -53,16 +53,25 @@ button.primary {
 button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f; }
 .hint { color: #a08a5a; font-size: 13px; min-height: 18px; }
 
-/* 玩家資訊列 */
-.playerbar { display: flex; align-items: center; gap: 14px; padding: 8px 12px;
+/* 玩家資訊列：兩列。HP 是一條橫跨整列的粗條，照原作擺在畫面最外緣——對手的在最上、
+ * 我方的在最下（見教學2 的中央截圖）。上下順序只由這裡的 column／column-reverse 決定，
+ * HTML 兩邊是同一份（見 app.js 的 barHtml）。 */
+.playerbar { display: flex; flex-direction: column; gap: 6px; padding: 7px 12px;
   background: var(--panel); border: 1px solid var(--gold2); border-radius: 10px;
   position: relative; }
-.pname { font-weight: 700; min-width: 54px; }
-.hpwrap { flex: 1; }
-.hpbar { height: 14px; background: #3a2a1a; border-radius: 8px; overflow: hidden; border: 1px solid #000; }
-/* 血條與合計攻擊力都不以顏色分敵我：靠位置（對手在上、我方在下）與標籤區分即可 */
-.hpfill { height: 100%; background: linear-gradient(90deg,#64d36b,#2a9d4a); transition: width .4s; }
-.hpnum { font-size: 12px; color: #d9c79a; }
+.side.you .playerbar { flex-direction: column-reverse; }
+.hprow { display: flex; align-items: center; gap: 8px; }
+.inforow { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+.pname { font-weight: 700; color: #c9b98f; font-size: 13px; }
+.hpheart { color: #ff6aa8; font-size: 15px; line-height: 1; }
+/* 血條與合計攻擊力都不以顏色分敵我：靠位置（對手在上、我方在下）區分即可 */
+.hpbar { flex: 1; height: 16px; background: #0b0805; border-radius: 4px; overflow: hidden;
+  border: 1px solid #000; box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+.hpfill { height: 100%; background: linear-gradient(180deg,#8ff07a,#39b544 60%,#1f8a35);
+  transition: width .4s; }
+.hpnum { font-size: 17px; font-weight: 900; color: #fff; letter-spacing: -.5px;
+  text-shadow: 0 1px 0 #000; min-width: 76px; }
+.hpnum small { font-size: 11px; font-weight: 600; color: #a08a5a; letter-spacing: 0; }
 .stat { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 2px 8px;
   background: #0e0b07; border-radius: 20px; border: 1px solid #4a3a1a; }
 .stat.heart { color: #7fd3ff; }
@@ -97,30 +106,76 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .stat.bump { animation: bump .32s ease-out; }
 @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.4); } 100% { transform: scale(1); } }
 #hpnum-you.bump, #hpnum-opp.bump { display: inline-block; animation: bump .32s ease-out; color: #8fe08f; }
-.firsttag { font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 6px; }
-.firsttag.first { background: #7fd3ff; color: #06283a; }
-.firsttag.second { background: #e8a04b; color: #3a2206; }
+/* 先／後：原作是資訊列最左的一枚大徽章，藍＝先攻、粉＝後攻，只有一個字 */
+.firsttag { flex: 0 0 auto; width: 28px; height: 28px; display: grid; place-items: center;
+  font-size: 16px; font-weight: 900; border-radius: 7px; line-height: 1;
+  box-shadow: 0 2px 0 rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.45); }
+.firsttag.first { background: linear-gradient(180deg,#9fe6ff,#2f9fd8); color: #05293c; }
+.firsttag.second { background: linear-gradient(180deg,#ffa6dc,#d4479e); color: #3d0825; }
+
+/* 心之力：原作是一枚藍寶石加數字，不是文字藥丸 */
+.gem { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 9px 2px 5px; border-radius: 7px; background: #0b1420;
+  border: 1px solid #2d5c7d; font-weight: 900; font-size: 15px; color: #fff;
+  text-shadow: 0 1px 0 #000; line-height: 1; min-height: 24px; }
+.gem i { width: 11px; height: 11px; transform: rotate(45deg); border-radius: 2px;
+  background: linear-gradient(135deg,#bdf0ff,#3aa9e6 55%,#1b6fa8);
+  box-shadow: 0 0 6px rgba(90,200,255,.75); }
+
+/* 山札（剩餘見開き數）：原作資訊列最外側的圓形牌堆圖示 */
+.deckpile { flex: 0 0 auto; margin-left: auto; width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #d9c79a;
+  background: radial-gradient(circle at 35% 30%, #4a3a22, #221a0e);
+  border: 1px solid var(--gold2); box-shadow: inset 0 0 6px rgba(0,0,0,.7); }
 
 /* 戰場 */
 .field { margin: 12px 0; }
 /* 輔助文字（回合／VS／跳過）集中一區，不夾在兩個對頁之間佔直向空間 */
+/* margin-bottom 要留得夠：對手的合計攻擊力星芒有一半落在對頁上緣之上，會頂到這一列 */
 .fieldaux { display: flex; align-items: center; justify-content: center; gap: 16px;
-  min-height: 62px; margin-bottom: 6px; }
-.roundinfo { text-align: center; color: var(--gold); font-weight: 700; }
-.pages { --cw: 120px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  min-height: 62px; margin-bottom: 28px; }
+/* 回合數：原作是畫面左上角一塊金邊小牌子（教學2 的「R1」） */
+.roundinfo { text-align: center; color: #ffe29a; font-weight: 800; font-size: 13px;
+  padding: 5px 10px; border-radius: 8px; line-height: 1.25;
+  background: linear-gradient(180deg,#4a3614,#231906); border: 1px solid var(--gold2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.15); }
+.roundinfo small { font-size: 11px; font-weight: 600; color: #a08a5a; }
+/* gap 不只是留白：合計攻擊力的星芒就站在兩個對頁之間，gap 太小它會蓋掉上面那張卡的卡號。 */
+.pages { --cw: 120px; display: flex; flex-direction: column; align-items: center; gap: 32px;
   position: relative; }
 .page-slot { height: calc(var(--cw) * 1.45 + 8px); display: flex; gap: 6px;
   justify-content: center; align-items: center; }
 .page { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .cardrow { display: flex; gap: 6px; justify-content: center; }
-/* 本回合合計攻擊力：輔助欄的主角，放大顯示。雙方同為主題金色，不以顏色分敵我 */
-.atk-total { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.1; }
-.atk-who { font-size: 11px; color: #a08a5a; }
-.atk-num { font-size: 32px; font-weight: 900; letter-spacing: -1px; color: var(--gold);
-  text-shadow: 0 2px 0 #000, 0 0 10px rgba(0,0,0,.55); }
+/* 本回合合計攻擊力：原作疊在該方見開き兩卡交界的頂端，白色大字配金色星芒。
+ * 絕對定位（.pages 已是 position: relative），所以它多大都不會動到固定的版面高度。
+ * top 的算式＝一個 .page-slot 的高（--cw × 1.45 + 8）＋ .pages 的 gap 6。 */
+.atk-total { position: absolute; left: 50%; z-index: 6; pointer-events: none;
+  /* 不是 -50%：卡面自己的攻擊力就印在左右兩卡的內側上角，也就是星芒正下方。
+     往上多挪一截，兩個數字才不會疊在一起（原作的見開き是斜的、頂端有個 V 形凹口，
+     我們的卡是方的，只能靠位移讓出來）。 */
+  transform: translate(-50%, -68%);
+  /* 橫排：整塊的高度就是星芒的高度。排成直的話「連号+2」會往下壓到卡面上。 */
+  display: flex; align-items: center; gap: 4px; line-height: 1; white-space: nowrap; }
+/* 兩邊的處境不同，位移不一樣：對手那枚上面是空的、下面就是卡，往上挪才讓得開；
+   我方那枚夾在兩個對頁中間，上有卡號列、下有卡面攻擊力，置中才兩邊都只擦到一點。 */
+#atk-opp { top: 0; }
+#atk-you { top: calc(var(--cw) * 1.45 + 8px + 32px / 2);    /* 一個 page-slot 高 + 半個 gap */
+  transform: translate(-50%, -50%); }
+/* 星芒寬度刻意壓在卡寬的 0.4 以內：卡面自己的攻擊力印在左右兩卡的外側上角、卡號在下緣，
+   星芒一大就會蓋掉它們（原作的星芒也只有卡寬的三分之一上下）。 */
+.atk-burst { display: grid; place-items: center; width: 2.1em; height: 2.1em;
+  font-size: clamp(15px, calc(var(--cw) * 0.15), 28px);
+  background: radial-gradient(circle, #ffe59a 0%, #f0b23c 42%, rgba(200,130,20,0) 72%);
+  filter: drop-shadow(0 2px 6px rgba(0,0,0,.75)); }
+.atk-num { font-size: 1em; font-weight: 900; letter-spacing: -.04em; color: #fff;
+  text-shadow: 0 0 3px #a9661a, 1px 1px 0 #6b3c06, -1px 1px 0 #6b3c06,
+               1px -1px 0 #6b3c06, -1px -1px 0 #6b3c06; }
+.atk-total.empty .atk-burst { background: none; filter: none; }
+.atk-total.empty .atk-num { color: #6a5a3a; text-shadow: none; }
 .atk-num.bump { display: inline-block; animation: bump .32s ease-out; }
-.combo { font-size: 11px; color: #ffcf6a; border: 1px solid var(--gold2); border-radius: 6px; padding: 0 4px; }
-.vs { font-weight: 900; color: var(--gold2); font-size: 22px; }
+.combo { font-size: 11px; color: #ffcf6a; background: rgba(12,8,4,.86);
+  border: 1px solid var(--gold2); border-radius: 6px; padding: 0 4px; }
 .flip-in { animation: flipin .28s ease-out; }
 @keyframes flipin { from { transform: rotateY(90deg) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -142,8 +197,13 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .card.c { border-color: var(--c); }
 .card .art { flex: 1 1 auto; min-height: 0; background-color: #241a10; overflow: hidden;
   display: flex; align-items: center; justify-content: center; color: #6a5a3a; font-size: 1em; }
-/* 有卡圖時改為上緣對齊：卡圖比插圖區高，露出的是上半截（含攻擊力與頭像），下半截裁掉 */
-.card .art.hasimg { align-items: flex-start; }
+/* 有卡圖時改為上緣對齊：卡圖比插圖區高，露出的是上半截（含攻擊力與頭像），下半截裁掉。
+   裁切處常常落在卡圖自己的日文名稱帶中間（各卡位置不一致，實測 0.56〜0.65，
+   沒有單一比例切得乾淨），所以在下緣淡出收邊——看起來是收掉，不是被切斷。 */
+.card .art.hasimg { align-items: flex-start; position: relative; }
+.card .art.hasimg::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0;
+  height: 14%; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(13,10,6,0), rgba(13,10,6,.92) 78%, #0d0a06); }
 
 /* 卡圖與其上的覆蓋層。.artwrap 與卡圖等大，覆蓋層的百分比才是對卡圖算的；
    container-type 讓字級也跟著卡圖寬度走，對局中的小卡與詳情頁的大圖共用同一份樣式。 */
@@ -181,9 +241,15 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   justify-content: center; align-items: center; }
 .handlabel { text-align: center; color: var(--gold); font-size: 13px; margin-bottom: 8px; }
 .handrow { --cw: 108px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-.cand { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px;
-  border: 1px dashed #4a3a1a; border-radius: 10px; cursor: pointer; background: #140f08;
+.cand { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 6px; border: 1px dashed #4a3a1a; border-radius: 10px; cursor: pointer; background: #140f08;
   transition: transform .1s, border-color .1s, box-shadow .1s; }
+/* 該組的合計攻擊力：原作標在候選那一組的右上角（教學2 的候選列） */
+.cand-atk { position: absolute; top: -9px; right: -7px; z-index: 2; min-width: 28px; height: 24px;
+  padding: 0 6px; display: grid; place-items: center; border-radius: 12px;
+  font-size: 15px; font-weight: 900; color: #fff; letter-spacing: -.5px;
+  background: linear-gradient(180deg,#ffd76a,#d88f1c); border: 1px solid #6b3c06;
+  text-shadow: 0 1px 0 rgba(0,0,0,.45); box-shadow: 0 2px 5px rgba(0,0,0,.55); }
 .cand .cardrow { gap: 4px; }
 .cand:hover, .cand:focus { transform: translateY(-4px); border-color: var(--gold);
   box-shadow: 0 6px 16px rgba(0,0,0,.5); outline: none; }
@@ -290,8 +356,10 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   .flip-in, .stat.bump, .float, .shake, .card.flash { animation: none !important; }
 }
 @media (max-width: 620px) {
-  .pages { --cw: 108px; gap: 4px; } .handrow { --cw: 76px; }
-  .vs { font-size: 16px; } .fieldaux { gap: 10px; }
+  /* 卡片填滿視窗寬度（原作是直式手機、見開き佔滿整個寬度），上限 190 避免平板上過大 */
+  .pages { --cw: min(calc((100vw - 44px) / 2), 190px); gap: 20px; } .handrow { --cw: 76px; }
+  #atk-you { top: calc(var(--cw) * 1.45 + 8px + 20px / 2); }
+  .fieldaux { gap: 10px; }
   .deckpick { gap: 10px; }
   /* 手機候選頁會換成多列，讓選牌區可以長高而非被切掉 */
   .hand { height: auto; min-height: 236px; }
@@ -314,21 +382,24 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   #battle > .side.you { grid-area: you; }
 
   /* 輔助文字移到左側窄欄垂直置中，兩個對頁因此直接相鄰，省下的直向空間給卡圖 */
-  #battle > .field { grid-area: field; margin: 10px 0; display: flex; align-items: center; gap: 16px; }
+  /* 上方留白比下方多：對手的合計攻擊力星芒有一半落在對頁上緣之上，要讓得出位置 */
+  #battle > .field { grid-area: field; margin: 40px 0 10px; display: flex; align-items: center; gap: 16px; }
+  /* 合計攻擊力搬到對頁上之後，這一欄只剩回合牌與跳過鈕，收窄 108 → 84 */
   #battle > .field > .fieldaux {
-    flex: 0 0 108px; flex-direction: column; justify-content: center; gap: 14px;
+    flex: 0 0 84px; flex-direction: column; justify-content: center; gap: 14px;
     margin: 0; min-height: 0;
   }
   #battle > .field > .fieldaux .skip { padding: 4px 8px; font-size: 12px; white-space: nowrap; }
-  #battle > .field > .fieldaux .atk-num { font-size: 52px; letter-spacing: -2px; }
-  #battle > .field > .fieldaux .atk-who { font-size: 12px; }
   #battle > .field > .pages { flex: 1 1 auto; }
 
   /* 卡寬取「直向可用空間」與「對頁欄可用寬度」兩者的較小值：
-     直向＝(100vh − 上下資訊列與留白 246px) ÷ 2 個對頁 ÷ 比例 1.45
-     橫向＝(版面寬 − 側欄 480 − 間距 − 輔助欄 124 − 卡間距) ÷ 2 張卡 */
+     直向＝(100vh − 上下資訊列與留白 366px) ÷ 2 個對頁 ÷ 比例 1.45
+       （346 比先前的 246 多 100：資訊列照原作拆成「HP 條＋資訊」兩列上下各多 24px，
+         兩個對頁之間讓出 32px、上方再讓出 30px 給合計攻擊力的星芒，其餘為原有留白）
+     橫向＝(版面寬 − 側欄 480 − 間距 − 輔助欄 100 − 卡間距) ÷ 2 張卡
+       （輔助欄由 108 收到 84，橫向常數跟著由 632 降為 608） */
   #battle > .field > .pages {
-    --cw: clamp(96px, min((100vh - 246px) / 2.9, (min(1104px, 100vw - 36px) - 632px) / 2), 230px);
+    --cw: clamp(96px, min((100vh - 366px) / 2.9, (min(1104px, 100vw - 36px) - 608px) / 2), 230px);
   }
   #battle > .sidebar .handrow { --cw: 106px; }
   #battle > .sidebar {
