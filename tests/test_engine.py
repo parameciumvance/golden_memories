@@ -213,6 +213,33 @@ def test_set_override():
     assert g.players[0].heart == h0 + 1 + 1
 
 
+@pytest.mark.parametrize("opponent_attribute,should_fire", [("格闘", True), ("雷", False)])
+def test_a_set_condition_can_read_the_opponents_page(opponent_attribute, should_fire):
+    """setCond 帶 `of: opponent` SHALL 看對手開的那一頁，不是自己的。
+
+    第 1 彈有一整組「相手が○○見開きを使用したとき発動」的 SET 卡（01-150R、01-151R、
+    01-152R），全靠這個讀法。SET 在雙方都開完牌之後才結算（engine._resolve_round 末尾），
+    所以那時對手的 current_page 已經有值——這條測試把那個時序一起釘住。
+    """
+    trap = [{"timing": "set",
+             "setCond": {"stat": "pageAttribute", "has": "格闘", "of": "opponent"},
+             "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}]
+    def attributed(number):
+        c = card(number, "red", 0)
+        return Card(number=c.number, name_ja=c.name_ja, color=c.color, atk=c.atk,
+                    rarity=c.rarity, exclusive=False, character=None,
+                    attribute=opponent_attribute, effect_ja="", effect_icon=None,
+                    effects=(), golden=False)
+    setter = Deck("set", [page(card("t-L", "red", 0, trap), card("t-R", "red", 0))] * 12, TEST_CHAR)
+    victim = Deck("vic", [page(attributed("v-L"), attributed("v-R"))] * 12, TEST_CHAR)
+    g = new_game(setter, victim, seed=11)
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    hits = [e for e in g.log if e["kind"] == "direct_damage" and e["target"] == 1]
+    assert bool(hits) is should_fire, (
+        f"對手開 {opponent_attribute} 見開き時，SET 應{'' if should_fire else '不'}發動：{hits}")
+
+
 def test_attack_damage_counters_are_measured_after_the_shield():
     """原作教學圖定義「攻撃ダメージ＝被盾抵銷後，實際受到的傷害」。
 

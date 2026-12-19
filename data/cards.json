@@ -1438,6 +1438,36 @@
     "page_lock": null, "notes": "通用卡（圓框）。譯名與 01-058R「給露西卡一個笑容」一致。"
 },
   {
+    "number": "01-150R", "name_ja": "バルカンのはか", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：相手に直接ダメージ20。相手が格闘見開きを使用したとき発動。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "格闘", "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-151R、01-152R 是同一組，只差觸發屬性。setCond 帶 of: opponent 讀的是對手那一頁——SET 在雙方都開完牌之後才結算，那時對手的頁面已經有值（見 tests/test_engine.py 的 test_a_set_condition_can_read_the_opponents_page）。バルカン 的中譯沿用姊妹專案的「巴爾漢」。"
+},
+  {
+    "number": "01-151R", "name_ja": "泣き虫みかちゃん", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：相手に直接ダメージ20。相手が重力見開きを使用したとき発動。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "重力", "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-150R 同組，觸發屬性為重力。"
+},
+  {
+    "number": "01-152R", "name_ja": "にょきまろ", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
+    "effect_ja": "SET：相手に直接ダメージ20。相手が幻惑見開きを使用したとき発動。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "幻惑", "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-150R 同組，觸發屬性為幻惑。卡名是賈修替盆栽取的名字，姊妹專案沒有對照，取意譯「冒芽丸」（にょき＝冒出來的狀聲詞）。"
+},
+  {
     "number": "01-178R", "name_ja": "身を挺した守り", "color": "red", "atk": 0,
     "rarity": "sr", "exclusive": false, "character": null, "attribute": "守護",
     "effect_ja": "心-2。盾+30。相手の会心率を0にする。",
