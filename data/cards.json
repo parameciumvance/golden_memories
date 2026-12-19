@@ -550,6 +550,32 @@
     "notes": null
   },
   {
+    "number": "01-057L", "name_ja": "一緒に戦ってくれるかい", "color": "red", "atk": 3,
+    "rarity": "sr", "exclusive": true, "character": "キャンチョメ", "attribute": null,
+    "effect_ja": "【心3以上のとき】次のラウンド中 幻惑見開きの攻+15。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "頭像是フォルゴレ（キャンチョメ 的搭檔）。效果未實作：條件式排程加成，見 TODO 1.8。"
+},
+  {
+    "number": "01-058R", "name_ja": "ルシカに笑顔を", "color": "red", "atk": 2,
+    "rarity": "sr", "exclusive": true, "character": "キャンチョメ", "attribute": null,
+    "effect_ja": "SET：♡+20。心3以上で幻惑の見開きを使用すると発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"all": [{"stat": "heart", "op": ">=", "value": 3}, {"stat": "pageAttribute", "has": "幻惑"}]}, "do": [{"type": "heal", "value": 20, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-059L", "name_ja": "ポルク", "color": "blue", "atk": 12,
+    "rarity": "sr", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "【心10以上のとき】幸運：現在のラウンド数1につき攻+4。不運：自分に直接ダメージ20。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "原卡 FR（最終回合限定，暫不套用）。效果未實作：幸運／不運（luck）引擎有，缺的是 perN 以「現在的回合數」當基數——_stat_value 只認 PlayerState 上的欄位，回合數在 Game 上。見 TODO 1.9。"
+},
+  {
     "number": "01-073L", "name_ja": "マ・セシルド", "color": "blue", "atk": 0,
     "rarity": "legend", "exclusive": true, "character": "ティオ", "attribute": "守護",
     "effect_ja": "【心7以上のとき】心1につき盾+10。このラウンド中、30以下の直接ダメージを受けない。",
