@@ -297,14 +297,22 @@ def _act_heart_cap(game, actor, a):
 def _act_atk(game, actor, a):
     """攻擊力增減。
 
-    調降**對手**的攻擊力時另外處理兩件事（見 TODO 1.20）：對方若有
-    「相手の効果で攻は下がらない」（01-164R）就不發生；沒有的話記一筆
-    atk_cut_by_opponent，供「相手の効果で攻が下がったとき発動」（01-162R）偵測。
-    先算出結果再決定要不要套用——封鎖是「不准發生」，不是「發生了再還原」。
+    兩種封鎖，範圍不同，判斷的時機也不同：
+    - no_atk_change（01-091L「このラウンド中 自分の攻は変化しない」）是全面凍結：從它
+      生效起到回合結束，任何來源的任何變動都不准（自己右頁的加攻也算），在算之前就擋掉。
+      本回合的排程加成不受影響——那是在開牌後、卡片效果前就套用完的（見 engine）。
+    - no_atk_down_by_opponent（01-164R「相手の効果で攻は下がらない」）只擋對手造成的
+      調降，要先算出結果才知道算不算「下がった」。
+
+    調降**對手**的攻擊力時另外記一筆 atk_cut_by_opponent，供「相手の効果で攻が下がった
+    とき発動」（01-162R）偵測。被擋下來的不記——封鎖是「不准發生」，不是「發生了再還原」。
     """
     op = a["op"]
     for i in _targets(game, actor, a.get("of", "self")):
         p = game.players[i]
+        if p.no_atk_change:
+            game.emit("atk_change_blocked", target=i, by=actor)
+            continue
         before = p.current_atk
         if op == "add":
             value = p.current_atk + a["value"]
@@ -421,6 +429,7 @@ _BLOCKS = {
     "heal": "no_heal",                          # ♡は回復しない
     "heartDown": "no_heart_down_by_opponent",   # 相手の効果で心は下がらない
     "atkDown": "no_atk_down_by_opponent",       # 相手の効果で攻は下がらない
+    "atkChange": "no_atk_change",               # このラウンド中 自分の攻は変化しない
 }
 
 

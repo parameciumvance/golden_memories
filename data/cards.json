@@ -923,9 +923,10 @@
     "effect_ja": "相手と同じ攻になる。このラウンド中 自分の攻は変化しない。",
     "effect_icon": null,
     "effects": [
-      {"timing": "onUse", "do": [{"type": "atk", "op": "setEqualOpponent", "of": "self"}]}
+      {"timing": "onUse", "do": [{"type": "atk", "op": "setEqualOpponent", "of": "self"},
+                                 {"type": "block", "what": "atkChange", "of": "self"}]}
     ],
-    "page_lock": null, "notes": "效果文語意含糊，首版實作為『自身攻擊力變為與對手相同』（待校正，見 design）。"
+    "page_lock": null, "notes": "後半句「このラウンド中 自分の攻は変化しない」詮釋為全面凍結（任何來源都不准動），不是只擋對手的調降——原文沒寫「相手の効果で」，而且「このラウンド中」這個期間限定語在單純快照的讀法下是贅字。代價是同回合右頁的加攻會失效（左頁先結算），這張卡因此是一面純鏡子。見 design 決策 20。"
   },
   {
     "number": "01-092R", "name_ja": "ありがとうヨポポ", "color": "blue", "atk": 0,

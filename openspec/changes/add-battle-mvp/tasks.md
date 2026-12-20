@@ -116,3 +116,11 @@
 - [x] 14.9 測試：28 張逐卡行為測試（條件成立／不成立都測）、引擎層的先後攻與開牌留底、10 條資料檢查的反例；12 項記憶體內變異測試全部咬住（含一項原本漏掉、補了引擎層測試才咬住的）
 - [x] 14.10 實戰煙霧測試：4 副涵蓋 28/28 新卡的牌組 × 80 場 × 2 組 HP 設定，全部跑完、無負值狀態，新事件（`schedule_missed`／`heal_blocked`／`heart_down_blocked`／`set_destroyed`／`turn_order_kept`／`heart_cap`／`hp_scaled`）都在真實對局中出現過
 - [x] 14.11 對戰紀錄接上新事件：引擎的 `emit` 是演出的唯一來源，而 `step()` 不認得的 kind 會掉進 `default` **被靜靜吞掉**。補上 9 個新事件的 case，順手補掉会心那一輪留下的同一種洞（`crit_zeroed`／`evasion_zeroed` 從來沒人接）；刻意不演出的 `turn_order_kept` 也寫一個附理由的 case，不靠掉進 default。新增 `tests/test_frontend_events.py` 雙向掃描（引擎發的都有人接、app.js 沒在等沒人發的事件），兩個方向都驗過會紅
+
+## 15. `01-091L` 後半句的詮釋（見 design 決策 20）
+
+- [x] 15.1 使用者拍板「このラウンド中 自分の攻は変化しない」採**全面凍結**讀法（A 快照／B 防護／C 凍結三選一），理由與代價寫進決策 20 與該卡 `notes`
+- [x] 15.2 `_BLOCKS` 加第四個對象 `atkChange` → `no_atk_change`；`_act_atk` 在**算出結果之前**擋掉（與 `atkDown` 的「先算再判斷」不同類），emit `atk_change_blocked`，旗標由 `reset_round_transient` 清
+- [x] 15.3 `01-091L` 的 `effects` 在複製之後接 `block`（順序決定凍結不擋複製本身）
+- [x] 15.4 測試：凍結同時擋下對手的調降與自己的加攻、不波及對手、被擋下的調降不計入 `atk_cut_by_opponent`；引擎層用真實回合釘住「右頁的加攻被凍結吃掉」這個代價，並驗回合結束解凍
+- [x] 15.5 對戰紀錄接上 `atk_change_blocked`（`BLOCK_TEXT` 同步），`tests/test_frontend_events.py` 的雙向掃描照樣通過

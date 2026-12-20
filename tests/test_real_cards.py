@@ -170,7 +170,38 @@ def test_074R_set_not_fire_when_high_damage():
 def test_091L_atk_equal_opponent():
     g = mkgame(atk=(0, 25))
     run_card(g, "01-091L")
+    assert g.players[0].current_atk == 25      # 凍結不擋複製本身：複製排在前面
+
+
+def test_091L_freezes_my_attack_for_the_rest_of_the_round():
+    """「このラウンド中 自分の攻は変化しない」詮釋為全面凍結（design 決策 20）。
+
+    對手的調降要擋，自己的加攻一樣要擋——原文沒寫「相手の効果で」，
+    這是它與 01-164R 那種單向防護的分界。
+    """
+    g = mkgame(atk=(0, 25))
+    run_card(g, "01-091L")
+    apply_action(g, 1, {"type": "atk", "op": "add", "value": -10, "of": "opponent"})
     assert g.players[0].current_atk == 25
+    apply_action(g, 0, {"type": "atk", "op": "add", "value": 10, "of": "self"})
+    assert g.players[0].current_atk == 25
+    assert len([e for e in g.log if e["kind"] == "atk_change_blocked"]) == 2
+
+
+def test_091L_does_not_freeze_the_opponent():
+    """凍結是 of: self。對手的攻擊力照樣能動。"""
+    g = mkgame(atk=(0, 25))
+    run_card(g, "01-091L")
+    apply_action(g, 0, {"type": "atk", "op": "add", "value": -5, "of": "opponent"})
+    assert g.players[1].current_atk == 20
+
+
+def test_091L_a_frozen_change_is_not_recorded_as_a_cut():
+    """被凍結擋下來的調降等於沒發生過，不該讓 01-162R 的 SET 發動。"""
+    g = mkgame(atk=(0, 25))
+    run_card(g, "01-091L")
+    apply_action(g, 1, {"type": "atk", "op": "add", "value": -10, "of": "opponent"})
+    assert stat_value(g, 0, "atkCutByOpponent") == 0
 
 
 def test_092R_set_on_big_hit():

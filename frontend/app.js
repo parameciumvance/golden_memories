@@ -581,6 +581,7 @@ const BLOCK_TEXT = {
   heal: "無法回復 ♡",
   heartDown: "的心之力不會被對手的效果扣減",
   atkDown: "的攻擊力不會被對手的效果扣減",
+  atkChange: "的攻擊力不再變動",
 };
 
 async function step(ev) {
@@ -709,6 +710,10 @@ async function step(ev) {
       break;
     case "atk_down_blocked":
       logLine(`${who(ev.target)} 的攻擊力沒被扣下來（封鎖中）`, "block");
+      await d(300);
+      break;
+    case "atk_change_blocked":
+      logLine(`${who(ev.target)} 的攻擊力不受影響（本回合凍結）`, "block");
       await d(300);
       break;
     case "heart_cap":

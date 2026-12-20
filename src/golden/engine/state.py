@@ -68,6 +68,9 @@ class PlayerState:
     no_heal: bool = False                   # ♡は回復しない（01-119L、01-147L）
     no_heart_down_by_opponent: bool = False  # 相手の効果で心は下がらない（01-154L）
     no_atk_down_by_opponent: bool = False    # 相手の効果で攻は下がらない（01-164R）
+    # このラウンド中 自分の攻は変化しない（01-091L）。上面那條只擋「對手造成的調降」，
+    # 這條擋的是**任何來源的任何變動**，自己的加攻與排程進來的加成都算，所以不是同一個旗標。
+    no_atk_change: bool = False
     # 本回合「我的攻擊力被對手的效果扣過」（01-162R 的 SET 條件要偵測這件事）。
     atk_cut_by_opponent: bool = False
 
@@ -120,6 +123,7 @@ class PlayerState:
         self.no_heal = False
         self.no_heart_down_by_opponent = False
         self.no_atk_down_by_opponent = False
+        self.no_atk_change = False
         self.atk_cut_by_opponent = False
         self.guarantee_lucky_round = False
 

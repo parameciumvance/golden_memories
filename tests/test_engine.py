@@ -438,6 +438,25 @@ def test_the_opening_attack_is_recorded_when_the_page_is_revealed():
     assert g.players[0].round_initial_atk == 0
 
 
+def test_091L_freezing_costs_me_the_right_hand_page():
+    """01-091L 的凍結在真實回合裡會吃掉同一見開き右頁的加攻（左頁先結算）。
+
+    這是把後半句讀成「全面凍結」的代價，也是這個詮釋唯一看得見的地方：
+    左頁複製對手整副見開きの 50 攻（25+25）並凍結，右頁的攻+10 就落空，打出去的仍是 50。
+    """
+    from golden.engine.cards import card_db
+    up = [{"timing": "onUse", "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}]
+    d0 = deck("y", card("y-L", atk=0, effects=card_db()["01-091L"].effects),
+              card("y-R", atk=0, effects=up))
+    g = new_game(d0, vanilla_deck("b", atk=25), seed=0)
+    for actor in (0, 1):
+        submit_pick(g, actor, legal_picks(g, actor)[0])
+    hit = [e for e in g.log if e["kind"] == "attack" and e["attacker"] == 0][0]
+    assert hit["atk"] == 50
+    assert [e for e in g.log if e["kind"] == "atk_change_blocked"]
+    assert g.players[0].no_atk_change is False      # 回合結束解凍
+
+
 def test_177L_reads_the_opening_attack_that_the_engine_recorded():
     """01-177L 要的留底是**引擎在開牌時寫的**，不是測試自己塞的。
 
