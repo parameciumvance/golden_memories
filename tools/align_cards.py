@@ -7,11 +7,12 @@
 都得逐張遷就，根本做不到。這支把每張裡的卡框找出來，裁成同一個標準框，
 之後一組比例就能通用。
 
-2026-12-20 起，雲端同步夾裡的原檔本身已經就地裁成卡框了（10 彈共 601 張，
-保留各自的原生解析度），所以這支拿到的來源多半已經對齊——那種情況只做縮放，
-見 `find_box` 開頭的長寬比判斷。它照樣吃得下沒裁過的新截圖。
+2026-12-20 起，雲端同步夾裡的原檔已經就地整理過：卡框位置統一、外圍留了一圈等比例的
+邊（含卡框下方的卡號與稀有度）。對這支來說來源的性質沒變——照樣是「帶邊的截圖」，
+照樣偵測、照樣裁到卡框。
 
-    python tools/align_cards.py                 # cards-raw/ → cards/
+    python tools/align_cards.py --margins 0.015,0.020,0.015,0.110   # 整理過的原檔：直接回推
+    python tools/align_cards.py                 # 沒裁過的截圖：偵測卡框
     python tools/align_cards.py --check out.png # 不寫檔，產出偵測框的對照圖
 
 只需 Pillow（專案已有）。
@@ -45,7 +46,6 @@ SRC = ROOT / "frontend" / "assets" / "cards-raw"
 OUT = ROOT / "frontend" / "assets" / "cards"
 
 ASPECT = 0.692          # 卡框 寬/高
-ASPECT_TOL = 0.005      # 與 ASPECT 差這麼多以內就當成「已經是卡框」（實測落在 ±0.001）
 BRIGHT = 120            # 灰階「明亮」門檻
 BRIGHT_FRAC = 0.5       # 一列裡明亮像素要佔多少才算在卡內
 OUT_W, OUT_H = 370, 535 # 輸出尺寸（中位數：多數卡幾乎不必縮放）
@@ -67,19 +67,30 @@ def _col_means(im: Image.Image) -> list[float]:
     return list(im.resize((im.width, 1), Image.BOX).tobytes())
 
 
+def box_from_margins(im: Image.Image, m: tuple[float, float, float, float]) -> tuple[int, int, int, int]:
+    """來源已經裁好、外圍留了已知比例的邊時，直接回推卡框，不偵測。
+
+    為什麼要有這條路：偵測有 ±2px 的脾氣，而且**對已經裁過的圖答案會變**——上下緣靠
+    「中段 60% 的欄裡明亮像素過半」判斷，裁掉邊界之後那 60% 落在卡面的不同位置。
+    整理過的原檔卡框位置是算出來的，再偵測一次只會引進誤差（實測 180 張裡有 64 張
+    位移到看得出來）。無法靠長寬比自動分辨兩種來源——原始截圖的長寬比與整理後的區間
+    重疊（實測 0.6331、0.6406 落在 0.6371–0.6415 之內），所以只能由呼叫端明講。
+    """
+    W, H = im.size
+    h = H / (1 + m[1] + m[3])
+    left, top = round(m[0] * h), round(m[1] * h)
+    return left, top, round(W - m[2] * h), top + round(h)
+
+
 def find_box(im: Image.Image) -> tuple[int, int, int, int]:
     """回傳卡框 (left, top, right, bottom)，right/bottom 為 exclusive。
 
-    已經裁到卡框的圖直接原樣回傳（長寬比對得上就算）。這不只是省事：偵測**對已經裁好的圖
-    不是冪等的**——上下緣的判準是「中段 60% 的欄裡明亮像素過半」，裁掉邊界之後那 60% 落在
-    卡面的不同位置，暗色插圖多的卡會把下緣判在半腰。原始截圖還有外框的深色背景可依靠，
-    裁好的圖沒有，只能靠長寬比先認出來；截圖連著邊界時長寬比明顯不同（實測 0.647／0.660／
-    0.662，對卡框的 0.692），不會誤判。
+    **不要用「整張的長寬比接近 ASPECT」當作「已經裁到卡框」的判準。** 試過，會誤判：
+    603 張原始截圖裡有 17 張整張的長寬比就落在 0.692±0.005（最近的只差 0.0012），
+    手工裁切本來就裁得很貼。來源一律當成沒裁過處理；這支的輸入本來就該是帶邊的截圖。
     """
     g = im.convert("L")
     W, H = g.size
-    if abs(W / H - ASPECT) <= ASPECT_TOL:
-        return 0, 0, W, H
     bright = g.point(lambda v: 255 if v > BRIGHT else 0)
 
     # 上下緣：取影像中段 60% 的欄來統計，避開左右可能混進來的鄰卡
@@ -111,7 +122,17 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=OUT, help=f"輸出目錄（預設 {OUT}）")
     ap.add_argument("--check", type=Path, metavar="PNG",
                     help="不寫出卡圖，改產生對照圖：偵測框疊在原圖上，外加 180 張的平均圖")
+    ap.add_argument("--margins", metavar="L,T,R,B",
+                    help="來源已經裁好、外圍留著這些等比例的邊（以卡框高為單位，如 "
+                         "0.015,0.020,0.015,0.110）：直接回推卡框，不偵測。雲端那批整理過的"
+                         "原檔走這條；沒裁過的新截圖不要給這個參數")
     args = ap.parse_args()
+    margins = None
+    if args.margins:
+        margins = tuple(float(x) for x in args.margins.split(","))
+        if len(margins) != 4:
+            print("--margins 要四個值：L,T,R,B", file=sys.stderr)
+            return 1
 
     paths = sorted(args.src.glob("*.jpg"))
     if not paths:
@@ -126,7 +147,7 @@ def main() -> int:
     for p in paths:
         im = Image.open(p).convert("RGB")
         try:
-            box = find_box(im)
+            box = box_from_margins(im, margins) if margins else find_box(im)
         except ValueError as e:
             failed.append(f"{p.name}: {e}")
             continue
