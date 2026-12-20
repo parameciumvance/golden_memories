@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """把人工裁切的卡圖對齊成統一版面。
 
-`frontend/assets/cards/` 的卡圖是從遊戲截圖手工裁出來的，180 張有 167 種尺寸，
-縮放與位置都不一致。凡是要按比例指到卡面某處的東西——角色頭像的取景框
-（data/characters.json 的 `avatar.rect`）、蓋住卡圖攻擊力的覆蓋層
-（frontend/style.css 的 `.atkover`）——都得逐張遷就，根本做不到。
-這支把每張裡的卡框找出來，裁成同一個標準框，之後一組比例就能通用。
+卡圖是從遊戲截圖手工裁出來的，原本 180 張有 167 種尺寸，縮放與位置都不一致。
+凡是要按比例指到卡面某處的東西——角色頭像的取景框（data/characters.json 的
+`avatar.rect`）、蓋住卡圖攻擊力的覆蓋層（frontend/style.css 的 `.atkover`）——
+都得逐張遷就，根本做不到。這支把每張裡的卡框找出來，裁成同一個標準框，
+之後一組比例就能通用。
+
+2026-12-20 起，雲端同步夾裡的原檔本身已經就地裁成卡框了（10 彈共 601 張，
+保留各自的原生解析度），所以這支拿到的來源多半已經對齊——那種情況只做縮放，
+見 `find_box` 開頭的長寬比判斷。它照樣吃得下沒裁過的新截圖。
 
     python tools/align_cards.py                 # cards-raw/ → cards/
     python tools/align_cards.py --check out.png # 不寫檔，產出偵測框的對照圖
@@ -41,6 +45,7 @@ SRC = ROOT / "frontend" / "assets" / "cards-raw"
 OUT = ROOT / "frontend" / "assets" / "cards"
 
 ASPECT = 0.692          # 卡框 寬/高
+ASPECT_TOL = 0.005      # 與 ASPECT 差這麼多以內就當成「已經是卡框」（實測落在 ±0.001）
 BRIGHT = 120            # 灰階「明亮」門檻
 BRIGHT_FRAC = 0.5       # 一列裡明亮像素要佔多少才算在卡內
 OUT_W, OUT_H = 370, 535 # 輸出尺寸（中位數：多數卡幾乎不必縮放）
@@ -63,9 +68,18 @@ def _col_means(im: Image.Image) -> list[float]:
 
 
 def find_box(im: Image.Image) -> tuple[int, int, int, int]:
-    """回傳卡框 (left, top, right, bottom)，right/bottom 為 exclusive。"""
+    """回傳卡框 (left, top, right, bottom)，right/bottom 為 exclusive。
+
+    已經裁到卡框的圖直接原樣回傳（長寬比對得上就算）。這不只是省事：偵測**對已經裁好的圖
+    不是冪等的**——上下緣的判準是「中段 60% 的欄裡明亮像素過半」，裁掉邊界之後那 60% 落在
+    卡面的不同位置，暗色插圖多的卡會把下緣判在半腰。原始截圖還有外框的深色背景可依靠，
+    裁好的圖沒有，只能靠長寬比先認出來；截圖連著邊界時長寬比明顯不同（實測 0.647／0.660／
+    0.662，對卡框的 0.692），不會誤判。
+    """
     g = im.convert("L")
     W, H = g.size
+    if abs(W / H - ASPECT) <= ASPECT_TOL:
+        return 0, 0, W, H
     bright = g.point(lambda v: 255 if v > BRIGHT else 0)
 
     # 上下緣：取影像中段 60% 的欄來統計，避開左右可能混進來的鄰卡
