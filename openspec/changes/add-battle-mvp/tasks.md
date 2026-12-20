@@ -102,3 +102,17 @@
 - [x] 13.4 引擎新增 `heart_gate`／`heart_gain`（條件裡最高的自身心之力門檻／固定加給自己的心之力下限），`tests/test_content.py` 的組牌測試改用它，不再自己抄一份 cond 走訪
 - [x] 13.5 編輯器介面：角色與兩側能力的下拉（未實作的能力列出但停用並說明）、12 格對頁（標示抽到的回合與指定頁面）、選卡面板（預設只列放得進去的、可切換列出全部並逐張說明理由）、心之力門檻提醒（把前面頁的固定加成算進去，只提醒不阻止）、存檔於 localStorage、匯出／匯入。以 headless 瀏覽器實際走一遍驗證：複製預設牌組→改名→存檔→出現在選單→開局成功；五副預設牌組都不跳門檻警告；放錯位置的卡被擋下並說明
 - [x] 13.6 `tools/shot.py` 增 `start=0`（不開局，停在開始畫面）以便拍非對戰畫面
+
+## 14. 其餘表達力缺口：解封最後 28 張卡（見 design 決策 17〜19）
+
+- [x] 14.1 排程改以**絕對回合數**為 key（`pending_round: dict[int, list]`），新增 `scheduleRound`（必填 `round`，與 `scheduleNextRound` 共用同一個函式與佇列；後者拒收 `round`）；指定回合＝當下則當場執行、已過去則 emit `schedule_missed`。推翻 TODO 1.7「要讓 `pageAtk` 支援指定回合」的原計畫並記錄理由（決策 17），角色能力不必跟著改
+- [x] 14.2 單回合封鎖狀態只做一套：動作 `block`（`what: heal | heartDown | atkDown`）、旗標由 `reset_round_transient` 清、由被封鎖的動作自己檢查；「相手の効果で」以 `_by_opponent` 判定（自己付的代價不算），被擋下的扣減不計入 `atk_cut_by_opponent`
+- [x] 14.3 心之力的單回合修正：`heart_round_mod`（`duration: "round"`）與 `heart_round_cap`（新動作 `heartCap`）合流於 `PlayerState.effective_heart`，條件與 `perN` 基數只讀它；顯示面（emit 盤面、API 快照、AI 評估）一併改走同一個讀法
+- [x] 14.4 補齊條件讀得到的東西：`shield`、`hasSet`、`roundsSinceSet`（`SetSlot.registered_round`）、`atkDownFromInitial`（`round_initial_atk`，開牌時留底）、`atkCutByOpponent`
+- [x] 14.5 新動作：`hp`（`op: half`，明確不是傷害、不經直傷免疫）、`destroySet`、`keepTurnOrder`（旗標在 `Game` 上，`_start_round` 換邊前消耗，只擋一次）；`guaranteeLucky` 的 `scope` 終於真的被讀（`battle`／`round`），不認得的值報錯
+- [x] 14.6 動作收得了哪些值集中成引擎常數（`HEART_OPS`／`ATK_OPS`／`HP_OPS`／`DURATIONS`／`LUCKY_SCOPES`／`PAGE_ATK_SCOPES`／`SCHEDULE_PHASES`／`_BLOCKS`），資料檢查直接讀這一份，不在測試裡另抄清單
+- [x] 14.7 28 張卡的 `effects` 寫入並改寫 `notes`（三處詮釋寫明：盾讀效果階段當下的值、`01-133L` 與 `01-012R` 的無指名即自分）；`unimplemented` 標記全部拿掉，卡池 152 → 180
+- [x] 14.8 `heart_gain` 排除 `duration: "round"`（單回合加成幫不了後面的頁），以測試釘住；五副預設牌組的門檻提醒重測仍全為空
+- [x] 14.9 測試：28 張逐卡行為測試（條件成立／不成立都測）、引擎層的先後攻與開牌留底、10 條資料檢查的反例；12 項記憶體內變異測試全部咬住（含一項原本漏掉、補了引擎層測試才咬住的）
+- [x] 14.10 實戰煙霧測試：4 副涵蓋 28/28 新卡的牌組 × 80 場 × 2 組 HP 設定，全部跑完、無負值狀態，新事件（`schedule_missed`／`heal_blocked`／`heart_down_blocked`／`set_destroyed`／`turn_order_kept`／`heart_cap`／`hp_scaled`）都在真實對局中出現過
+- [x] 14.11 對戰紀錄接上新事件：引擎的 `emit` 是演出的唯一來源，而 `step()` 不認得的 kind 會掉進 `default` **被靜靜吞掉**。補上 9 個新事件的 case，順手補掉会心那一輪留下的同一種洞（`crit_zeroed`／`evasion_zeroed` 從來沒人接）；刻意不演出的 `turn_order_kept` 也寫一個附理由的 case，不靠掉進 default。新增 `tests/test_frontend_events.py` 雙向掃描（引擎發的都有人接、app.js 沒在等沒人發的事件），兩個方向都驗過會紅

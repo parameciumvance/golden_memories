@@ -59,8 +59,16 @@ def page_atk_for(game: Game, actor: int, page_index: int) -> int:
 
 def _start_round(game: Game) -> None:
     game.round += 1
-    # 先後攻：第 1 回合隨機，之後交替
-    game.first = game.rng.randint(0, 1) if game.round == 1 else game.opponent(game.first)
+    # 先後攻：第 1 回合隨機，之後交替——除非上一回合有卡把「不換邊」的旗標立起來
+    # （「次のラウンド開始時 先攻後攻は入れ替わらない」：01-139R、01-173R）。
+    # 旗標在這裡消耗掉，只擋一次換邊。
+    if game.round == 1:
+        game.first = game.rng.randint(0, 1)
+    elif game.keep_turn_order_next:
+        game.keep_turn_order_next = False
+        game.emit("turn_order_kept", first=game.first)
+    else:
+        game.first = game.opponent(game.first)
     for i, p in enumerate(game.players):
         p.prev_dmg_taken_attack = p.dmg_taken_attack  # 收尾上一回合的受擊量，供「前のラウンド」條件用
         p.prev_crit_landed = p.crit_landed            # 同理，供「会心が発生した次のラウンド」條件用
@@ -75,7 +83,8 @@ def _start_round(game: Game) -> None:
     game.picks = [None, None]
     game.phase = "await_pick"
     game.emit("round_start", first=game.first,
-              hearts=[p.heart for p in game.players], hps=[p.hp for p in game.players])
+              hearts=[p.effective_heart for p in game.players],
+              hps=[p.hp for p in game.players])
     # 角色能力「ラウンド開始時…」：心之力+1、回合暫時狀態重置與延遲效果之後，先攻方 → 後攻方
     for idx in (game.first, game.opponent(game.first)):
         run_skills(game, idx, "roundStart")
@@ -119,11 +128,18 @@ def _apply_pick(game: Game, actor: int) -> None:
         p.current_page = page
         # 角色能力對「尚未打出的見開き」的長期加值在此計入（見 effects._act_page_atk）
         p.current_atk = page_atk_for(game, actor, pick)
+        # 開牌當下的攻擊力留底，供「【攻が初期値より低いとき】」（01-177L）比對。
+        # 留的是含長期加值之後的值——那是這一頁「本來就該有」的攻擊力，
+        # 本回合的效果（自己的代價、對手的減攻）才是會讓它低於初期值的東西。
+        p.round_initial_atk = p.current_atk
         p.pool.remove(pick)
 
 
 def _apply_pending_round(game: Game, actor: int) -> None:
-    """上一回合排程到本回合的效果（多為攻擊力加成），在開牌後、卡片效果前套用。
+    """排程到本回合的效果（多為攻擊力加成），在開牌後、卡片效果前套用。
+
+    佇列以**絕對回合數**為 key，所以「次のラウンド中 攻+20」與「ラウンド7の攻+10」
+    （01-005L 在第 3 回合打出）走的是同一條路，不是兩套機制。
 
     必須等**雙方**都開完牌才跑：`_apply_pick` 會把 current_atk 整個設成該頁的攻擊力，
     所以在對手開牌之前對他做「相手の攻-10」（如 01-013L、01-025L），加完就被覆寫掉。
@@ -132,8 +148,7 @@ def _apply_pending_round(game: Game, actor: int) -> None:
     test_a_scheduled_debuff_on_the_opponent_survives_their_reveal。
     """
     p = game.players[actor]
-    pend, p.pending_round = p.pending_round, []
-    for act in pend:
+    for act in p.pending_round.pop(game.round, []):
         apply_action(game, actor, act)
 
 

@@ -310,6 +310,9 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .log .evade { color: #8fe3c7; }
 .log .heal { color: #8fe08f; }
 .log .set { color: var(--gold); }
+/* 封鎖（「このラウンド中 …しない」）：冷色，與傷害／回復都分得開——它說的是
+   「某件事沒有發生」，不是某件事發生了。見 design 決策 18。 */
+.log .block { color: #8fb6e3; }
 
 /* 結果 */
 /* z-index 要高過場上所有東西：合計攻擊力的星芒（6）、能力彈窗（60）都會疊到彈窗上來，
@@ -356,6 +359,7 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .float.dmg.crit { color: #ffb04a; font-size: 1.25em; }
 .float.evade { color: #8fe3c7; }
 .float.heal { color: #8fe08f; }
+.float.block { color: #8fb6e3; }
 @keyframes floatup { 0% { opacity: 0; transform: translate(-50%, 0) scale(.6); }
   25% { opacity: 1; transform: translate(-50%, -18px) scale(1.15); }
   100% { opacity: 0; transform: translate(-50%, -56px) scale(1); } }

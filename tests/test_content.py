@@ -9,7 +9,9 @@ from golden.engine.deck import (
     draw_round_of, list_decks, load_deck, lock_round, required_index_for,
     validate_deck,
 )
-from golden.engine.effects import _ACTIONS, _OPS, KNOWN_STATS, heart_gate
+from golden.engine.effects import (_ACTIONS, _BLOCKS, _OPS, ATK_OPS, DURATIONS, HEART_OPS,
+                                   HP_OPS, KNOWN_STATS, LUCKY_SCOPES, PAGE_ATK_SCOPES,
+                                   SCHEDULE_PHASES, heart_gate)
 from golden.engine.engine import legal_picks, new_game, submit_pick
 from golden.api.views import attr_table, attr_zh, card_view, character_table, skill_table
 
@@ -435,6 +437,43 @@ def _cond_errors(cond, where):
     return []
 
 
+#: 動作型別 → 它那些「只收得了幾個值」的參數該落在哪個集合裡。
+#: 值都讀引擎的常數，不在測試裡另抄一份清單——清單抄兩份就會有一份先過期。
+#: 參數沒寫＝用預設值，不算錯；寫了但不在集合裡才是錯。
+_ACTION_CHOICES = {
+    "heart": {"op": HEART_OPS, "duration": DURATIONS},
+    "atk": {"op": ATK_OPS},
+    "hp": {"op": HP_OPS},
+    "guaranteeLucky": {"scope": LUCKY_SCOPES},
+    "pageAtk": {"scope": PAGE_ATK_SCOPES},
+    "block": {"what": tuple(_BLOCKS)},
+    "scheduleNextRound": {"phase": SCHEDULE_PHASES},
+    "scheduleRound": {"phase": SCHEDULE_PHASES},
+}
+
+
+def _action_errors(act, where):
+    """動作本身的參數錯誤：的選項值、以及幾個「少了就不會動」的必填欄位。
+
+    必填欄位這一段是為了擋住**寫了動作卻漏了關鍵參數**的那種錯：`scheduleRound` 少了
+    `round` 會在執行期才報錯，但卡片要進牌組才會被執行到，資料檢查這一關先攔下來。
+    """
+    kind = act.get("type")
+    errs = []
+    for key, allowed in _ACTION_CHOICES.get(kind, {}).items():
+        if key in act and act[key] not in allowed:
+            errs.append(f"{where}：{kind} 的 {key} 不合法「{act[key]}」，只收 {allowed}")
+    if kind == "scheduleRound" and not isinstance(act.get("round"), int):
+        errs.append(f"{where}：scheduleRound 需要 round（絕對回合數）：{act}")
+    if kind == "scheduleNextRound" and "round" in act:
+        errs.append(f"{where}：scheduleNextRound 不收 round，要指定回合請用 scheduleRound")
+    if kind == "heart" and act.get("duration") == "round" and act.get("op") != "add":
+        errs.append(f"{where}：單回合的心之力修正只支援 op=add：{act}")
+    if kind == "block" and "what" not in act:
+        errs.append(f"{where}：block 缺 what：{act}")
+    return errs
+
+
 def _effect_errors(effects, where):
     errs = []
     for eff in effects:
@@ -452,6 +491,7 @@ def _effect_errors(effects, where):
                 continue
             if act.get("of", "self") not in ("self", "opponent", "both"):
                 errs.append(f"{where}：動作的 of 不合法：{act}")
+            errs += _action_errors(act, where)
     return errs
 
 
@@ -474,3 +514,19 @@ def test_every_character_skill_uses_a_mechanism_the_engine_has():
         for skill in char.skills:
             errs += _effect_errors(skill.effects, f"{char.id}／{skill.name_ja}")
     assert not errs, "角色能力 DSL 有誤：\n" + "\n".join(errs)
+
+
+def test_a_round_scoped_heart_boost_does_not_count_towards_later_pages():
+    """組牌介面的心之力提醒用的是 heart_gain，那是「排在前面的頁補得了多少」。
+
+    「このラウンド中 心+5」（01-003L）只在打出的那一回合算數，幫不了後面的頁，
+    所以不能計入。計入的話，把 01-003L 排在前面就會讓高門檻的頁看起來付得起。
+    """
+    from golden.engine.effects import heart_gain
+    round_scoped = [{"timing": "onUse", "do": [
+        {"type": "heart", "op": "add", "value": 5, "duration": "round", "of": "self"}]}]
+    lasting = [{"timing": "onUse", "do": [
+        {"type": "heart", "op": "add", "value": 5, "of": "self"}]}]
+    assert heart_gain(round_scoped) == 0
+    assert heart_gain(lasting) == 5
+    assert heart_gain(card_db()["01-003L"].effects) == 0

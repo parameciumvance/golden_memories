@@ -356,3 +356,100 @@ def test_a_scheduled_debuff_on_the_opponent_survives_their_reveal(scheduler):
     # 見開き基礎 0+10＝10（合成卡 golden=False、卡號不連号）。
     # 第 1 回合還沒有人排程，第 2 回合應少 10。
     assert atks == [10, 0], f"排程者為玩家 {scheduler} 時扣攻失效：{atks}"
+
+
+# ---- 先後攻的順序（TODO 1.18）：01-139R／01-173R 的 SET 動作 ----
+
+def test_turn_order_alternates_every_round_by_default():
+    g = new_game(vanilla_deck("a", atk=1), vanilla_deck("b", atk=1), seed=0)
+    firsts = []
+    for _ in range(4):
+        firsts.append(g.first)
+        for actor in (0, 1):
+            submit_pick(g, actor, legal_picks(g, actor)[0])
+    assert firsts == [firsts[0], 1 - firsts[0], firsts[0], 1 - firsts[0]]
+
+
+def test_keep_turn_order_stops_exactly_one_swap():
+    """「次のラウンド開始時 先攻後攻は入れ替わらない」只擋一次換邊，之後照常交替。"""
+    keep = [{"timing": "onUse", "do": [{"type": "keepTurnOrder"}]}]
+    d0 = deck("k", card("k-L", atk=1, effects=keep), card("k-R", atk=1))
+    g = new_game(d0, vanilla_deck("b", atk=1), seed=0)
+    first_r1 = g.first
+    for actor in (0, 1):
+        submit_pick(g, actor, legal_picks(g, actor)[0])
+    assert g.round == 2 and g.first == first_r1            # 第 2 回合沒換邊
+    assert [e for e in g.log if e["kind"] == "turn_order_kept"]
+    for actor in (0, 1):                                   # 第 3 回合：旗標又立起來了（同一張卡）
+        submit_pick(g, actor, legal_picks(g, actor)[0])
+    assert g.first == first_r1
+
+
+def test_without_the_flag_the_swap_happens_again():
+    once = [{"timing": "onUse", "cond": {"stat": "round", "op": "==", "value": 1},
+             "do": [{"type": "keepTurnOrder"}]}]
+    d0 = deck("k", card("k-L", atk=1, effects=once), card("k-R", atk=1))
+    g = new_game(d0, vanilla_deck("b", atk=1), seed=0)
+    first_r1 = g.first
+    for actor in (0, 1):
+        submit_pick(g, actor, legal_picks(g, actor)[0])
+    assert g.first == first_r1                             # 第 2 回合被擋住
+    for actor in (0, 1):
+        submit_pick(g, actor, legal_picks(g, actor)[0])
+    assert g.first == 1 - first_r1                         # 第 3 回合照常換回來
+
+
+def test_139R_keeps_the_order_only_after_a_big_hit():
+    """SET 的條件是「25以上の攻撃ダメージを与えたとき」，所以打不夠痛就不生效。"""
+    from golden.engine.cards import card_db
+    set_eff = [e for e in card_db()["01-139R"].effects if e.get("timing") == "set"]
+    for atk_value, kept in ((30, True), (10, False)):
+        d0 = deck("s", card("s-L", atk=atk_value, effects=set_eff), card("s-R", atk=0))
+        g = new_game(d0, vanilla_deck("b", atk=1), seed=0)
+        first_r1 = g.first
+        for actor in (0, 1):
+            submit_pick(g, actor, legal_picks(g, actor)[0])
+        assert (g.first == first_r1) is kept, f"攻{atk_value}"
+
+
+def test_173R_keeps_the_order_when_it_out_damaged_the_opponent():
+    """01-173R 的條件是「相手より多く攻撃ダメージを与えた」，比的是雙方本回合的輸出。"""
+    from golden.engine.cards import card_db
+    set_eff = [e for e in card_db()["01-173R"].effects if e.get("timing") == "set"]
+    for mine, theirs, kept in ((30, 10, True), (10, 30, False), (10, 10, False)):
+        d0 = deck("s", card("s-L", atk=mine, effects=set_eff), card("s-R", atk=0))
+        g = new_game(d0, vanilla_deck("b", atk=theirs), seed=0)
+        first_r1 = g.first
+        for actor in (0, 1):
+            submit_pick(g, actor, legal_picks(g, actor)[0])
+        assert (g.first == first_r1) is kept, f"{mine} vs {theirs}"
+
+
+def test_the_opening_attack_is_recorded_when_the_page_is_revealed():
+    """開牌當下的攻擊力留底（供 01-177L 的「攻が初期値より低いとき」用），回合結束清掉。"""
+    cut = [{"timing": "onUse", "do": [{"type": "atk", "op": "add", "value": -4, "of": "self"}]}]
+    d0 = deck("c", card("c-L", atk=12, effects=cut), card("c-R", atk=0))
+    g = new_game(d0, vanilla_deck("b", atk=1), seed=0)
+    for actor in (0, 1):
+        submit_pick(g, actor, legal_picks(g, actor)[0])
+    reveal = [e for e in g.log if e["kind"] == "reveal"][0]
+    assert reveal["atks"][0] == 12                          # 開牌時 12
+    # 回合跑完後進入下一回合，留底已清
+    assert g.players[0].round_initial_atk == 0
+
+
+def test_177L_reads_the_opening_attack_that_the_engine_recorded():
+    """01-177L 要的留底是**引擎在開牌時寫的**，不是測試自己塞的。
+
+    一頁 20 攻：左卡自減 8（代價）→ 12，右卡【攻が初期値より低いとき】攻+15 → 27。
+    引擎若沒在 _apply_pick 記下 20，右卡就比不出「低於初期值」，傷害會停在 12。
+    """
+    from golden.engine.cards import card_db
+    cut = [{"timing": "onUse", "do": [{"type": "atk", "op": "add", "value": -8, "of": "self"}]}]
+    d0 = deck("i", card("i-L", atk=20, effects=cut),
+              card("i-R", atk=0, effects=card_db()["01-177L"].effects))
+    g = new_game(d0, vanilla_deck("b", atk=0), seed=0)
+    for actor in (0, 1):
+        submit_pick(g, actor, legal_picks(g, actor)[0])
+    hit = [e for e in g.log if e["kind"] == "attack" and e["attacker"] == 0][0]
+    assert hit["atk"] == 20 - 8 + 15

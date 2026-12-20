@@ -57,7 +57,7 @@ def _page_score(game: Game, actor: int, page: Page, page_index: int | None = Non
     不自己拿 base_atk——否則 AI 眼中的盤面會跟引擎不一致。"""
     score = float(page.base_atk if page_index is None
                   else page_atk_for(game, actor, page_index))
-    heart = game.players[actor].heart
+    heart = game.players[actor].effective_heart
     for eff in page.effects:
         if eff.get("timing") == "set":
             score += 3.0

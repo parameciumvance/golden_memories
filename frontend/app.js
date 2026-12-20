@@ -576,6 +576,13 @@ function toast(text, cls) {
 }
 function hideToast() { $("toast").className = "toast"; }
 
+/* block 動作的 what → 給玩家看的說法。引擎那邊是 effects._BLOCKS。 */
+const BLOCK_TEXT = {
+  heal: "無法回復 ♡",
+  heartDown: "的心之力不會被對手的效果扣減",
+  atkDown: "的攻擊力不會被對手的效果扣減",
+};
+
 async function step(ev) {
   const d = (ms) => sleep(state.skip ? 0 : ms);
   switch (ev.kind) {
@@ -684,6 +691,66 @@ async function step(ev) {
       logLine(`${ev.source}：SET 發動！`, "set");
       await d(620);
       hideToast();
+      break;
+    /* 「這回合不准做某事」的封鎖與它擋下來的事（見 design 決策 18）。
+       擋下來的事一定要說出來——不然畫面上只會看到「回血卡打了但血沒加」。 */
+    case "blocked":
+      logLine(`${who(ev.target)} 本回合${BLOCK_TEXT[ev.what] || ev.what}`, "block");
+      await d(300);
+      break;
+    case "heal_blocked":
+      floatOn(sideOf(ev.target), "✕", "block");
+      logLine(`${who(ev.target)} 無法回復（${ev.value} 被封鎖）`, "block");
+      await d(380);
+      break;
+    case "heart_down_blocked":
+      logLine(`${who(ev.target)} 的心之力沒被扣下來（封鎖中）`, "block");
+      await d(300);
+      break;
+    case "atk_down_blocked":
+      logLine(`${who(ev.target)} 的攻擊力沒被扣下來（封鎖中）`, "block");
+      await d(300);
+      break;
+    case "heart_cap":
+      updateBoard(ev);
+      logLine(`${who(ev.target)} 本回合心之力上限 ${ev.cap}`, "block");
+      await d(360);
+      break;
+    case "hp_scaled":
+      updateBoard(ev);
+      floatOn(sideOf(ev.target), "÷2", "dmg direct");
+      hit(sideOf(ev.target));
+      logLine(`${who(ev.target)} 的 ♡ 減半 → ${ev.hp}`, "dmg");
+      await d(520);
+      break;
+    case "set_destroyed":
+      updateBoard(ev);
+      logLine(`${who(ev.target)} 的 SET${ev.source ? `（${ev.source}）` : ""}被破壞`, "set");
+      await d(480);
+      break;
+    case "keep_turn_order":
+      logLine("下一回合先攻後攻不互換", "set");
+      await d(360);
+      break;
+    /* turn_order_kept 是下一回合開始時的確認，刻意不另外寫一行：緊接著的 round_start
+       已經印了「第 N 回合（X先攻）」，再講一次只是重複。留著 case 是為了表明它被看過了，
+       不是漏掉掉進 default。 */
+    case "turn_order_kept":
+      break;
+    /* 会心／回避被壓成 0（01-178R、01-128R）。這兩個先前沒人接，打出去畫面上毫無反應。 */
+    case "crit_zeroed":
+      logLine(`${who(ev.target)} 本回合的会心率被壓成 0`, "block");
+      await d(320);
+      break;
+    case "evasion_zeroed":
+      logLine(`${who(ev.target)} 本回合的回避率被壓成 0`, "block");
+      await d(320);
+      break;
+    /* 「ラウンドNの攻+X」排到了已經過去的回合（見 design 決策 17）。
+       靜默吃掉會讓人以為生效了，所以這裡照樣留一行。 */
+    case "schedule_missed":
+      logLine(`${who(ev.actor)}：第 ${ev.round_wanted} 回合已經過去，這個加成沒能發動`);
+      await d(300);
       break;
     case "game_over":
       updateBoard(ev);

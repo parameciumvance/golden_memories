@@ -44,7 +44,7 @@ def test_002R_per_heart_atk():
     g = mkgame(heart=(10, 1), atk=(10, 0))
     run_card(g, "01-002R")
     assert g.players[0].current_atk == 10 + 3 * 10
-    assert g.players[0].pending_round  # 次のラウンド中 相手の攻+20
+    assert scheduled(g, 0)  # 次のラウンド中 相手の攻+20
 
 
 def test_019L_cost_and_half_opponent_atk():
@@ -102,12 +102,12 @@ def test_038R_schedule_scaled_by_atk():
     """攻3につき 次のラウンド中 攻+1：倍數取自攻擊力而非心之力。"""
     g = mkgame(heart=(9, 1), atk=(30, 0))
     run_card(g, "01-038R")
-    assert len(g.players[0].pending_round) == 30 // 3   # 攻3につき → 10 份排程
+    assert len(scheduled(g, 0)) == 30 // 3   # 攻3につき → 10 份排程
     assert g.players[0].current_atk == 30               # 本回合不變，是下一回合才加
     # 心之力高但攻擊力低時只排得出少少幾份（確認看的不是心）
     g2 = mkgame(heart=(12, 1), atk=(6, 0))
     run_card(g2, "01-038R")
-    assert len(g2.players[0].pending_round) == 6 // 3
+    assert len(scheduled(g2, 0)) == 6 // 3
 
 
 def test_055L_guarantee_lucky():
@@ -155,7 +155,7 @@ def test_074R_set_fires_when_low_damage_taken():
     assert g.players[0].set_slot is not None
     g.players[0].dmg_taken_attack = 10     # <=15
     resolve_set(g, 0)
-    assert g.players[0].pending_round       # 次ラウンドの攻+50 已排程
+    assert scheduled(g, 0)       # 次ラウンドの攻+50 已排程
     assert g.players[0].set_slot is None
 
 
@@ -181,7 +181,7 @@ def test_092R_set_on_big_hit():
     resolve_set(g, 0)
     assert g.players[0].hp == 100 + 20       # ♡+20
     assert g.players[0].heart == 1 + 1       # 心+1
-    assert g.players[0].pending_round        # 次のラウンド中 攻+15
+    assert scheduled(g, 0)        # 次のラウンド中 攻+15
 
 
 def test_092R_set_not_fire_below_threshold():
@@ -190,7 +190,7 @@ def test_092R_set_not_fire_below_threshold():
     g.players[0].dmg_dealt_attack = 39
     resolve_set(g, 0)
     assert g.players[0].hp == 100 and g.players[0].heart == 1
-    assert not g.players[0].pending_round
+    assert not scheduled(g, 0)
 
 
 def test_093L_both_heart_set_five():
@@ -235,7 +235,7 @@ def test_178R_cost_and_shield():
 def test_179L_schedule_both_atk():
     g = mkgame()
     run_card(g, "01-179L")
-    assert len(g.players[0].pending_round) == 1
+    assert len(scheduled(g, 0)) == 1
 
 
 def test_180R_set_on_big_hit_taken():
@@ -243,7 +243,7 @@ def test_180R_set_on_big_hit_taken():
     run_card(g, "01-180R")
     g.players[0].dmg_taken_attack = 40
     resolve_set(g, 0)
-    assert g.players[0].pending_round
+    assert scheduled(g, 0)
 
 
 def test_140L_heart_both():
@@ -292,7 +292,7 @@ import pytest
 from golden.engine.cards import Card
 from golden.engine.characters import Character
 from golden.engine.deck import DECK_PAGES, Deck, Page
-from golden.engine.effects import apply_action
+from golden.engine.effects import apply_action, stat_value
 
 
 def _card(number, attribute=None, golden=False):
@@ -305,11 +305,21 @@ def page_of(attribute):
     return Page(_card("x-L", attribute), _card("x-R", attribute))
 
 
+def scheduled(g, actor):
+    """排程佇列裡的動作，攤平成一個清單。
+
+    佇列以**絕對回合數**為 key（見 PlayerState.pending_round），因為
+    「ラウンド7の攻+10」要排到第 7 回合、不是下一回合。這些測試只在意「排了幾份、
+    排了什麼」，不在意排到哪一回合，故攤平比對。
+    """
+    return [a for acts in g.players[actor].pending_round.values() for a in acts]
+
+
 def fire_pending_round(g, actor, page):
-    """把排到本回合的動作跑掉，模擬 engine._apply_pending_round（開牌後、卡片效果前）。"""
+    """把排程的動作跑掉，模擬 engine._apply_pending_round（開牌後、卡片效果前）。"""
     p = g.players[actor]
     p.current_page = page
-    pend, p.pending_round = p.pending_round, []
+    pend, p.pending_round = scheduled(g, actor), {}
     for act in pend:
         apply_action(g, actor, act)
 
@@ -344,7 +354,7 @@ def test_scheduled_attribute_buff_only_pays_out_on_a_matching_page(
     """排程的加成只在下一回合打出該屬性見開き時生效，打別的屬性就沒有。"""
     g = mkgame(heart=(10, 1), atk=(0, 0))
     run_card(g, number)
-    assert g.players[0].pending_round, f"{number} 沒排程"
+    assert scheduled(g, 0), f"{number} 沒排程"
     fire_pending_round(g, 0, page_of(attribute))
     assert g.players[0].current_atk == value
 
@@ -361,7 +371,7 @@ def test_scheduled_attribute_buff_needs_its_heart_at_use_time(
     """【心N以上のとき】是**打出當下**判的，心不夠就連排程都不該發生。"""
     g = mkgame(heart=(need_heart - 1, 1), atk=(0, 0))
     run_card(g, number)
-    assert not g.players[0].pending_round
+    assert not scheduled(g, 0)
 
 
 def test_031L_self_damage_now_and_gravity_buff_next_round():
@@ -472,7 +482,7 @@ def test_172L_schedules_one_point_per_golden_card_to_next_round():
     g.players[0].deck = golden_deck(24)
     run_card(g, "01-172L")
     assert g.players[0].current_atk == 0
-    assert len(g.players[0].pending_round) == 24
+    assert len(scheduled(g, 0)) == 24
     fire_pending_round(g, 0, page_of(None))
     assert g.players[0].current_atk == 24
 
@@ -514,3 +524,456 @@ def test_143R_is_the_second_player_mirror():
     g2.first = 0
     run_card(g2, "01-143R")
     assert g2.players[0].shield == 0
+
+
+# ================================================================================
+# TODO 1.7／1.10〜1.21 解封的 28 張（design 決策 17〜19）。
+# 這一批缺的多半是「引擎少記了一件事」——盾讀不到、先後攻動不了、攻擊力的來歷沒留底，
+# 所以測試盯的是**那件事有沒有被記對**，以及條件不成立時不會發動。
+# ================================================================================
+
+def set_of(number):
+    """取一張 SET 卡的那條效果（timing: set）。"""
+    for eff in DB[number].effects:
+        if eff.get("timing") == "set":
+            return eff
+    raise AssertionError(f"{number} 沒有 SET 效果")
+
+
+# ---- 1.7 「ラウンドNの攻+X」排程到那一回合 ----
+
+def test_005L_books_its_ten_attack_for_round_seven_not_for_now():
+    """01-005L【心3以上のとき】ラウンド7の攻+10：條件當下判、加成第 7 回合才到。"""
+    g = mkgame(heart=(3, 1), atk=(12, 0))
+    run_card(g, "01-005L")
+    assert g.players[0].current_atk == 12                 # 當下不加
+    assert list(g.players[0].pending_round) == [7]
+    assert g.players[0].pending_round[7] == [
+        {"type": "atk", "op": "add", "value": 10, "of": "self"}]
+
+
+def test_005L_does_nothing_below_three_hearts():
+    g = mkgame(heart=(2, 1), atk=(12, 0))
+    run_card(g, "01-005L")
+    assert not g.players[0].pending_round
+
+
+def test_006R_books_one_point_per_heart_held_when_it_was_played():
+    """01-006R 心1につきラウンド7の攻+1：心之力在**打出的當下**換算。"""
+    g = mkgame(heart=(5, 1), atk=(14, 0))
+    run_card(g, "01-006R")
+    assert len(g.players[0].pending_round[7]) == 5
+    g.players[0].heart = 99                               # 之後心之力再變也不影響已排的份量
+    assert len(g.players[0].pending_round[7]) == 5
+
+
+def test_098R_fires_on_the_spot_when_round_seven_is_already_here():
+    """01-098R【心8以上のとき】ラウンド7の攻+20：心8 最早就在第 7 回合，那時即為當下。"""
+    g = mkgame(heart=(8, 1), atk=(8, 0))
+    g.round = 7
+    run_card(g, "01-098R")
+    assert g.players[0].current_atk == 8 + 20
+    assert not g.players[0].pending_round
+
+
+def test_098R_misses_when_round_seven_has_already_gone_by():
+    """第 7 回合過了才打出來就發不出來了——靜默吃掉會讓人以為生效，故留一筆紀錄。"""
+    g = mkgame(heart=(9, 1), atk=(8, 0))
+    g.round = 9
+    run_card(g, "01-098R")
+    assert g.players[0].current_atk == 8
+    assert [e for e in g.log if e["kind"] == "schedule_missed"]
+
+
+def test_104R_pays_twenty_now_and_books_fifteen_for_round_six():
+    g = mkgame(hp=(180, 180), atk=(5, 0))
+    run_card(g, "01-104R")
+    assert g.players[0].hp == 160                         # 自分に直接ダメージ20
+    assert g.players[0].pending_round[6] == [
+        {"type": "atk", "op": "add", "value": 15, "of": "self"}]
+
+
+# ---- 1.10 單回合的幸運状態 ----
+
+def test_063L_grants_luck_for_one_round_only():
+    """01-063L 次のラウンド中 幸運状態になる：下一回合保證幸運，再下一回合就沒了。"""
+    g = mkgame(heart=(6, 1))
+    run_card(g, "01-063L")
+    p = g.players[0]
+    assert not p.guarantee_lucky and not p.guarantee_lucky_round
+    for act in p.pending_start:                            # 模擬下一回合開始
+        apply_action(g, 0, act)
+    assert p.guarantee_lucky_round and not p.guarantee_lucky
+    p.reset_round_transient()                              # 再下一回合
+    assert not p.guarantee_lucky_round
+
+
+def test_round_scoped_luck_forces_the_lucky_branch():
+    g = mkgame(heart=(6, 1))
+    g.players[0].guarantee_lucky_round = True
+    run_use_effect(g, 0, {"timing": "onUse", "do": [{"type": "luck",
+        "lucky": [{"type": "heal", "value": 7, "of": "self"}],
+        "unlucky": [{"type": "directDamage", "value": 7, "of": "self"}]}]})
+    assert g.players[0].hp == 187
+    assert [e for e in g.log if e["kind"] == "luck"][0]["forced"] is True
+
+
+def test_101L_heals_five_and_books_next_round_luck():
+    g = mkgame()
+    run_card(g, "01-101L")
+    assert g.players[0].hp == 185
+    assert g.players[0].pending_start == [
+        {"type": "guaranteeLucky", "scope": "round", "of": "self"}]
+
+
+def test_an_unknown_lucky_scope_is_refused_rather_than_silently_meaning_battle():
+    """scope 先前沒被讀，寫 round 也會靜默變整場——現在不認得的值要當場紅掉。"""
+    g = mkgame()
+    with pytest.raises(ValueError):
+        apply_action(g, 0, {"type": "guaranteeLucky", "scope": "forever"})
+
+
+# ---- 1.11 SET「N ラウンド経過」 ----
+
+def test_068R_waits_one_full_round_before_it_fires():
+    g = mkgame()
+    g.round = 3
+    run_card(g, "01-068R")
+    assert g.players[0].set_slot.registered_round == 3
+    resolve_set(g, 0)                                      # 登記當回合的結束：還不行
+    assert g.players[0].set_slot is not None
+    g.round = 4
+    resolve_set(g, 0)
+    assert g.players[0].set_slot is None
+    assert g.players[0].pending_start == [
+        {"type": "guaranteeLucky", "scope": "round", "of": "self"}]
+
+
+def test_124R_fires_at_the_end_of_the_third_round_after_it_was_set():
+    g = mkgame(heart=(1, 9))
+    g.round = 2
+    run_card(g, "01-124R")
+    for r in (2, 3, 4):
+        g.round = r
+        resolve_set(g, 0)
+        assert g.players[0].set_slot is not None, f"第 {r} 回合不該發動"
+    g.round = 5                                            # 登記後第 3 個回合
+    resolve_set(g, 0)
+    assert g.players[0].set_slot is None
+    assert g.players[1].heart == 7                         # 相手の心-2
+
+
+def test_rounds_since_set_is_zero_when_there_is_no_set():
+    """沒有 SET 時回 0，這樣「經過 N 回合」(N>=1) 不會意外成立。"""
+    g = mkgame()
+    g.round = 9
+    assert stat_value(g, 0, "roundsSinceSet") == 0
+
+
+# ---- 1.13 HP 變成一半 ----
+
+def test_109L_halves_its_owner_hp_and_gives_two_hearts():
+    g = mkgame(hp=(151, 180), heart=(4, 1))
+    run_card(g, "01-109L")
+    assert g.players[0].hp == 75                           # 無條件捨去
+    assert g.players[0].heart == 6
+
+
+def test_halving_hp_is_not_damage_so_direct_immunity_cannot_stop_it():
+    """用 perN 湊成直接傷害的數字一樣，但會被免疫擋掉——那是另一件事（TODO 1.13）。"""
+    g = mkgame(hp=(100, 180))
+    g.players[0].immune_direct_le = 60
+    run_card(g, "01-109L")
+    assert g.players[0].hp == 50
+    assert not [e for e in g.log if e["kind"] == "direct_immune"]
+
+
+# ---- 1.14 盾 ----
+
+def test_012R_turns_its_own_shield_into_direct_damage():
+    g = mkgame(hp=(180, 180))
+    g.players[0].shield = 14
+    run_card(g, "01-012R")
+    assert g.players[1].hp == 180 - 14
+
+
+def test_012R_does_nothing_without_a_shield():
+    g = mkgame(hp=(180, 180))
+    run_card(g, "01-012R")
+    assert g.players[1].hp == 180
+
+
+def test_112R_only_strips_a_shield_that_is_actually_there():
+    g = mkgame(atk=(0, 0))
+    g.players[1].shield = 20
+    run_card(g, "01-112R")
+    assert g.players[1].shield == 5 and g.players[0].current_atk == 10
+    g2 = mkgame(atk=(0, 0))
+    run_card(g2, "01-112R")
+    assert g2.players[1].shield == 0 and g2.players[0].current_atk == 0
+
+
+@pytest.mark.parametrize("number, gate, damage", [("01-130R", 60, 30),
+                                                  ("01-131L", 30, 20),
+                                                  ("01-146R", 1, 20)])
+def test_shield_gated_cards_read_the_opponent_shield(number, gate, damage):
+    """【相手の盾がN以上のとき】：差一點就不發動，剛好到門檻就發動。"""
+    g = mkgame(hp=(180, 180))
+    g.players[1].shield = gate - 1
+    run_card(g, number)
+    assert g.players[1].hp == 180, f"{number} 不該發動"
+    g2 = mkgame(hp=(180, 180))
+    g2.players[1].shield = gate
+    run_card(g2, number)
+    assert g2.players[1].hp == 180 - damage
+
+
+# ---- 1.15 封鎖回復 ----
+
+def test_119L_stops_both_sides_healing_for_the_round():
+    """01-119L お互いの♡は回復しない：連自己的回血一起封，那是這張卡的代價。"""
+    g = mkgame(hp=(100, 100))
+    g.first = 0
+    run_card(g, "01-119L")
+    apply_action(g, 0, {"type": "heal", "value": 30, "of": "both"})
+    assert g.players[0].hp == 100 and g.players[1].hp == 100
+    assert len([e for e in g.log if e["kind"] == "heal_blocked"]) == 2
+
+
+def test_119L_does_nothing_when_it_is_played_second():
+    g = mkgame(hp=(100, 100))
+    g.first = 1
+    run_card(g, "01-119L")
+    apply_action(g, 0, {"type": "heal", "value": 30, "of": "both"})
+    assert g.players[0].hp == 130 and g.players[1].hp == 130
+
+
+def test_147L_blocks_only_the_opponent_healing():
+    g = mkgame(hp=(100, 100))
+    g.first = 0
+    run_card(g, "01-147L")
+    assert g.players[1].hp == 95                           # 相手に直接ダメージ5
+    apply_action(g, 0, {"type": "heal", "value": 30, "of": "both"})
+    assert g.players[0].hp == 130 and g.players[1].hp == 95
+
+
+def test_the_heal_block_is_gone_next_round():
+    g = mkgame(hp=(100, 100))
+    g.first = 0
+    run_card(g, "01-119L")
+    for p in g.players:
+        p.reset_round_transient()
+    apply_action(g, 0, {"type": "heal", "value": 30, "of": "both"})
+    assert g.players[0].hp == 130 and g.players[1].hp == 130
+
+
+# ---- 1.15 同族：封鎖對手扣我的心之力 ----
+
+def test_154L_keeps_the_opponent_from_draining_its_hearts():
+    g = mkgame(heart=(6, 3), atk=(0, 0))
+    g.first = 0
+    run_card(g, "01-154L")
+    apply_action(g, 1, {"type": "heart", "op": "add", "value": -4, "of": "opponent"})
+    assert g.players[0].heart == 6
+    assert [e for e in g.log if e["kind"] == "heart_down_blocked"]
+
+
+def test_154L_books_one_attack_per_heart_for_next_round():
+    g = mkgame(heart=(6, 3), atk=(0, 0))
+    g.first = 0
+    g.round = 2
+    run_card(g, "01-154L")
+    assert len(g.players[0].pending_round[3]) == 6
+
+
+def test_the_heart_block_does_not_stop_me_paying_my_own_hearts():
+    """「相手の効果で」＝只有別人動我才算；自己付代價降心照樣成立。"""
+    g = mkgame(heart=(6, 3), atk=(0, 0))
+    g.first = 0
+    run_card(g, "01-154L")
+    apply_action(g, 0, {"type": "heart", "op": "add", "value": -4, "of": "self"})
+    assert g.players[0].heart == 2
+
+
+# ---- 1.16 單回合的心之力增減 ----
+
+def test_003L_lifts_its_hearts_for_this_round_only():
+    g = mkgame(heart=(8, 1))
+    run_card(g, "01-003L")
+    assert stat_value(g, 0, "heart") == 13                 # 條件看得到
+    assert g.players[0].heart == 8                         # 持久值沒動
+    g.players[0].reset_round_transient()
+    assert stat_value(g, 0, "heart") == 8
+
+
+def test_003L_needs_eight_hearts():
+    g = mkgame(heart=(7, 1))
+    run_card(g, "01-003L")
+    assert stat_value(g, 0, "heart") == 7
+
+
+def test_122R_presses_the_opponent_hearts_down_for_the_round_then_lets_go():
+    g = mkgame(heart=(1, 9))
+    g.first = 0
+    run_card(g, "01-122R")
+    assert stat_value(g, 0, "heart", "opponent") == 7
+    assert g.players[1].heart == 9
+    g.players[1].reset_round_transient()
+    assert stat_value(g, 0, "heart", "opponent") == 9
+
+
+def test_122R_does_nothing_when_played_second():
+    g = mkgame(heart=(1, 9))
+    g.first = 1
+    run_card(g, "01-122R")
+    assert stat_value(g, 0, "heart", "opponent") == 9
+
+
+# ---- 1.19 心之力的天花板 ----
+
+def test_144R_caps_the_opponent_hearts_at_fifteen_for_the_round():
+    g = mkgame(heart=(1, 22))
+    g.first = 0
+    run_card(g, "01-144R")
+    assert stat_value(g, 0, "heart", "opponent") == 15
+    assert g.players[1].heart == 22                        # 持久值不動
+    g.players[1].reset_round_transient()
+    assert stat_value(g, 0, "heart", "opponent") == 22     # 壓住的心之力原樣回來
+
+
+def test_a_heart_cap_does_not_lift_hearts_that_are_already_below_it():
+    g = mkgame(heart=(1, 9))
+    g.first = 0
+    run_card(g, "01-144R")
+    assert stat_value(g, 0, "heart", "opponent") == 9
+
+
+def test_two_heart_caps_keep_the_tighter_one():
+    g = mkgame(heart=(1, 30))
+    apply_action(g, 0, {"type": "heartCap", "value": 15, "of": "opponent"})
+    apply_action(g, 0, {"type": "heartCap", "value": 8, "of": "opponent"})
+    apply_action(g, 0, {"type": "heartCap", "value": 20, "of": "opponent"})
+    assert stat_value(g, 0, "heart", "opponent") == 8
+
+
+# ---- 1.17 破壞 SET ----
+
+def _give_set(g, actor, source="x"):
+    run_use_effect(g, actor, {"timing": "set", "setCond": None, "_source": source,
+                              "do": [{"type": "heal", "value": 5, "of": "self"}]})
+
+
+def test_133L_trades_its_own_set_to_take_out_the_other_one():
+    """01-133L【SETがあるとき】：無指名＝自分（對照 01-174L 特地寫了「相手に」）。"""
+    g = mkgame(hp=(100, 100))
+    _give_set(g, 0)
+    _give_set(g, 1)
+    run_card(g, "01-133L")
+    assert g.players[0].set_slot is None and g.players[1].set_slot is None
+    assert g.players[0].hp == 110
+
+
+def test_133L_does_nothing_when_only_the_opponent_has_a_set():
+    g = mkgame(hp=(100, 100))
+    _give_set(g, 1)
+    run_card(g, "01-133L")
+    assert g.players[1].set_slot is not None and g.players[0].hp == 100
+
+
+def test_145R_pays_ten_of_its_own_hp_to_destroy_the_opponent_set():
+    g = mkgame(hp=(100, 100))
+    _give_set(g, 1)
+    run_card(g, "01-145R")
+    assert g.players[0].hp == 90 and g.players[1].set_slot is None
+
+
+def test_174L_needs_the_opponent_to_have_a_set():
+    g = mkgame(hp=(100, 100))
+    run_card(g, "01-174L")
+    assert g.players[1].hp == 100                          # 沒 SET 就整條不發動
+    g2 = mkgame(hp=(100, 100))
+    _give_set(g2, 1)
+    run_card(g2, "01-174L")
+    assert g2.players[1].set_slot is None and g2.players[1].hp == 90
+
+
+def test_a_destroyed_set_never_fires():
+    g = mkgame(hp=(100, 100))
+    _give_set(g, 1, source="01-xxx")
+    run_card(g, "01-145R")
+    resolve_set(g, 1)
+    assert g.players[1].hp == 100                          # 那 5 點回血沒發生
+    assert [e for e in g.log if e["kind"] == "set_destroyed"]
+
+
+# ---- 1.20 攻擊力被對手扣過 ----
+
+def test_162R_fires_only_after_the_opponent_cut_my_attack():
+    g = mkgame(atk=(20, 0))
+    g.round = 2
+    run_card(g, "01-162R")
+    resolve_set(g, 0)
+    assert g.players[0].set_slot is not None                # 沒被扣過，不發動
+    apply_action(g, 1, {"type": "atk", "op": "add", "value": -5, "of": "opponent"})
+    resolve_set(g, 0)
+    assert g.players[0].set_slot is None
+    assert g.players[0].pending_round[3] == [
+        {"type": "atk", "op": "add", "value": 20, "of": "self"}]
+
+
+def test_162R_is_not_fooled_by_my_own_cost():
+    """自分の攻-X（自己付的代價）不是「相手の効果で攻が下がった」。"""
+    g = mkgame(atk=(20, 0))
+    run_card(g, "01-162R")
+    apply_action(g, 0, {"type": "atk", "op": "add", "value": -5, "of": "self"})
+    resolve_set(g, 0)
+    assert g.players[0].set_slot is not None
+
+
+def test_164R_adds_six_and_then_refuses_to_be_cut():
+    g = mkgame(atk=(7, 0))
+    g.first = 0
+    run_card(g, "01-164R")
+    assert g.players[0].current_atk == 13
+    apply_action(g, 1, {"type": "atk", "op": "add", "value": -10, "of": "opponent"})
+    assert g.players[0].current_atk == 13
+    assert [e for e in g.log if e["kind"] == "atk_down_blocked"]
+
+
+def test_164R_still_lets_the_opponent_raise_my_attack():
+    """擋的是「下がる」，不是所有改動。"""
+    g = mkgame(atk=(7, 0))
+    g.first = 0
+    run_card(g, "01-164R")
+    apply_action(g, 1, {"type": "atk", "op": "add", "value": 4, "of": "opponent"})
+    assert g.players[0].current_atk == 17
+
+
+def test_a_blocked_cut_is_not_recorded_as_a_cut():
+    """擋下來的扣攻等於沒發生過，不該讓 01-162R 的 SET 發動。"""
+    g = mkgame(atk=(7, 0))
+    g.first = 0
+    run_card(g, "01-164R")
+    apply_action(g, 1, {"type": "atk", "op": "add", "value": -10, "of": "opponent"})
+    assert stat_value(g, 0, "atkCutByOpponent") == 0
+
+
+# ---- 1.21 開牌當下的攻擊力 ----
+
+def test_177L_only_pays_out_when_the_attack_dropped_below_its_opening_value():
+    g = mkgame(atk=(30, 0))
+    g.players[0].round_initial_atk = 30
+    run_card(g, "01-177L")
+    assert g.players[0].current_atk == 30                   # 沒低於初期值
+    apply_action(g, 1, {"type": "atk", "op": "add", "value": -8, "of": "opponent"})
+    run_card(g, "01-177L")
+    assert g.players[0].current_atk == 22 + 15
+
+
+def test_177L_does_not_care_who_lowered_it():
+    """與 01-162R 不同：這張問的是「比開場低了嗎」，不問是誰弄低的。"""
+    g = mkgame(atk=(30, 0))
+    g.players[0].round_initial_atk = 30
+    apply_action(g, 0, {"type": "atk", "op": "add", "value": -8, "of": "self"})
+    run_card(g, "01-177L")
+    assert g.players[0].current_atk == 22 + 15
