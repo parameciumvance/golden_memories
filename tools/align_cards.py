@@ -7,11 +7,14 @@
 都得逐張遷就，根本做不到。這支把每張裡的卡框找出來，裁成同一個標準框，
 之後一組比例就能通用。
 
-2026-12-20 起，雲端同步夾裡的原檔已經就地整理過：卡框位置統一、外圍留了一圈等比例的
-邊（含卡框下方的卡號與稀有度）。對這支來說來源的性質沒變——照樣是「帶邊的截圖」，
-照樣偵測、照樣裁到卡框。
+2026-12-20 起，雲端同步夾裡的原檔已經就地整理過：外圍留了一圈等比例的邊（含卡框下方的
+卡號與稀有度），而且左右邊距是**鏡像**的——L 頁窄左寬右、R 頁寬左窄右。會這樣是因為
+卡號是遊戲 UI 畫在螢幕上的、不屬於卡面：見開き左右頁的卡框鏡像擺放，卡號卻一律在各半邊
+右下，所以卡號相對卡框的位置天生 L≠R（實測差 0.0192 卡框高，約 10px）。把差額平分進
+左右邊距，卡號就對齊了，總寬也不變；代價是卡框在圖中的水平位置改成 L/R 各偏一邊。
+對這支來說來源的性質沒變——照樣是「帶邊的截圖」，照樣裁到卡框。
 
-    python tools/align_cards.py --margins 0.015,0.020,0.015,0.110   # 整理過的原檔：直接回推
+    python tools/align_cards.py --margins 0.0054,0.020,0.0246,0.110  # 整理過的原檔：直接回推
     python tools/align_cards.py                 # 沒裁過的截圖：偵測卡框
     python tools/align_cards.py --check out.png # 不寫檔，產出偵測框的對照圖
 
@@ -82,6 +85,19 @@ def box_from_margins(im: Image.Image, m: tuple[float, float, float, float]) -> t
     return left, top, round(W - m[2] * h), top + round(h)
 
 
+def page_margins(m: tuple[float, float, float, float], stem: str) -> tuple[float, float, float, float]:
+    """把 L 頁的邊距換成這張卡該用的邊距：R 頁左右對調。
+
+    整理過的原檔左右邊距是鏡像的（見模組說明），所以必須知道這張是左頁還是右頁。
+    卡號尾碼就是頁別，沒有尾碼就無從判斷——那種檔不該走 `--margins` 這條路。
+    """
+    if stem.endswith("L"):
+        return m
+    if stem.endswith("R"):
+        return (m[2], m[1], m[0], m[3])
+    raise ValueError("檔名沒有 L/R 頁別尾碼，無法套用鏡像邊距")
+
+
 def find_box(im: Image.Image) -> tuple[int, int, int, int]:
     """回傳卡框 (left, top, right, bottom)，right/bottom 為 exclusive。
 
@@ -124,8 +140,9 @@ def main() -> int:
                     help="不寫出卡圖，改產生對照圖：偵測框疊在原圖上，外加 180 張的平均圖")
     ap.add_argument("--margins", metavar="L,T,R,B",
                     help="來源已經裁好、外圍留著這些等比例的邊（以卡框高為單位，如 "
-                         "0.015,0.020,0.015,0.110）：直接回推卡框，不偵測。雲端那批整理過的"
-                         "原檔走這條；沒裁過的新截圖不要給這個參數")
+                         "0.0054,0.020,0.0246,0.110）：直接回推卡框，不偵測。給的是 **L 頁** "
+                         "的邊距，R 頁自動左右對調（整理過的原檔左右邊距是鏡像的，見模組說明）。"
+                         "雲端那批整理過的原檔走這條；沒裁過的新截圖不要給這個參數")
     args = ap.parse_args()
     margins = None
     if args.margins:
@@ -147,7 +164,7 @@ def main() -> int:
     for p in paths:
         im = Image.open(p).convert("RGB")
         try:
-            box = box_from_margins(im, margins) if margins else find_box(im)
+            box = box_from_margins(im, page_margins(margins, p.stem)) if margins else find_box(im)
         except ValueError as e:
             failed.append(f"{p.name}: {e}")
             continue
