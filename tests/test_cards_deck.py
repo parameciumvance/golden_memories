@@ -8,12 +8,19 @@ import pytest
 
 from golden.engine import cards as cards_mod
 from golden.engine.cards import CardDataError, card_from_dict, load_cards
-from golden.engine.characters import Character
+from golden.engine.characters import Character, Skill
 from golden.engine.deck import (DECK_PAGES, Deck, DeckError, Page, draw_round_of, make_page,
                                 required_index_for, validate_deck)
 
-# 測試用角色：基本 HP 100，與真實角色表解耦。
-TEST_CHAR = Character(id="t", name_ja="テスト", base_hp=100)
+
+def _skill(side):
+    """最小的已實作能力：沒有效果，只為了滿足「每側恰好一個」。"""
+    return Skill(name_ja=f"テスト能力{side}", side=side, owner_ja="テスト", text_ja="なし")
+
+
+# 測試用角色：基本 HP 100，與真實角色表解耦。每側各帶一個能力，組牌才合法。
+TEST_CHAR = Character(id="t", name_ja="テスト", base_hp=100,
+                      skills=tuple(_skill(s) for s in ("mamodo", "partner")))
 
 
 def _card(number, color, atk=10, rarity="r", **kw):
@@ -25,8 +32,12 @@ def _db(cards):
     return {c["number"]: card_from_dict(c) for c in cards}
 
 
-def _deck(pages, name="t", character=TEST_CHAR):
-    return Deck(name, pages, character)
+def _deck(pages, name="t", character=TEST_CHAR, skills=None):
+    """預設掛上該角色每側各一個能力——組牌規則要求如此，這些測試要驗的是別的事。"""
+    if skills is None:
+        skills = tuple(character.skills_of(s)[0] for s in ("mamodo", "partner")
+                       if character.skills_of(s))
+    return Deck(name, pages, character, skills)
 
 
 # ---- schema ----

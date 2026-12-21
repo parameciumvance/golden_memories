@@ -560,7 +560,7 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
 /* 清單自己捲動，不把畫面撐高 */
 .deck-list {
   display: flex; flex-direction: column; gap: 8px;
-  max-height: 52vh; overflow-y: auto; margin: 18px 0; padding-right: 4px;
+  max-height: 58vh; overflow-y: auto; margin: 18px 0; padding-right: 4px;
 }
 .deck-row {
   display: flex; align-items: center; gap: 12px;
@@ -602,3 +602,33 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
 .io-line.ok { color: #86d08a; }
 .io-line.bad { color: #e2a090; }
 
+/* ---------- 編輯器：能力挑選 ---------- */
+/* 每個選項把效果文直接寫出來。能力決定一整場的走向，不該靠 tooltip 來選。 */
+.bd-skills { display: flex; gap: 12px; margin: 10px 0 0; flex-wrap: wrap; }
+.bd-skillcol {
+  flex: 1 1 320px; min-width: 280px;
+  background: var(--panel); border: 1px solid #3a2c18; border-radius: 10px; padding: 8px 10px;
+}
+.bd-skillhead { font-size: 13px; color: #d9c79a; margin-bottom: 6px; }
+.bd-skill {
+  display: flex; gap: 8px; align-items: flex-start;
+  padding: 5px 6px; border-radius: 7px; border: 1px solid transparent; cursor: pointer;
+}
+.bd-skill:hover { border-color: var(--gold2); }
+.bd-skill.on { border-color: var(--gold); background: rgba(232,184,75,.08); }
+.bd-skill.off { opacity: .5; cursor: not-allowed; }
+.bd-skill input { margin: 3px 0 0; accent-color: var(--gold); flex: 0 0 auto; }
+.bd-skill-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.bd-skill-name { font-size: 14px; color: var(--ink); }
+.bd-skill-text { font-size: 12px; color: #a08a5a; line-height: 1.35; }
+.bd-skill.on .bd-skill-text { color: #c9b98f; }
+
+/* 一覽上的能力：名字加效果。只給名字等於要人背。 */
+.deck-skills { margin-top: 5px; display: flex; flex-direction: column; gap: 2px; }
+.deck-skill { font-size: 12px; color: #a08a5a; line-height: 1.4; display: flex; gap: 6px; }
+.deck-skill b { color: #d9c79a; font-weight: 600; }
+.deck-skill-side {
+  flex: 0 0 auto; color: #7d6a42; border: 1px solid #3a2c18;
+  border-radius: 4px; padding: 0 4px; font-size: 11px; line-height: 1.5; height: fit-content;
+}
+.deck-skill.missing { color: #e2a090; }

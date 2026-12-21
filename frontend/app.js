@@ -959,13 +959,13 @@ const slotLock = (i) =>
 
 function blankDraft(character) {
   const ch = charOf(character) || META.characters[0];
-  return {
+  return ensureSkills({
     id: "d" + Date.now().toString(36),
     name: `我的${ch.name}`,
     character: ch.id,
     skills: [],
     pages: Array.from({ length: META.deck_pages }, () => [null, null]),
-  };
+  });
 }
 
 /* `from` 是進入點（"start" 或 "decks"），closeBuilder() 據此決定回哪裡。
@@ -974,7 +974,7 @@ function blankDraft(character) {
 let builderFrom = "start";
 
 function openBuilder(spec, from) {
-  draft = JSON.parse(JSON.stringify(spec));
+  draft = ensureSkills(JSON.parse(JSON.stringify(spec)));
   builderFrom = from || "start";
   $("start").classList.add("hidden");
   $("decks").classList.add("hidden");
@@ -1006,32 +1006,84 @@ function renderBuilder() {
     csel.appendChild(o);
   }
   csel.value = draft.character;
-  renderSkillSelects();
+  renderSkillPickers();
   renderSlots();
 }
 
 /* 每側至多一個能力，且只能是這個角色的、已實作的。未實作的照樣列出來但停用——
-   讓人知道原作有這個能力、只是這裡還沒做，而不是憑空消失。 */
-function renderSkillSelects() {
+   讓人知道原作有這個能力、只是這裡還沒做，而不是憑空消失。
+   每個選項把效果文直接寫出來：能力決定一整場的走向，不該靠記憶或 tooltip 來選。 */
+function renderSkillPickers() {
   const ch = charOf(draft.character);
-  for (const side of ["mamodo", "partner"]) {
-    const sel = $("bd-skill-" + side);
-    sel.innerHTML = "";
-    const none = document.createElement("option");
-    none.value = "";
-    none.textContent = "（不掛）";
-    sel.appendChild(none);
+  const box = $("bd-skills");
+  box.innerHTML = "";
+  for (const [side, title] of [["mamodo", ch.name || ch.name_ja],
+                               ["partner", ch.partner || ch.partner_ja]]) {
+    const col = document.createElement("div");
+    col.className = "bd-skillcol";
+    const h = document.createElement("div");
+    h.className = "bd-skillhead";
+    h.textContent = `${side === "mamodo" ? "魔物能力" : "搭檔能力"}　${title || "—"}`;
+    col.appendChild(h);
+
+    const chosen = draft.skills.find((n) => ch.skills.some((s) => s.name_ja === n && s.side === side));
     for (const sk of ch.skills.filter((s) => s.side === side)) {
-      const o = document.createElement("option");
-      o.value = sk.name_ja;
-      o.textContent = sk.name + (sk.implemented ? "" : "（尚未實作）");
-      o.disabled = !sk.implemented;
-      o.title = sk.implemented ? sk.text : sk.unimplemented || "";
-      sel.appendChild(o);
+      col.appendChild(skillOption(side, sk, sk.name_ja === chosen));
     }
-    const mine = draft.skills.find((n) => ch.skills.some((s) => s.name_ja === n && s.side === side));
-    sel.value = mine || "";
+    box.appendChild(col);
   }
+}
+
+/* 一個能力選項。沒有「不掛」——原作每側一定掛一個。 */
+function skillOption(side, sk, checked) {
+  const lab = document.createElement("label");
+  lab.className = "bd-skill" + (checked ? " on" : "") + (sk && !sk.implemented ? " off" : "");
+  const r = document.createElement("input");
+  r.type = "radio";
+  r.name = "bd-skill-" + side;
+  r.checked = checked;
+  r.disabled = !!(sk && !sk.implemented);
+  r.onchange = () => pickSkill(side, sk.name_ja);
+  lab.appendChild(r);
+
+  const body = document.createElement("span");
+  body.className = "bd-skill-body";
+  const nm = document.createElement("span");
+  nm.className = "bd-skill-name";
+  nm.textContent = sk.name;
+  body.appendChild(nm);
+  const tx = document.createElement("span");
+  tx.className = "bd-skill-text";
+  tx.textContent = sk.implemented ? sk.text
+    : "尚未實作：" + (sk.unimplemented || "這個能力目前掛不上去");
+  body.appendChild(tx);
+  lab.appendChild(body);
+  return lab;
+}
+
+/* 選一個能力：換掉同一側原本掛的那個。每側恰好一個，沒有「都不掛」。 */
+function pickSkill(side, nameJa) {
+  const ch = charOf(draft.character);
+  draft.skills = draft.skills.filter(
+    (n) => !ch.skills.some((s) => s.name_ja === n && s.side === side));
+  draft.skills.push(nameJa);
+  renderSkillPickers();
+  runValidate();
+}
+
+/* 魔物側與搭檔側各掛一個，原作沒有「不掛」這個選項。所以缺的那一側自動補上
+   第一個已實作的能力，別人的能力則丟掉（換角色時會留下）。 */
+function ensureSkills(spec) {
+  const ch = charOf(spec.character);
+  if (!ch) return spec;
+  const kept = (spec.skills || []).filter((n) => ch.skills.some((s) => s.name_ja === n));
+  for (const side of ["mamodo", "partner"]) {
+    if (kept.some((n) => ch.skills.some((s) => s.name_ja === n && s.side === side))) continue;
+    const first = ch.skills.find((s) => s.side === side && s.implemented);
+    if (first) kept.push(first.name_ja);
+  }
+  spec.skills = kept;
+  return spec;
 }
 
 function renderSlots() {
@@ -1237,11 +1289,6 @@ function runValidate() {
   }, 180);
 }
 
-function syncSkills() {
-  const picked = [$("bd-skill-mamodo").value, $("bd-skill-partner").value].filter(Boolean);
-  draft.skills = picked;
-}
-
 function openDeckIo() {
   $("io-text").value = JSON.stringify(Object.values(customDecks()), null, 2);
   $("io-msg").textContent = "";
@@ -1388,14 +1435,20 @@ function closeDeckList() {
 function allDeckEntries() {
   const presets = (META?.decks || []).map((d) => ({
     value: d.id, id: d.id, preset: true, name: d.name,
-    ch: d.character, pages: d.pages,
+    ch: d.character, pages: d.pages, skills: d.skills || [],
   }));
   const mine = customDecks();
   const custom = Object.keys(mine).map((id) => {
     const spec = mine[id];
+    const ch = charOf(spec.character);
+    /* 自訂牌組存的是能力的日文名，查回角色身上才拿得到譯名與效果文；
+       預設牌組的 /api/meta 已經給了完整的 skill_view。 */
+    const skills = (spec.skills || [])
+      .map((n) => (ch?.skills || []).find((s) => s.name_ja === n))
+      .filter(Boolean);
     return {
       value: "custom:" + id, id, preset: false, name: spec.name,
-      ch: charOf(spec.character), pages: (spec.pages || []).length,
+      ch, pages: (spec.pages || []).length, skills,
     };
   });
   return presets.concat(custom);
@@ -1451,11 +1504,37 @@ function deckRow(e, chosen) {
   meta.innerHTML = `<span>${esc(chname)}</span><span>${e.pages} 對頁</span>`
     + `<span class="deck-status" data-status-for="${esc(e.value)}">…</span>`;
   main.appendChild(meta);
+  main.appendChild(deckSkillsEl(e));
   row.appendChild(main);
 
   row.appendChild(deckRowActions(e, chosen));
   fillDeckStatus(e.value, row);
   return row;
+}
+
+/* 這副牌組掛了哪兩個能力，連效果一起寫出來。只給名字等於要人背——
+   能力決定一整場的走向，在挑牌組時就該看得見。 */
+function deckSkillsEl(e) {
+  const box = document.createElement("div");
+  box.className = "deck-skills";
+  for (const side of ["mamodo", "partner"]) {
+    const sk = (e.skills || []).find((s) => s.side === side);
+    const line = document.createElement("div");
+    line.className = "deck-skill" + (sk ? "" : " missing");
+    const tag = document.createElement("span");
+    tag.className = "deck-skill-side";
+    tag.textContent = side === "mamodo" ? "魔物" : "搭檔";
+    line.appendChild(tag);
+    const body = document.createElement("span");
+    if (sk) {
+      body.innerHTML = `<b>${esc(sk.name)}</b>　${esc(sk.text || "")}`;
+    } else {
+      body.textContent = "沒掛能力";
+    }
+    line.appendChild(body);
+    box.appendChild(line);
+  }
+  return box;
 }
 
 /* HP 與合法性要問伺服器，所以先畫骨架（名稱、角色、對頁數立刻有），回來再補這一格。
@@ -1656,10 +1735,10 @@ $("bd-char").onchange = () => {
   draft.character = $("bd-char").value;
   draft.pages = keep;        // 換角色只清掉「別人的專用卡」，通用卡留著
   draft.skills = [];
+  ensureSkills(draft);       // 新角色的能力各補一個：每側一定要有
   renderBuilder();
   runValidate();
 };
-$("bd-skill-mamodo").onchange = $("bd-skill-partner").onchange = () => { syncSkills(); runValidate(); };
 $("bd-save").onclick = () => {
   const spec = { id: draft.id, ...draftSpec() };
   putDeck(spec);

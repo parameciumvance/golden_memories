@@ -21,7 +21,7 @@ from pathlib import Path
 
 from ..paths import data_dir
 from .cards import Card, card_db
-from .characters import Character, Skill, get_character
+from .characters import SIDE_NAMES, SIDES, Character, Skill, get_character
 
 MAX_ROUNDS = 10
 CANDIDATES_PER_ROUND = 3
@@ -156,7 +156,7 @@ class Deck:
     name: str
     pages: list[Page]
     character: Character
-    # 掛在這副牌組上的角色能力：每側（mamodo／partner）至多一個，見 characters.Skill
+    # 掛在這副牌組上的角色能力：每側（mamodo／partner）恰好一個，見 characters.Skill
     skills: tuple = ()
 
     @property
@@ -184,7 +184,7 @@ def validate_deck(deck: Deck) -> list[str]:
     n = len(deck.pages)
     if n != DECK_PAGES:
         errors.append(f"牌組須固定 {DECK_PAGES} 對頁，目前 {n} 頁")
-    # 角色能力：每側至多一個，且須屬於本牌組的角色、且已實作
+    # 角色能力：每側恰好一個，且須屬於本牌組的角色、且已實作
     per_side: dict[str, int] = {}
     for skill in deck.skills:
         per_side[skill.side] = per_side.get(skill.side, 0) + 1
@@ -192,9 +192,14 @@ def validate_deck(deck: Deck) -> list[str]:
             errors.append(f"能力「{skill.name_ja}」不屬於 {deck.character.name_ja}")
         if not skill.implemented:
             errors.append(f"能力「{skill.name_ja}」尚未實作（{skill.unimplemented}），不可掛上牌組")
-    for side, count in per_side.items():
-        if count > 1:
-            errors.append(f"{side} 側能力只能掛 1 個，目前 {count} 個")
+    # 原作的組牌畫面沒有「不掛」這個選項：魔物側與搭檔側各一個，是組牌的一部分而非加分項。
+    # 先前寫成「至多一個」，零能力的牌組因此驗得過——介面擋得住，匯入與舊存檔擋不住。
+    for side in SIDES:
+        count, zh = per_side.get(side, 0), SIDE_NAMES.get(side, side)
+        if count == 0:
+            errors.append(f"{zh}側必須掛 1 個能力，目前沒有")
+        elif count > 1:
+            errors.append(f"{zh}側能力只能掛 1 個，目前 {count} 個")
     for i, page in enumerate(deck.pages):
         # 角色限定：星框（exclusive）卡只能進它所屬角色的牌組；圓框通用卡不限。
         for card in page.cards:
@@ -271,7 +276,7 @@ def load_deck(name: str, path: Path | None = None, db: dict[str, Card] | None = 
 
     格式：{"name": str, "character": "<角色 id>", "skills": ["<能力名>", ...],
           "pages": [["01-001L","01-002R"], ...]}
-    `skills` 每側（mamodo／partner）至多一個，名稱須在該角色的能力清單中。
+    `skills` 每側（mamodo／partner）恰好一個，名稱須在該角色的能力清單中。
     """
     path = path or (data_dir() / "decks" / f"{name}.json")
     raw = json.loads(Path(path).read_text(encoding="utf-8"))

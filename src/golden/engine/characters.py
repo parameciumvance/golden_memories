@@ -29,6 +29,8 @@ from ..paths import data_dir
 
 
 SIDES = ("mamodo", "partner")
+# 給人看的側別名稱：組牌錯誤訊息會直接呈現在介面上，不該漏出內部代號。
+SIDE_NAMES = {"mamodo": "魔物", "partner": "搭檔"}
 
 
 class CharacterDataError(ValueError):

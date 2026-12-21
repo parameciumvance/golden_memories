@@ -152,7 +152,7 @@ Dockerfile, docker-compose.yml, .github/workflows/{test,deploy}.yml
 
 - 能力資料放在 `data/characters.json` 每位角色的 `skills`，每個能力有 `side`（mamodo／partner）、
   `text_ja`（權威原文）與 `effects`（效果 DSL）。牌組以 `"skills": ["<能力名>", ...]` 指定，
-  每側至多一個，名稱須在該角色的清單中。
+  每側恰好一個，名稱須在該角色的清單中。
 - **能力與卡片效果共用同一套 cond／action**，差別只在誰在什麼時點呼叫。新增三個 timing：
   | timing | 引擎呼叫時點 | 順序 |
   | --- | --- | --- |

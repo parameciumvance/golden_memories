@@ -161,7 +161,6 @@ def test_match_can_start_from_a_custom_deck_spec():
 def test_full_match_with_a_custom_deck_completes():
     """自訂牌組 SHALL 能一路打完——開得了局不等於跑得完整場。"""
     spec = client.get("/api/deck/wonrei").json()
-    spec["skills"] = []                      # 不掛能力也要能打
     data = client.post("/api/new", json={"deck_spec": spec, "opponent_deck": "gash"}).json()
     mid, snap = data["match_id"], data["snapshot"]
     for _ in range(60):
@@ -173,4 +172,23 @@ def test_full_match_with_a_custom_deck_completes():
         else:
             snap = client.get(f"/api/state/{mid}").json()["snapshot"]
     assert snap["over"] is True
-    assert snap["you"]["skills"] == []
+    assert {sk["side"] for sk in snap["you"]["skills"]} == {"mamodo", "partner"}
+
+
+def test_a_deck_missing_a_skill_on_either_side_is_rejected():
+    """每側恰好一個能力，原作組牌畫面沒有「不掛」這個選項。
+
+    先前引擎寫成「至多一個」，零能力的牌組驗得過——介面擋得住，匯入與舊存檔擋不住。
+    """
+    full = client.get("/api/deck/wonrei").json()     # skills 是日文名的清單
+    ch = next(c for c in client.get("/api/meta").json()["characters"] if c["id"] == "wonrei")
+    side_of = {sk["name_ja"]: sk["side"] for sk in ch["skills"]}
+    for drop, who in ((lambda ss: [], "兩側都沒掛"),
+                      (lambda ss: [n for n in ss if side_of[n] != "mamodo"], "魔物側沒掛"),
+                      (lambda ss: [n for n in ss if side_of[n] != "partner"], "搭檔側沒掛")):
+        spec = dict(full, skills=drop(full["skills"]))
+        r = client.post("/api/deck/validate", json=spec)
+        assert r.json()["ok"] is False, who
+        assert any("必須掛 1 個能力" in e for e in r.json()["errors"]), (who, r.json())
+        bad = client.post("/api/new", json={"deck_spec": spec, "opponent_deck": "gash"})
+        assert bad.status_code == 400, who
