@@ -24,12 +24,29 @@
         <select id="ai-deck"></select>
       </label>
     </div>
+    <!-- 選中那副牌組的合法性。單行、過長以 … 截斷（完整理由放 title），高度才不會隨理由長短跳動。 -->
+    <p class="hint deck-note" id="deck-note"></p>
     <div class="startbtns">
       <button id="start-btn" class="primary">開始對戰</button>
       <button id="edit-btn" class="ghost">編輯牌組</button>
       <button id="new-deck-btn" class="ghost">新建牌組</button>
+      <button id="decks-btn" class="ghost">牌組管理</button>
     </div>
     <p class="hint" id="start-hint"></p>
+  </section>
+
+  <!-- 牌組管理：第四個 .screen。跨牌組的動作（刪除、複製、改名、匯出入）集中在這裡，
+       編輯器回歸只編一副。做成整頁而非彈窗的理由見 design 決策 1。 -->
+  <section id="decks" class="screen hidden">
+    <h1>牌組管理</h1>
+    <p class="sub">預設牌組不能改，但可以複製一份來改。自訂牌組只存在這台瀏覽器裡。</p>
+    <div id="deck-list" class="deck-list"></div>
+    <div class="startbtns">
+      <button id="dk-new" class="primary">新建牌組</button>
+      <button id="dk-io" class="ghost">匯出／匯入</button>
+      <button id="dk-back" class="ghost">回開始畫面</button>
+    </div>
+    <p class="hint" id="dk-msg"></p>
   </section>
 
   <!-- 牌組編輯器 -->
@@ -48,9 +65,7 @@
       <span class="bd-hp" id="bd-hp"></span>
       <span class="bd-actions">
         <button id="bd-save" class="primary">儲存</button>
-        <button id="bd-copy" class="ghost">複製一份預設牌組</button>
-        <button id="bd-io" class="ghost">匯出／匯入</button>
-        <button id="bd-delete" class="ghost danger">刪除</button>
+        <!-- 複製／匯出入／刪除都是跨牌組的動作，已搬到牌組管理畫面；編輯器只編一副 -->
         <button id="bd-back" class="ghost">返回</button>
       </span>
     </div>
@@ -139,6 +154,8 @@
     </div>
   </div>
 
+  <!-- 匯入的結構檢查：純資料進出、不碰 DOM，所以也能在 node 下跑測試（見 tests/test_deck_import.py） -->
+  <script src="/deck-import.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

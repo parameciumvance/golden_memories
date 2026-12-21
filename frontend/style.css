@@ -545,3 +545,60 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
 }
 .bd-warn { color: #e0b86a; font-size: 12px; margin-top: 2px; }
 .pick-tag.warn { color: #e0b86a; }
+
+/* ---------- 牌組管理（第四個 .screen） ---------- */
+
+/* 選中那副牌組的合法性。固定一行：理由再長也以 … 截斷（完整理由在 title），
+   否則開始畫面的高度會隨理由長短跳動，違反「各區域固定高度」。 */
+.deck-note {
+  min-height: 20px; margin: -8px 0 14px; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.deck-note.bad { color: #e2a090; }
+.deck-note.warn { color: #e0b86a; }
+
+/* 清單自己捲動，不把畫面撐高 */
+.deck-list {
+  display: flex; flex-direction: column; gap: 8px;
+  max-height: 52vh; overflow-y: auto; margin: 18px 0; padding-right: 4px;
+}
+.deck-row {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--panel); border: 1px solid #3a2c18; border-radius: 10px; padding: 10px 12px;
+}
+.deck-row.chosen { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(232,184,75,.25); }
+.deck-row.preset { background: #1a140d; }
+.deck-main { min-width: 0; flex: 1 1 auto; }
+.deck-name {
+  font-size: 15px; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.deck-tag {
+  margin-left: 8px; font-size: 11px; color: #a08a5a;
+  border: 1px solid #3a2c18; border-radius: 4px; padding: 1px 5px;
+}
+.deck-meta {
+  display: flex; gap: 10px; font-size: 12px; color: #a08a5a; margin-top: 3px;
+  white-space: nowrap; overflow: hidden;
+}
+/* 這一格永遠是一行，HP 與合法性回來時列高不跳動 */
+.deck-status { min-width: 4em; overflow: hidden; text-overflow: ellipsis; }
+.deck-status.bad { color: #e2a090; }
+.deck-status.warn { color: #e0b86a; }
+.deck-acts { display: flex; gap: 6px; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; }
+.deck-acts button { padding: 6px 10px; font-size: 13px; }
+/* 確認鍵和刪除鍵不同位置也不同顏色：兩段式刪除最怕第二下落在第一下的原處 */
+.deck-acts button.danger {
+  background: #7a3a2a; color: #ffe6de; border: 1px solid #a85a44;
+  border-radius: 8px; cursor: pointer;
+}
+.deck-rename {
+  width: 100%; background: #0d0a06; color: var(--ink);
+  border: 1px solid var(--gold); border-radius: 6px; padding: 5px 7px; font-size: 15px;
+}
+
+/* 匯入結果：成功／已存在／已改碼／被拒絕各一行 */
+.io-line { margin: 4px 0; font-size: 13px; color: #a08a5a; }
+.io-line.ok { color: #86d08a; }
+.io-line.bad { color: #e2a090; }
+

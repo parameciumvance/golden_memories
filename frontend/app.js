@@ -70,8 +70,17 @@ function fillDeckSelects() {
       const spec = mine[id];
       const o = document.createElement("option");
       o.value = "custom:" + id;
-      o.textContent = `${spec.name}（自訂 · ${charOf(spec.character)?.name || spec.character}）`;
+      const ch = charOf(spec.character)?.name || spec.character;
+      const pages = (spec.pages || []).length;
+      /* 自訂牌組顯示的資訊要和預設牌組一樣多。HP 得問伺服器，所以先列出其餘的，
+         回來再補——不讓整個選單等一輪請求。 */
+      o.textContent = `${spec.name}（自訂 · ${ch}・${pages}頁）`;
       sel.appendChild(o);
+      deckStatusOf(o.value).then((st) => {
+        if (!o.isConnected) return;
+        if (st.ok) o.textContent = `${spec.name}（自訂 · ${ch}・${pages}頁 · HP${st.hp}）`;
+        else if (st.ok === false) o.textContent = `${spec.name}（自訂 · ${ch}・${pages}頁 · 不合法）`;
+      });
     }
   }
   if (keep.you) $("your-deck").value = keep.you;
@@ -79,6 +88,7 @@ function fillDeckSelects() {
   else if (META.decks.length > 1) $("ai-deck").selectedIndex = 1;
   if (!$("your-deck").value) $("your-deck").selectedIndex = 0;
   syncEditBtn();
+  syncStartBtn();
 }
 
 /* 編輯鈕一直都能按：選預設牌組時是「以它為底複製一份來改」（預設牌組本身不動），
@@ -86,6 +96,39 @@ function fillDeckSelects() {
 function syncEditBtn() {
   const mine = $("your-deck").value.startsWith("custom:");
   $("edit-btn").textContent = mine ? "編輯這副牌組" : "以這副為底編輯";
+}
+
+/* 選到不合法的牌組就把開始鈕停掉，並寫出理由——不該讓人按下去才被伺服器以 400 擋下。
+   合法性問的是和牌組一覽同一份快取（design 決策 4）。 */
+function syncStartBtn() {
+  const value = $("your-deck").value;
+  const note = $("deck-note");
+  if (!value) return;
+  note.className = "hint deck-note";
+  note.textContent = "";
+  note.title = "";
+  $("start-btn").disabled = false;
+  if (!value.startsWith("custom:")) return;    // 預設牌組一定合法，不必等
+  note.textContent = "檢查中…";
+  deckStatusOf(value).then((st) => {
+    if ($("your-deck").value !== value) return;   // 期間又換過牌組，這個結果已經過期
+    if (st.unknown) {
+      note.className = "hint deck-note warn";
+      note.textContent = "無法驗證這副牌組（連不上伺服器）";
+      $("start-btn").disabled = false;            // 問不到就別擋人，開局時伺服器還會再驗一次
+      return;
+    }
+    if (st.ok) {
+      note.textContent = `HP ${st.hp}`;
+      $("start-btn").disabled = false;
+    } else {
+      const why = (st.errors || []).join("／") || "不合法";
+      note.className = "hint deck-note bad";
+      note.textContent = "這副牌組還不能開打：" + why;
+      note.title = why;
+      $("start-btn").disabled = true;
+    }
+  });
 }
 
 async function startMatch() {
@@ -854,11 +897,60 @@ function putDeck(spec) {
   const all = customDecks();
   all[spec.id] = spec;
   localStorage.setItem(STORE, JSON.stringify(all));
+  invalidateDeckStatus(spec.id);
 }
 function dropDeck(id) {
   const all = customDecks();
   delete all[id];
   localStorage.setItem(STORE, JSON.stringify(all));
+  invalidateDeckStatus(id);
+}
+
+/* 牌組的合法性與 HP：一份懶載入的快取，牌組一覽與開始畫面共用（design 決策 4）。
+ * 鍵用牌組選單的值（預設牌組是 "gash"，自訂牌組是 "custom:<id>"），兩個畫面講同一種話。
+ * 值是 Promise，所以同一副被問兩次只會發一個請求。 */
+const deckStatus = {};
+
+function deckStatusOf(value) {
+  if (!deckStatus[value]) {
+    deckStatus[value] = computeDeckStatus(value).then((st) => {
+      if (st.unknown) delete deckStatus[value];   // 問不到不留快取，下次重試
+      return st;
+    });
+  }
+  return deckStatus[value];
+}
+
+function invalidateDeckStatus(id) {
+  delete deckStatus["custom:" + id];
+}
+
+async function computeDeckStatus(value) {
+  if (!value.startsWith("custom:")) {
+    // 預設牌組：/api/meta 已經給了 hp，而且它們一定合法（伺服器載得起來才會列出來）
+    const d = (META?.decks || []).find((x) => x.id === value);
+    return d ? { ok: true, errors: [], hp: d.hp } : { ok: false, errors: ["找不到這副牌組"], hp: null };
+  }
+  const spec = customDecks()[value.slice(7)];
+  if (!spec) return { ok: false, errors: ["找不到這副牌組"], hp: null };
+
+  /* 有空格就先在本地回答。不是為了省一個請求——`/api/deck/validate` 的 pages 是
+     list[list[str]]，null 會被 pydantic 擋成 422，那會變成「無法驗證」而不是
+     「還有幾張沒放」，把真正的原因藏起來。編輯器的 runValidate() 也是這樣做的。 */
+  const empty = spec.pages.flat().filter((x) => !x).length;
+  if (empty) return { ok: false, errors: [`還有 ${empty} 張沒放`], hp: null };
+
+  try {
+    const r = await api("/api/deck/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: spec.name, character: spec.character,
+                             skills: spec.skills || [], pages: spec.pages }),
+    });
+    return { ok: !!r.ok, errors: r.errors || [], hp: r.hp };
+  } catch (e) {
+    return { unknown: true, ok: null, errors: [e.message], hp: null };
+  }
 }
 const charOf = (id) => (META?.characters || []).find((c) => c.id === id);
 const lockSlot = (lock) => (lock ? META.page_lock_slots[lock] : undefined);
@@ -876,9 +968,16 @@ function blankDraft(character) {
   };
 }
 
-function openBuilder(spec) {
+/* `from` 是進入點（"start" 或 "decks"），closeBuilder() 據此決定回哪裡。
+   刻意用一個明示參數而不是通用的畫面堆疊：目前只有一個分岔點、兩個可能的來源，
+   堆疊是替不存在的需求鋪路（design 決策 2）。 */
+let builderFrom = "start";
+
+function openBuilder(spec, from) {
   draft = JSON.parse(JSON.stringify(spec));
+  builderFrom = from || "start";
   $("start").classList.add("hidden");
+  $("decks").classList.add("hidden");
   $("builder").classList.remove("hidden");
   renderBuilder();
   runValidate();
@@ -886,8 +985,14 @@ function openBuilder(spec) {
 
 function closeBuilder() {
   $("builder").classList.add("hidden");
-  $("start").classList.remove("hidden");
-  fillDeckSelects();
+  if (builderFrom === "decks") {
+    $("decks").classList.remove("hidden");
+    fillDeckSelects();
+    renderDeckList();
+  } else {
+    $("start").classList.remove("hidden");
+    fillDeckSelects();
+  }
 }
 
 function renderBuilder() {
@@ -903,7 +1008,6 @@ function renderBuilder() {
   csel.value = draft.character;
   renderSkillSelects();
   renderSlots();
-  $("bd-delete").style.display = customDecks()[draft.id] ? "" : "none";
 }
 
 /* 每側至多一個能力，且只能是這個角色的、已實作的。未實作的照樣列出來但停用——
@@ -1144,24 +1248,365 @@ function openDeckIo() {
   $("deckio").classList.remove("hidden");
 }
 
+/* 匯入：外來資料，逐副處理、逐副回報。
+ *
+ * 分三件事（見 design 決策 5、6）：
+ *  1. 結構檢查在本機（DeckImport.checkDeckShape），不符者整副拒絕並說出理由。
+ *     舊版只檢查 character 存在與 pages 是陣列，其餘一律 `continue` 無聲跳過。
+ *  2. 規則上合不合法「不」在這裡擋——本機儲存本來就允許存下沒填完的牌組，
+ *     匯入沒道理比它嚴格（換裝置時半成品也該跟著搬）。它只會被標示出來。
+ *  3. 識別碼相撞絕不覆蓋：內容相同視為備份還原、略過；不同則另給新 id。
+ *
+ * 刻意不做整批原子性：備份檔裡混一副壞的，不該讓其他副也救不回來。
+ */
 function importDecks() {
   let data;
   try {
     data = JSON.parse($("io-text").value);
   } catch (e) {
-    $("io-msg").textContent = "這段文字不是合法的 JSON：" + e.message;
+    showImportReport({ fatal: "這段文字不是合法的 JSON：" + e.message });
+    return;
+  }
+  if (data === null || typeof data !== "object") {
+    showImportReport({ fatal: "這段文字不是牌組，也不是牌組的陣列。" });
     return;
   }
   const list = Array.isArray(data) ? data : [data];
-  let n = 0;
-  for (const spec of list) {
-    if (!spec || !spec.character || !Array.isArray(spec.pages)) continue;
-    putDeck({ id: spec.id || "d" + Date.now().toString(36) + n, name: spec.name || "匯入的牌組",
-              character: spec.character, skills: spec.skills || [], pages: spec.pages });
-    n++;
+  if (!list.length) {
+    showImportReport({ fatal: "這段文字裡沒有任何牌組。" });
+    return;
   }
-  $("io-msg").textContent = n ? `匯入了 ${n} 副。` : "沒有讀到任何牌組。";
+
+  const existing = customDecks();
+  const report = { added: [], existed: [], renumbered: [], rejected: [] };
+  let n = 0;
+  for (let i = 0; i < list.length; i++) {
+    const spec = list[i];
+    const where = `第 ${i + 1} 副`;
+    const shape = DeckImport.checkDeckShape(spec, META);
+    if (!shape.ok) {
+      report.rejected.push(`${where}：${shape.reason}`);
+      continue;
+    }
+    const incoming = {
+      id: typeof spec.id === "string" && spec.id ? spec.id : "",
+      name: spec.name || "匯入的牌組",
+      character: spec.character,
+      skills: spec.skills || [],
+      pages: spec.pages,
+    };
+    const clash = incoming.id && existing[incoming.id];
+    if (clash && DeckImport.sameDeckContent(clash, incoming)) {
+      /* 備份還原：已經有了，什麼都不必做。名字不同也算同一副（內容才是身分），
+         但要講出檔案裡的名字，否則報告會出現兩個一模一樣的名稱、看不出發生什麼事。 */
+      report.existed.push(clash.name === incoming.name ? clash.name
+        : `${clash.name}（檔案裡叫「${incoming.name}」）`);
+      continue;
+    }
+    let id = incoming.id;
+    if (!id || existing[id]) {
+      id = newDeckId(n++);
+      if (clash) report.renumbered.push(`${incoming.name}（原識別碼與「${clash.name}」相撞）`);
+    }
+    const saved = { id, name: incoming.name, character: incoming.character,
+                    skills: incoming.skills, pages: incoming.pages };
+    putDeck(saved);
+    existing[id] = saved;                    // 同一批裡後面的牌組也要看得到它，否則會再撞一次
+    report.added.push(saved);
+  }
+  showImportReport(report);
   fillDeckSelects();
+  if (!$("decks").classList.contains("hidden")) renderDeckList();
+}
+
+/* 匯入結果的分類回報：成功／已存在／已改碼／被拒絕，各自說清楚是哪一副。
+   舊版只有一句「匯入了 N 副」，被跳過的那些完全不留痕跡。 */
+function showImportReport(report) {
+  const box = $("io-msg");
+  box.innerHTML = "";
+  const line = (cls, text) => {
+    const p = document.createElement("p");
+    p.className = "io-line " + cls;
+    p.textContent = text;
+    box.appendChild(p);
+  };
+  if (report.fatal) { line("bad", report.fatal); return; }
+
+  const { added, existed, renumbered, rejected } = report;
+  if (added.length) line("ok", `匯入了 ${added.length} 副：` + added.map((d) => d.name).join("、"));
+  if (existed.length) line("", `${existed.length} 副已經有了，內容相同所以略過：` + existed.join("、"));
+  for (const r of renumbered) line("", "改了識別碼以免蓋掉既有牌組：" + r);
+  for (const r of rejected) line("bad", "沒收下 " + r);
+  if (!added.length && !existed.length && !rejected.length) line("bad", "沒有讀到任何牌組。");
+
+  /* 規則上不合法的要點名——它們存進來了，但開不了局。
+     合法性要問伺服器，所以這段是非同步補上的。 */
+  if (added.length) {
+    Promise.all(added.map((d) => deckStatusOf("custom:" + d.id))).then((sts) => {
+      const bad = added.filter((d, i) => sts[i] && sts[i].ok === false);
+      if (bad.length) {
+        line("bad", `其中 ${bad.length} 副規則上還不合法，整理好才能開打：`
+          + bad.map((d) => d.name).join("、"));
+      }
+    }).catch(() => { /* 驗證問不到不影響「已匯入」這件事 */ });
+  }
+}
+
+/* 新的牌組識別碼。同一批匯入會連續要好幾個，所以加一個序號避免同毫秒相撞。 */
+function newDeckId(seq) {
+  let id = "d" + Date.now().toString(36) + (seq ? seq.toString(36) : "");
+  const all = customDecks();
+  while (all[id]) id += "x";
+  return id;
+}
+
+// ---------- 牌組管理 ----------
+/* 跨牌組的動作集中在這裡。做成第四個 .screen 而不是彈窗：編輯器本身也是 .screen，
+   彈窗和整頁畫面疊不起來，所以彈窗方案每按一次「編輯」就得關掉彈窗、編輯完又回到
+   開始畫面——整理牌組是連續動作，每做一件就丟一次狀態。見 design 決策 1。 */
+
+let pendingDelete = null;   // 正在等第二次確認的牌組 id（行內兩段式刪除，不用 confirm()）
+let renamingId = null;      // 正在就地改名的牌組 id
+
+function openDeckList() {
+  pendingDelete = renamingId = null;
+  $("start").classList.add("hidden");
+  $("builder").classList.add("hidden");
+  $("decks").classList.remove("hidden");
+  $("dk-msg").textContent = "";
+  renderDeckList();
+}
+
+function closeDeckList() {
+  pendingDelete = renamingId = null;
+  $("decks").classList.add("hidden");
+  $("start").classList.remove("hidden");
+  fillDeckSelects();
+}
+
+/* 預設牌組與自訂牌組攤成同一種形狀。value 用牌組選單的值，和 deckStatus 的鍵一致。 */
+function allDeckEntries() {
+  const presets = (META?.decks || []).map((d) => ({
+    value: d.id, id: d.id, preset: true, name: d.name,
+    ch: d.character, pages: d.pages,
+  }));
+  const mine = customDecks();
+  const custom = Object.keys(mine).map((id) => {
+    const spec = mine[id];
+    return {
+      value: "custom:" + id, id, preset: false, name: spec.name,
+      ch: charOf(spec.character), pages: (spec.pages || []).length,
+    };
+  });
+  return presets.concat(custom);
+}
+
+function renderDeckList() {
+  const box = $("deck-list");
+  box.innerHTML = "";
+  const chosen = $("your-deck").value;
+  for (const e of allDeckEntries()) box.appendChild(deckRow(e, e.value === chosen));
+}
+
+function deckRow(e, chosen) {
+  const row = document.createElement("div");
+  row.className = "deck-row" + (chosen ? " chosen" : "") + (e.preset ? " preset" : "");
+
+  // 頭像：用既有的 avatarStyle() 自己組，不碰 avatarsHtml()——那支綁著對戰盤面索引。
+  const av = document.createElement("span");
+  av.className = "avatars";
+  for (const [a, nm] of [[e.ch?.avatar, e.ch?.name || e.ch?.name_ja],
+                         [e.ch?.partner_avatar, e.ch?.partner || e.ch?.partner_ja]]) {
+    if (!nm) continue;
+    const art = HAS_ART && a ? avatarStyle(a) : "";
+    const b = document.createElement("span");
+    b.className = "avatar" + (art ? "" : " noart");
+    b.setAttribute("style", art);
+    b.title = nm;
+    b.innerHTML = `<span class="initial">${esc(nm.slice(0, 1))}</span>`;
+    av.appendChild(b);
+  }
+  row.appendChild(av);
+
+  const main = document.createElement("div");
+  main.className = "deck-main";
+  if (renamingId === e.id) {
+    main.appendChild(renameField(e));
+  } else {
+    const nm = document.createElement("div");
+    nm.className = "deck-name";
+    nm.textContent = e.name;
+    if (e.preset) {
+      const tag = document.createElement("span");
+      tag.className = "deck-tag";
+      tag.textContent = "預設";
+      tag.title = "預設牌組不能改，複製一份就能改";
+      nm.appendChild(tag);
+    }
+    main.appendChild(nm);
+  }
+  const meta = document.createElement("div");
+  meta.className = "deck-meta";
+  const chname = e.ch ? (e.ch.name || e.ch.name_ja) : "（角色不存在）";
+  meta.innerHTML = `<span>${esc(chname)}</span><span>${e.pages} 對頁</span>`
+    + `<span class="deck-status" data-status-for="${esc(e.value)}">…</span>`;
+  main.appendChild(meta);
+  row.appendChild(main);
+
+  row.appendChild(deckRowActions(e, chosen));
+  fillDeckStatus(e.value, row);
+  return row;
+}
+
+/* HP 與合法性要問伺服器，所以先畫骨架（名稱、角色、對頁數立刻有），回來再補這一格。
+   列高不因此跳動：這一格永遠是一行。 */
+function fillDeckStatus(value, row) {
+  const cell = row.querySelector(`[data-status-for="${CSS.escape(value)}"]`);
+  deckStatusOf(value).then((st) => {
+    if (!cell.isConnected) return;
+    if (st.unknown) {
+      cell.textContent = "無法驗證";
+      cell.className = "deck-status warn";
+      cell.title = (st.errors || []).join("／");
+      return;
+    }
+    if (st.ok) {
+      cell.textContent = `HP ${st.hp}`;
+      cell.className = "deck-status";
+      cell.title = "";
+    } else {
+      const why = (st.errors || []).join("／") || "不合法";
+      cell.textContent = "不合法：" + why;
+      cell.className = "deck-status bad";
+      cell.title = why;
+    }
+  });
+}
+
+function deckRowActions(e, chosen) {
+  const acts = document.createElement("div");
+  acts.className = "deck-acts";
+  const btn = (label, cls, fn, title) => {
+    const b = document.createElement("button");
+    b.className = cls;
+    b.textContent = label;
+    if (title) b.title = title;
+    b.onclick = fn;
+    acts.appendChild(b);
+    return b;
+  };
+
+  if (chosen) {
+    const b = btn("使用中", "ghost", () => {});
+    b.disabled = true;
+  } else {
+    btn("選用", "primary", () => chooseDeck(e.value), "這一局用這副");
+  }
+  btn(e.preset ? "複製來改" : "編輯", "ghost", () => editFromList(e));
+  btn("複製", "ghost", () => copyDeck(e.value));
+
+  if (e.preset) return acts;      // 預設牌組不提供改名與刪除
+  btn("改名", "ghost", () => { renamingId = e.id; pendingDelete = null; renderDeckList(); });
+
+  const zone = document.createElement("span");
+  zone.setAttribute("data-del-zone", "");    // 點這個區域以外的地方＝取消確認
+  if (pendingDelete === e.id) {
+    const yes = document.createElement("button");
+    yes.className = "danger";
+    yes.textContent = "確定刪除";
+    yes.onclick = () => {
+      dropDeck(e.id);
+      pendingDelete = null;
+      $("dk-msg").textContent = `已刪除「${e.name}」。`;
+      fillDeckSelects();          // 刪掉的若正被選用，這裡會退回第一副存在的牌組
+      renderDeckList();
+    };
+    const no = document.createElement("button");
+    no.className = "ghost";
+    no.textContent = "取消";
+    no.onclick = () => { pendingDelete = null; renderDeckList(); };
+    zone.append(yes, no);
+  } else {
+    const b = document.createElement("button");
+    b.className = "ghost";
+    b.textContent = "刪除";
+    b.onclick = () => { pendingDelete = e.id; renamingId = null; renderDeckList(); };
+    zone.appendChild(b);
+  }
+  acts.appendChild(zone);
+  return acts;
+}
+
+/* 就地改名：Enter 或失焦存檔、Esc 取消。改名是清單層級的動作（為了在清單裡分辨彼此），
+   不該為了改一個字跑一趟編輯器。編輯器的 bd-name 照樣能改。 */
+function renameField(e) {
+  const input = document.createElement("input");
+  input.className = "deck-rename";
+  input.value = e.name;
+  input.setAttribute("aria-label", "牌組名稱");
+  let done = false;
+  const save = () => {
+    if (done) return;
+    done = true;
+    const spec = customDecks()[e.id];
+    const name = input.value.trim();
+    if (spec && name && name !== spec.name) {
+      putDeck({ ...spec, name });
+      $("dk-msg").textContent = `已改名為「${name}」。`;
+    }
+    renamingId = null;
+    fillDeckSelects();
+    renderDeckList();
+  };
+  input.onkeydown = (ev) => {
+    if (ev.key === "Enter") { ev.preventDefault(); save(); }
+    if (ev.key === "Escape") { ev.stopPropagation(); done = true; renamingId = null; renderDeckList(); }
+  };
+  input.onblur = save;
+  setTimeout(() => { input.focus(); input.select(); }, 0);
+  return input;
+}
+
+function chooseDeck(value) {
+  $("your-deck").value = value;
+  syncEditBtn();
+  syncStartBtn();
+  renderDeckList();
+}
+
+function editFromList(e) {
+  if (e.preset) { copyDeck(e.value, true); return; }
+  const spec = customDecks()[e.id];
+  if (spec) openBuilder(spec, "decks");
+}
+
+/* 以任一牌組為底複製一份。舊版的 copyPreset() 只吃預設牌組或角色 id，
+   自己的自訂牌組沒辦法分岔出一份來改。預設與自訂一律不被改動。
+   open=true 時直接進編輯器改，否則只存一份複本留在清單裡。
+   from 是這次操作的來源畫面，決定編輯器之後回哪裡、以及錯誤訊息寫在哪一行。 */
+async function copyDeck(value, open, from) {
+  const where = from === "start" ? "start-hint" : "dk-msg";
+  try {
+    let base;
+    if (value.startsWith("custom:")) {
+      const spec = customDecks()[value.slice(7)];
+      if (!spec) throw new Error("找不到這副自訂牌組");
+      base = { name: spec.name, character: spec.character,
+               skills: spec.skills || [], pages: spec.pages };
+    } else {
+      const d = await api("/api/deck/" + encodeURIComponent(value));
+      base = { name: d.name, character: d.character, skills: d.skills, pages: d.pages };
+    }
+    const copy = { id: newDeckId(0), name: base.name + "（複製）",
+                   character: base.character, skills: base.skills, pages: base.pages };
+    if (open) { openBuilder(copy, from || "decks"); return; }
+    putDeck(copy);
+    $(where).textContent = `已複製出「${copy.name}」。`;
+    fillDeckSelects();
+    renderDeckList();
+  } catch (err) {
+    $(where).textContent = "複製失敗：" + err.message;
+  }
 }
 
 // ---------- 綁定 ----------
@@ -1176,15 +1621,31 @@ $("again-btn").onclick = () => {
 };
 $("detail-close").onclick = hideCardDetail;
 
-$("new-deck-btn").onclick = () => openBuilder(blankDraft($("your-deck").value.startsWith("custom:")
-  ? customDecks()[$("your-deck").value.slice(7)]?.character : $("your-deck").value));
+const charOfSelection = () => {
+  const v = $("your-deck").value;
+  return v.startsWith("custom:") ? customDecks()[v.slice(7)]?.character : v;
+};
+$("new-deck-btn").onclick = () => openBuilder(blankDraft(charOfSelection()), "start");
 $("edit-btn").onclick = () => {
   const v = $("your-deck").value;
-  if (v.startsWith("custom:")) { openBuilder(customDecks()[v.slice(7)]); return; }
-  // 選的是預設牌組 → 以它為底複製一份來改（預設牌組本身不動）
-  copyPreset(v);
+  if (v.startsWith("custom:")) { openBuilder(customDecks()[v.slice(7)], "start"); return; }
+  copyPreset(v);     // 選的是預設牌組 → 以它為底複製一份來改（預設牌組本身不動）
 };
-$("your-deck").onchange = syncEditBtn;
+$("your-deck").onchange = () => { syncEditBtn(); syncStartBtn(); };
+
+// 牌組管理
+$("decks-btn").onclick = openDeckList;
+$("dk-back").onclick = closeDeckList;
+$("dk-new").onclick = () => openBuilder(blankDraft(charOfSelection()), "decks");
+$("dk-io").onclick = openDeckIo;
+/* 刪除確認在點了別處之後自動取消。掛在冒泡階段：按鈕自己的 onclick 先跑完，
+   這裡才收尾，否則重繪會在動作執行前就把那顆按鈕拆掉。 */
+$("decks").addEventListener("click", (e) => {
+  if (pendingDelete && !e.target.closest?.("[data-del-zone]")) {
+    pendingDelete = null;
+    renderDeckList();
+  }
+});
 $("bd-back").onclick = closeBuilder;
 $("bd-name").oninput = () => { draft.name = $("bd-name").value; };
 $("bd-char").onchange = () => {
@@ -1205,16 +1666,9 @@ $("bd-save").onclick = () => {
   draft = JSON.parse(JSON.stringify(spec));
   $("bd-msg").className = "bd-msg ok";
   $("bd-msg").textContent = "已存到這台瀏覽器。";
-  $("bd-delete").style.display = "";
   fillDeckSelects();
   $("your-deck").value = "custom:" + spec.id;
 };
-$("bd-delete").onclick = () => {
-  dropDeck(draft.id);
-  closeBuilder();
-};
-$("bd-copy").onclick = () => copyPreset($("bd-char").value);
-$("bd-io").onclick = openDeckIo;
 $("io-close").onclick = () => $("deckio").classList.add("hidden");
 $("io-import").onclick = importDecks;
 $("picker-close").onclick = () => $("picker").classList.add("hidden");
@@ -1222,18 +1676,13 @@ $("picker").onclick = (e) => { if (e.target === $("picker")) $("picker").classLi
 $("picker-q").oninput = renderPicker;
 $("picker-legal").onchange = renderPicker;
 
-/* 以預設牌組為底複製一份：空白起手要擺 24 張，門檻太高；
-   從一副跑得動的牌組改起比較像原作的「編成」。預設牌組本身不動。 */
-async function copyPreset(deckId) {
+/* 開始畫面的「以這副為底編輯」：接受預設牌組 id 或角色 id，解析成一副預設牌組後
+   交給 copyDeck() 複製。空白起手要擺 24 張，門檻太高；從一副跑得動的牌組改起
+   比較像原作的「編成」。預設牌組本身不動。 */
+function copyPreset(deckId) {
   const id = META.decks.some((d) => d.id === deckId) ? deckId
     : (META.decks.find((d) => d.character?.id === deckId)?.id || META.decks[0].id);
-  try {
-    const d = await api("/api/deck/" + encodeURIComponent(id));
-    openBuilder({ id: "d" + Date.now().toString(36), name: d.name + "（複製）",
-                  character: d.character, skills: d.skills, pages: d.pages });
-  } catch (e) {
-    $("start-hint").textContent = "複製失敗：" + e.message;
-  }
+  return copyDeck(id, true, "start");
 }
 $("card-detail").onclick = (e) => { if (e.target === $("card-detail")) hideCardDetail(); };
 document.addEventListener("keydown", (e) => {
