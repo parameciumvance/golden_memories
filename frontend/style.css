@@ -632,3 +632,19 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
   border-radius: 4px; padding: 0 4px; font-size: 11px; line-height: 1.5; height: fit-content;
 }
 .deck-skill.missing { color: #e2a090; }
+
+/* 從 SET 格點進卡片詳情時，說明它是什麼時候登錄的 */
+.detail-note { font-size: 12px; color: var(--gold); margin-top: 4px; }
+/* SET 格是可點的按鈕（自己的看得到內容，對手的只知道有沒有） */
+button.setslot { padding: 0; cursor: pointer; font: inherit; }
+button.setslot:focus-visible { outline: 2px solid var(--gold2); outline-offset: 2px; }
+
+/* 標題是回首頁的入口 */
+button.brand { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+button.brand:hover { filter: brightness(1.15); }
+/* 貼在標題旁邊（topbar 是 space-between，不推開就會被擠到正中央，離剛才點的地方太遠）*/
+.brand-confirm { display: inline-flex; gap: 6px; align-items: center; margin: 0 auto 0 12px;
+  font-size: 12px; color: #d9c79a; }
+.brand-confirm.hidden { display: none; }
+.brand-confirm button { padding: 3px 8px; font-size: 12px; border-radius: 6px; cursor: pointer; }
+.brand-confirm button.danger { background: #7a3a2a; color: #ffe6de; border: 1px solid #a85a44; }

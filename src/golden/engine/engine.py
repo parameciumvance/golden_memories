@@ -187,7 +187,7 @@ def _do_attack(game: Game, attacker: int) -> bool:
     dmg = max(0, atk - dp.shield)
     if dp.damage_cap is not None:
         dmg = min(dmg, dp.damage_cap)
-    dp.hp -= dmg
+    dp.lose_hp(dmg)
     dp.dmg_taken_attack += dmg
     ap.dmg_dealt_attack += dmg
     game.emit("attack", attacker=attacker, atk=atk, shield=dp.shield, damage=dmg, hp=dp.hp,

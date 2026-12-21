@@ -344,7 +344,7 @@ def _act_direct(game, actor, a):
         if value <= p.immune_direct_le:
             game.emit("direct_immune", target=i, value=value)
             continue
-        p.hp -= value
+        p.lose_hp(value)
         game.emit("direct_damage", target=i, value=value, hp=p.hp)
 
 
@@ -515,7 +515,7 @@ def _act_atk_diff_damage(game, actor, a):
         if diff <= target.immune_direct_le:
             game.emit("direct_immune", target=i, value=diff)
             continue
-        target.hp -= diff
+        target.lose_hp(diff)
         game.emit("direct_damage", target=i, value=diff, hp=target.hp, kind2="atkdiff")
 
 

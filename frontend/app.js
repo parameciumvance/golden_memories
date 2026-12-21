@@ -322,8 +322,11 @@ function barHtml(side, b, idx) {
       <span class="pname">${esc(name)}</span>
       <span class="gem heart" id="heart-${side}" title="心之力"><i></i>${b.hearts[idx]}</span>
       <span class="stat shield ${b.shields[idx] ? "" : "off"}" id="shield-${side}">盾 ${b.shields[idx]}</span>
-      <span class="setslot ${b.sets[idx] ? "held" : "empty"}" id="set-${side}"
-        title="${b.sets[idx] ? "set格：保存中" : "set格：空"}">SET</span>
+      <button type="button" class="setslot ${b.sets[idx] ? "held" : "empty"}" id="set-${side}"
+        data-setowner="${idx}"
+        title="${b.sets[idx]
+          ? (idx === PLAYER ? "set格：保存中　點擊看設了什麼" : "set格：保存中（對手的內容看不到）")
+          : "set格：空"}">SET</button>
     </div>`;
 }
 
@@ -435,8 +438,30 @@ function currentPopButton() {
 document.addEventListener("click", (e) => {
   const btn = e.target.closest?.(".avatar");
   if (btn) { showSkillPop(btn); return; }
+  const slot = e.target.closest?.(".setslot");
+  if (slot) { showSetDetail(+slot.dataset.setowner); return; }
   if (!e.target.closest?.("#skillpop")) hideSkillPop();
 });
+
+/* 點 SET 格看自己設了什麼。SET 是「登錄起來等條件成立」，隔了幾回合就記不得了。
+ * 只看得到自己的：對手的 SET 是隱藏資訊，知不知道會改變選牌（伺服器也不送內容，
+ * 見 views._opponent_view）。 */
+let setToastTimer = null;
+function showSetDetail(owner) {
+  const own = owner === PLAYER;
+  const set = own ? state.snapshot?.you?.set : null;
+  /* toast 本身不會自己消失（演出流程靠下一步收掉），這裡是玩家主動點的，自己收 */
+  const say = (t) => { toast(t); clearTimeout(setToastTimer); setToastTimer = setTimeout(hideToast, 2200); };
+  if (!own) {
+    say(state.snapshot?.opponent?.has_set
+      ? "對手的 SET 格有東西，但內容看不到。" : "對手的 SET 格是空的。");
+    return;
+  }
+  if (!set) { say("你的 SET 格是空的。"); return; }
+  const card = CARDS[set.source];
+  if (!card) { say(`SET：${set.source}`); return; }
+  showCardDetail(card, `第 ${set.registered_round} 回合登錄的 SET　·　條件成立的回合結束時發動`);
+}
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideSkillPop(); });
 window.addEventListener("resize", () => placeSkillPop(currentPopButton()));
 
@@ -851,7 +876,7 @@ async function pick(pageIndex, page, pickedEl) {
 
 // ---------- 卡片詳情（右鍵） ----------
 
-function showCardDetail(c) {
+function showCardDetail(c, note) {
   if (!c) return;
   const box = $("detail-img");
   box.classList.toggle("noimg", !c.image);
@@ -868,6 +893,8 @@ function showCardDetail(c) {
   if (c.attribute) bits.push(c.attribute);
   if (c.color) bits.push(c.color === "red" ? "紅" : "藍");
   $("detail-meta").textContent = bits.join("　·　");
+  $("detail-note").textContent = note || "";
+  $("detail-note").classList.toggle("hidden", !note);
   $("detail-eff").textContent = effectLines(c).join("\n") || "（無效果）";  // .detail-eff 為 pre-wrap
   $("detail-ja").textContent = (c.effect_ja && c.effect_ja !== c.effect) ? "原文：" + c.effect_ja : "";
   $("card-detail").classList.remove("hidden");
@@ -1699,6 +1726,33 @@ $("again-btn").onclick = () => {
   $("log").innerHTML = "";
 };
 $("detail-close").onclick = hideCardDetail;
+
+/* 左上角標題＝回開始畫面。對戰還沒分出勝負時先問一次——誤點一下就丟掉整局，
+   而重新開始是不可逆的（對局狀態只存在伺服器的記憶體裡，沒有「繼續上一局」）。 */
+$("brand").onclick = () => {
+  const inPlay = !$("battle").classList.contains("hidden") && !state.snapshot?.over;
+  if (inPlay) { $("brand-confirm").classList.remove("hidden"); return; }
+  goHome();
+};
+$("brand-no").onclick = () => $("brand-confirm").classList.add("hidden");
+$("brand-yes").onclick = () => { $("brand-confirm").classList.add("hidden"); goHome(); };
+
+function goHome() {
+  state.matchId = null;
+  state.playing = false;
+  state.skip = false;
+  hideCardDetail();
+  hideToast();
+  $("picker").classList.add("hidden");
+  $("deckio").classList.add("hidden");
+  $("result").classList.add("hidden");
+  $("battle").classList.add("hidden");
+  $("builder").classList.add("hidden");
+  $("decks").classList.add("hidden");
+  $("log").innerHTML = "";
+  $("start").classList.remove("hidden");
+  fillDeckSelects();
+}
 
 const charOfSelection = () => {
   const v = $("your-deck").value;

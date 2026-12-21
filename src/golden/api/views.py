@@ -148,10 +148,21 @@ def _self_view(game: Game, idx: int) -> dict:
         "shield": p.shield,
         "body_level": p.body_level,
         "has_set": p.set_slot is not None,
+        # 自己的 SET 內容看得見：SET 是「登錄起來等條件成立」，玩家本來就該記得自己設了什麼。
+        # 對手的不給（見 _opponent_view）——那是隱藏資訊，知不知道會改變選牌。
+        "set": _set_view(p.set_slot),
         "pool_count": len(p.pool),
         "current_page": page_view(p.current_page),
         "current_atk": p.current_atk,
     }
+
+
+def _set_view(slot) -> dict | None:
+    """SET 格的內容。只給來源卡號與登錄回合，效果文字由前端查卡表——
+    卡面怎麼寫是卡片資料的事，不必在這裡再抄一份。"""
+    if slot is None:
+        return None
+    return {"source": slot.source, "registered_round": slot.registered_round}
 
 
 def _opponent_view(game: Game, idx: int) -> dict:

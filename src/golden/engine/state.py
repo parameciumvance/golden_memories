@@ -107,6 +107,18 @@ class PlayerState:
             value = min(value, self.heart_round_cap)
         return max(0, value)
 
+    def lose_hp(self, value: int) -> None:
+        """扣 HP，下限 0。
+
+        HP 低於 0 在規則裡沒有意義——歸零就是敗北，再往下沒有任何卡、能力或結算
+        讀得到它。夾在這裡而不是顯示層：事件（`attack`／`direct_damage` 都帶
+        `hp=`）與對戰紀錄同樣會把它呈現出來，只擋畫面等於只擋了其中一處。
+
+        夾的是扣完之後的 HP，不是傷害值本身：`dmg_taken_attack` 這類統計仍記名目
+        傷害，否則「受到 40 以上的攻擊傷害時發動」在致命一擊上會突然不成立。
+        """
+        self.hp = max(0, self.hp - value)
+
     def reset_round_transient(self) -> None:
         self.shield = 0
         self.damage_cap = None

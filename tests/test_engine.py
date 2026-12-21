@@ -472,3 +472,39 @@ def test_177L_reads_the_opening_attack_that_the_engine_recorded():
         submit_pick(g, actor, legal_picks(g, actor)[0])
     hit = [e for e in g.log if e["kind"] == "attack" and e["attacker"] == 0][0]
     assert hit["atk"] == 20 - 8 + 15
+
+
+def test_hp_never_shows_below_zero():
+    """致命一擊後 HP SHALL 停在 0，不往下走。
+
+    HP 低於 0 在規則裡沒有意義，而且它會跟著事件的 `hps` 盤面一路出現在對戰紀錄上
+    ——只擋畫面擋不住。
+    """
+    g = new_game(vanilla_deck("big", atk=500), vanilla_deck("weak", atk=0), seed=8)
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    assert g.phase == GAME_OVER
+    assert min(p.hp for p in g.players) == 0, [p.hp for p in g.players]
+    assert all(min(e["hps"]) >= 0 for e in g.log), "事件盤面裡出現負 HP"
+
+
+def test_hp_never_shows_below_zero_from_direct_damage():
+    """直接傷害走的是另一條路（不經盾、不經攻擊結算），同樣要夾。"""
+    nuke = card("nuke-L", atk=0, effects=[
+        {"timing": "onUse", "do": [{"type": "directDamage", "value": 999, "of": "opponent"}]}])
+    g = new_game(deck("nuke", nuke, card("nuke-R", atk=0), 12),
+                 vanilla_deck("weak", atk=0), seed=8)
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    assert g.players[1].hp == 0
+    assert all(min(e["hps"]) >= 0 for e in g.log)
+
+
+def test_lethal_damage_still_counts_in_full_for_effect_conditions():
+    """夾的是 HP，不是傷害值：「受到 N 以上的攻擊傷害時」在致命一擊上仍須成立。"""
+    g = new_game(vanilla_deck("big", atk=500), vanilla_deck("weak", atk=0), seed=8)
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    hit = g.players[1] if g.players[1].hp == 0 else g.players[0]
+    assert hit.hp == 0
+    assert hit.dmg_taken_attack == 1000, "名目傷害被夾成剩餘 HP 了"   # 見開き左右各 500

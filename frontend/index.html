@@ -8,7 +8,13 @@
 </head>
 <body>
   <header id="topbar">
-    <span class="brand">Golden Memories <small>復刻</small></span>
+    <button type="button" class="brand" id="brand" title="回開始畫面">Golden Memories <small>復刻</small></button>
+    <!-- 對戰進行中點標題會丟掉整局，所以先問一次；不用 confirm()，全專案沒有原生彈窗 -->
+    <span class="brand-confirm hidden" id="brand-confirm">
+      <span>離開這局對戰？</span>
+      <button type="button" class="danger" id="brand-yes">離開</button>
+      <button type="button" class="ghost" id="brand-no">取消</button>
+    </span>
     <span id="version" class="version"></span>
   </header>
 
@@ -135,6 +141,8 @@
       <div class="detail-info">
         <div class="detail-name" id="detail-name"></div>
         <div class="detail-meta" id="detail-meta"></div>
+        <!-- 從 SET 格點進來時說明它是什麼時候登錄的 -->
+        <div class="detail-note hidden" id="detail-note"></div>
         <div class="detail-eff" id="detail-eff"></div>
         <div class="detail-ja" id="detail-ja"></div>
       </div>
