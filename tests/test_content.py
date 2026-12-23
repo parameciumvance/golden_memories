@@ -13,7 +13,10 @@ from golden.engine.effects import (_ACTIONS, _BLOCKS, _OPS, ATK_OPS, DURATIONS, 
                                    HP_OPS, KNOWN_STATS, LUCKY_SCOPES, PAGE_ATK_SCOPES,
                                    SCHEDULE_PHASES, heart_gate)
 from golden.engine.engine import legal_picks, new_game, submit_pick
-from golden.api.views import attr_table, attr_zh, card_view, character_table, skill_table
+import pytest
+
+from golden.api.views import (TEXT_LANGS, attr_table, attr_text, card_view, character_table,
+                              skill_table)
 
 
 def _all_action_types(card):
@@ -221,17 +224,27 @@ def test_generic_cards_do_not_name_a_character():
     assert not offenders, f"通用卡不該標角色：{offenders}"
 
 
-def test_character_names_have_translations():
+# 有文本檔的語言。英文檔要到任務 7.1 才建立——在那之前這些檢查對 en 自動略過，
+# 檔案一出現就自動開始嚴格要求，不必記得回來打開它。
+def _require_text_file(lang: str) -> None:
+    from golden.paths import data_dir
+    if not (data_dir() / f"cards.{lang}.json").is_file():
+        pytest.skip(f"data/cards.{lang}.json 尚未建立（add-trilingual-ui 任務 7.1）")
+
+
+@pytest.mark.parametrize("lang", TEXT_LANGS)
+def test_character_names_have_translations(lang: str):
     """角色表的魔物與搭檔 SHALL 都有繁中譯名（cards.zh-TW.json 的 `_characters`）。
 
     卡片端不再單獨檢查：character 只有專用卡才有，而
     test_exclusive_cards_name_a_known_character 已保證它必在角色表內。
     """
-    table = character_table()
+    _require_text_file(lang)
+    table = character_table(lang)
     used = {ch.name_ja for ch in character_db().values()}
     used |= {ch.partner_ja for ch in character_db().values() if ch.partner_ja}
     missing = sorted(n for n in used if n not in table)
-    assert not missing, f"角色未列入譯名表：{missing}"
+    assert not missing, f"{lang} 的角色未列入譯名表：{missing}"
 
 
 def test_every_character_has_both_avatars():
@@ -298,16 +311,18 @@ def test_preset_decks_equip_one_skill_per_side():
             assert deck.character.find_skill(s.name_ja) is s
 
 
-def test_skill_names_and_texts_have_translations():
+@pytest.mark.parametrize("lang", TEXT_LANGS)
+def test_skill_names_and_texts_have_translations(lang: str):
     """每個角色能力 SHALL 有中譯名與中譯效果文（cards.zh-TW.json 的 `_skills`）。"""
-    table = skill_table()
+    _require_text_file(lang)
+    table = skill_table(lang)
     missing = []
     for ch in character_db().values():
         for s in ch.skills:
             tr = table.get(s.name_ja)
             if not tr or not tr.get("name") or not tr.get("text"):
                 missing.append(f"{ch.id}/{s.name_ja}")
-    assert not missing, f"能力未列入譯名表或譯文不全：{missing}"
+    assert not missing, f"{lang} 的能力未列入譯名表或譯文不全：{missing}"
 
 
 def test_skill_text_is_authoritative_japanese():
@@ -323,35 +338,45 @@ def test_decks_are_fixed_twelve_pages():
         assert len(deck.pages) == DECK_PAGES == 12, f"{name} 須固定 12 對頁"
 
 
-def test_translation_covers_every_card():
+@pytest.mark.parametrize("lang", TEXT_LANGS)
+def test_translation_covers_every_card(lang: str):
     """每張卡都要有非空的中譯卡名與效果文（效果文空字串代表漏翻）。"""
+    _require_text_file(lang)
     cards = card_db()
-    missing_name = [no for no, c in cards.items() if not card_view(c)["name"]]
-    assert not missing_name, f"缺中譯卡名：{missing_name}"
+    missing_name = [no for no, c in cards.items() if not card_view(c)["name"].get(lang)]
+    assert not missing_name, f"缺 {lang} 卡名：{missing_name}"
     no_effect = [no for no, c in cards.items()
-                 if c.effect_ja and not card_view(c)["effect"]]
-    assert not no_effect, f"有日文效果文卻無中譯：{no_effect}"
+                 if c.effect_ja and not card_view(c)["effect"].get(lang)]
+    assert not no_effect, f"有日文效果文卻無 {lang} 譯文：{no_effect}"
 
 
-def test_one_translation_per_japanese_name():
+@pytest.mark.parametrize("lang", TEXT_LANGS)
+def test_one_translation_per_japanese_name(lang: str):
     """同一個日文卡名 SHALL 只對應一種中譯（沿用姊妹專案 card-data 的翻譯規範）。"""
+    _require_text_file(lang)
     by_ja: dict[str, set[str]] = {}
     for card in card_db().values():
-        by_ja.setdefault(card.name_ja, set()).add(card_view(card)["name"])
-    clashes = {ja: sorted(zh) for ja, zh in by_ja.items() if len(zh) > 1}
-    assert not clashes, f"同一日文名有多種中譯：{clashes}"
+        by_ja.setdefault(card.name_ja, set()).add(card_view(card)["name"].get(lang, ""))
+    clashes = {ja: sorted(v) for ja, v in by_ja.items() if len(v) > 1}
+    assert not clashes, f"同一日文名有多種 {lang} 譯名：{clashes}"
 
 
-def test_every_attribute_is_declared_in_translation_table():
+@pytest.mark.parametrize("lang", TEXT_LANGS)
+def test_every_attribute_is_declared_in_translation_table(lang: str):
     """卡池用到的每個日文屬性都要在 _attributes 表中有明確對應，
 
     即使譯名與日文字形相同（如「雷」）也要列出——缺漏時表示沒人判斷過該屬性，
     日文字形（如「格闘」）就會直接漏到繁中介面上。
     """
-    table = attr_table()
+    _require_text_file(lang)
+    table = attr_table(lang)
     used = {c.attribute for c in card_db().values() if c.attribute}
-    assert not (used - set(table)), f"屬性未列入譯名表：{sorted(used - set(table))}"
-    assert attr_zh("格闘") == "格鬥"      # 日文新字體須轉為繁中字形
+    assert not (used - set(table)), f"{lang} 的屬性未列入譯名表：{sorted(used - set(table))}"
+
+
+def test_japanese_glyphs_do_not_leak_into_the_chinese_attribute_names():
+    """「格闘」在繁中介面須呈現為「格鬥」（card-content〈日文字形不漏到介面〉）。"""
+    assert attr_text("格闘").get("zh-TW") == "格鬥"
 
 
 def _vanilla_deck(name):

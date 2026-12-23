@@ -101,7 +101,7 @@ def test_mixed_color_page_flagged_by_validation():
     page = Page(db["01-001L"], db["01-002R"])
     deck = _deck([page] * 10)
     errs = validate_deck(deck)
-    assert any("顏色不一致" in e for e in errs)
+    assert any(e.code == "page_color_mismatch" for e in errs)
 
 
 def test_swapped_sides_flagged_by_validation():
@@ -109,14 +109,14 @@ def test_swapped_sides_flagged_by_validation():
     db = _db([_card("01-001L", "red"), _card("01-002R", "red")])
     ok = Page(db["01-001L"], db["01-002R"])
     assert ok.side_ok is True
-    assert not any("左右位置" in e for e in validate_deck(_deck([ok] * 12)))
+    assert not any(e.code == "page_side_wrong" for e in validate_deck(_deck([ok] * 12)))
 
     swapped = Page(db["01-002R"], db["01-001L"])          # R 在左、L 在右
     assert swapped.side_ok is False
-    assert any("左右位置" in e for e in validate_deck(_deck([swapped] * 12)))
+    assert any(e.code == "page_side_wrong" for e in validate_deck(_deck([swapped] * 12)))
 
     two_lefts = Page(db["01-001L"], db["01-001L"])        # 右頁放了 L 卡
-    assert any("左右位置" in e for e in validate_deck(_deck([two_lefts] * 12)))
+    assert any(e.code == "page_side_wrong" for e in validate_deck(_deck([two_lefts] * 12)))
 
 
 def test_consecutive_bonus():
@@ -175,13 +175,13 @@ def test_page_lock_checked_at_deck_build():
 
     good = [filler() for _ in range(DECK_PAGES)]
     good[8] = locked()                                     # 第 9 對頁 → 第 7 回合抽到
-    assert not any("指定頁面" in e for e in validate_deck(_deck(good)))
+    assert not any(e.code.startswith("page_lock") for e in validate_deck(_deck(good)))
 
     for wrong in (0, 6, 11):                               # 含舊實作誤判為合法的 index 6
         pages = [filler() for _ in range(DECK_PAGES)]
         pages[wrong] = locked()
-        errs = [e for e in validate_deck(_deck(pages)) if "指定頁面" in e]
-        assert len(errs) == 1 and "第 9 對頁" in errs[0], f"位置 {wrong}: {errs}"
+        errs = [e for e in validate_deck(_deck(pages)) if e.code == "page_lock_wrong_slot"]
+        assert len(errs) == 1 and errs[0].values["expected_page"] == 9, f"位置 {wrong}: {errs}"
 
 
 def test_page_lock_two_pages_cannot_share_a_round():
@@ -191,15 +191,23 @@ def test_page_lock_two_pages_cannot_share_a_round():
     pages = [filler() for _ in range(DECK_PAGES)]
     pages[8] = make_page("01-001L", "01-002R", db)   # R7，位置正確
     pages[2] = make_page("01-003L", "01-004R", db)   # 同樣 R7，位置必然錯
-    errs = [e for e in validate_deck(_deck(pages)) if "指定頁面" in e]
-    assert len(errs) == 1 and "第 3 對頁" in errs[0]
+    errs = [e for e in validate_deck(_deck(pages)) if e.code == "page_lock_wrong_slot"]
+    # 違規的是第 3 對頁那一頁，而它應該待的位置是第 9 對頁。舊版斷言的中文
+    # 「第 3 對頁」比對到的是「目前在第 n 對頁」那一句，讀起來像在講應有位置——
+    # 結構化之後這兩個值分得開，兩個都釘住。
+    assert len(errs) == 1
+    assert errs[0].values["page"] == 3
+    assert errs[0].values["expected_page"] == 9
 
 
 def test_deck_must_be_fixed_twelve_pages():
     db = _db([_card("01-001L", "red"), _card("01-002R", "red")])
     page = lambda: make_page("01-001L", "01-002R", db)
-    assert any("12" in e for e in validate_deck(_deck([page() for _ in range(5)])))   # 過短
-    assert any("12" in e for e in validate_deck(_deck([page() for _ in range(15)])))  # 過長
+    short = validate_deck(_deck([page() for _ in range(5)]))
+    long_ = validate_deck(_deck([page() for _ in range(15)]))
+    for errs, n in ((short, 5), (long_, 15)):                                         # 過短／過長
+        bad = [e for e in errs if e.code == "deck_wrong_page_count"]
+        assert len(bad) == 1 and bad[0].values == {"expected": 12, "actual": n}
     assert not validate_deck(_deck([page() for _ in range(12)]))                      # 恰 12 合法
 
 
@@ -238,7 +246,8 @@ def test_deck_rejects_a_card_whose_effect_is_not_fully_implemented():
               _card("01-002R", "red")])
     pages = [make_page("01-001L", "01-002R", db) for _ in range(DECK_PAGES)]
     errs = validate_deck(_deck(pages))
-    assert errs and all("01-001L" in e and "尚未實作" in e for e in errs), errs
+    assert errs and all(e.code == "card_unimplemented"
+                        and e.values["number"] == "01-001L" for e in errs), errs
 
 
 # ---- 角色頭像出處 ----
@@ -306,7 +315,9 @@ def test_exclusive_card_only_fits_its_own_character():
     theirs = make_page("01-003L", "01-002R", db)                # よその子 專用
     errs = validate_deck(_deck([theirs] * DECK_PAGES))
     assert len(errs) == DECK_PAGES
-    assert "よその子 的專用卡" in errs[0] and "テスト 的牌組" in errs[0]
+    assert errs[0].code == "exclusive_card_other_character"
+    assert errs[0].values["card_character"] == "よその子"
+    assert errs[0].values["deck_character"] == "テスト"
 
 
 def test_generic_cards_fit_any_character():
@@ -322,7 +333,7 @@ def test_exclusive_card_without_character_is_a_data_error():
     page = make_page("01-001L", "01-004R", db)                  # 004R 專用卻未標角色
     errs = validate_deck(_deck([page] * DECK_PAGES))
     assert len(errs) == DECK_PAGES
-    assert all("未標示所屬角色" in e for e in errs)
+    assert all(e.code == "exclusive_card_without_character" for e in errs)
 
 
 def test_load_deck_requires_a_character(tmp_path):
@@ -349,5 +360,5 @@ def test_page_lock_conflict_between_left_and_right():
               _card("01-002R", "red", page_lock="R7")])
     pages = [make_page("01-010L", "01-011R", db) for _ in range(DECK_PAGES)]
     pages[7] = make_page("01-001L", "01-002R", db)      # R6 的位置，右卡卻是 R7
-    errs = [e for e in validate_deck(_deck(pages)) if "衝突" in e]
-    assert len(errs) == 1 and "01-002R" in errs[0], errs
+    errs = [e for e in validate_deck(_deck(pages)) if e.code == "page_lock_conflict"]
+    assert len(errs) == 1 and errs[0].values["right"] == "01-002R", errs

@@ -1,0 +1,62 @@
+{
+  "_note": "English interface. Card names and effect text are not here — those are game data, see data/cards.en.json.",
+  "lang": {
+    "name": "English"
+  },
+  "start": {
+    "title": "Golden Memories Battle",
+    "lead": "Pick your deck and take on the AI over up to 10 rounds.",
+    "begin": "Start battle",
+    "decks": "Decks",
+    "noArt": "(Card art not installed — cards shown as text)"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "leave": "Leave",
+    "pages": "{n} pages"
+  },
+  "battle": {
+    "roundHead": "Round {round}",
+    "roundOf": "of {max}",
+    "roundLine": "── Round {round} ({who} goes first)",
+    "reveal": "Both sides reveal",
+    "leaveConfirm": "Leave this battle?"
+  },
+  "side": {
+    "mamodo": "Mamodo",
+    "partner": "Partner"
+  },
+  "reason": {
+    "deck_wrong_page_count": "A deck must have exactly {expected} pages; this one has {actual}",
+    "skill_not_on_character": "“{skill}” is not one of {character}’s abilities",
+    "skill_unimplemented": "“{skill}” is not implemented yet ({why})",
+    "skill_side_missing": "The {side} side needs one ability; it has none",
+    "skill_side_too_many": "The {side} side takes only one ability; it has {actual}",
+    "card_unimplemented": "Page {page}: {number}’s effect is not implemented yet ({why})",
+    "card_unimplemented_no_reason": "Page {page}: {number}’s effect is not implemented yet",
+    "exclusive_card_without_character": "Page {page}: {number} is an exclusive card but names no character",
+    "exclusive_card_other_character": "Page {page}: {number} is exclusive to {card_character} and cannot go in a {deck_character} deck",
+    "page_color_mismatch": "Page {page} mixes colours: {left} ({left_color}) + {right} ({right_color})",
+    "page_side_wrong": "Page {page} has its sides wrong — left takes an L card, right an R card (left={left}, right={right})",
+    "page_lock_conflict": "Page {page}: the two cards demand different rounds — {left}={left_lock}, {right}={right_lock}",
+    "page_lock_wrong_slot": "Page {page} breaks its {lock} marker: it belongs on page {expected_page} (drawn in round {expected_round}), but sits where it would be drawn in round {actual_round} ({left}/{right})",
+    "card_not_found": "No such card number: {number}",
+    "character_not_found": "No such character: {character}",
+    "spec_page_not_a_pair": "A page is exactly two cards (L on the left, R on the right)",
+    "deck_missing_character": "Deck {deck} names no character",
+    "internal_error": "Something went wrong ({kind})",
+    "deck_missing": "No such deck",
+    "pages_unfilled": "{n} more cards to place",
+    "unknown": "Could not check this deck ({why})",
+    "illegal": "Invalid",
+    "match_not_found": "No such match",
+    "match_over": "This match is already over",
+    "already_picked": "You have already picked this round",
+    "pass_not_allowed": "You still have memories to play, so you cannot pass",
+    "page_not_a_candidate": "Page {page} is not among this round’s candidates",
+    "deck_not_found": "No such deck: {deck}",
+    "deck_load_failed": "Could not load that deck",
+    "deck_illegal": "That deck is not legal",
+    "card_art_missing": "Card art is not installed"
+  }
+}

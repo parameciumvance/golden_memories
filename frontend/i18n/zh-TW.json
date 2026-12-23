@@ -1,0 +1,62 @@
+{
+  "_note": "繁體中文介面文字。卡名與效果文不在這裡——那是遊戲資料，見 data/cards.zh-TW.json。",
+  "lang": {
+    "name": "繁體中文"
+  },
+  "start": {
+    "title": "金色的回憶 對戰",
+    "lead": "選擇你的牌組，向 AI 挑戰一場最多 10 回合的對戰。",
+    "begin": "開始對戰",
+    "decks": "牌組管理",
+    "noArt": "（未安裝卡圖，將以卡面文字呈現）"
+  },
+  "common": {
+    "cancel": "取消",
+    "leave": "離開",
+    "pages": "{n}頁"
+  },
+  "battle": {
+    "roundHead": "第 {round} 回合",
+    "roundOf": "／共 {max}",
+    "roundLine": "── 第 {round} 回合（{who}先攻）",
+    "reveal": "雙方開牌",
+    "leaveConfirm": "離開這局對戰？"
+  },
+  "side": {
+    "mamodo": "魔物",
+    "partner": "搭檔"
+  },
+  "reason": {
+    "deck_wrong_page_count": "牌組須固定 {expected} 對頁，目前 {actual} 頁",
+    "skill_not_on_character": "能力「{skill}」不屬於 {character}",
+    "skill_unimplemented": "能力「{skill}」尚未實作（{why}），不可掛上牌組",
+    "skill_side_missing": "{side}側必須掛 1 個能力，目前沒有",
+    "skill_side_too_many": "{side}側能力只能掛 1 個，目前 {actual} 個",
+    "card_unimplemented": "第 {page} 頁 {number} 的效果尚未實作（{why}），不可放進牌組",
+    "card_unimplemented_no_reason": "第 {page} 頁 {number} 的效果尚未實作（effects 為空），不可放進牌組",
+    "exclusive_card_without_character": "第 {page} 頁 {number} 是角色專用卡卻未標示所屬角色",
+    "exclusive_card_other_character": "第 {page} 頁 {number} 是 {card_character} 的專用卡，不能放進 {deck_character} 的牌組",
+    "page_color_mismatch": "第 {page} 頁顏色不一致：{left}({left_color}) + {right}({right_color})",
+    "page_side_wrong": "第 {page} 頁左右位置錯誤：左頁須為 L 卡、右頁須為 R 卡（左={left}, 右={right}）",
+    "page_lock_conflict": "第 {page} 頁左右卡的指定頁面衝突：{left}={left_lock}、{right}={right_lock}",
+    "page_lock_wrong_slot": "第 {page} 頁違反指定頁面 {lock}：該頁須放在第 {expected_page} 對頁（第 {expected_round} 回合抽到），目前在第 {page} 對頁（第 {actual_round} 回合抽到）（{left}/{right}）",
+    "card_not_found": "找不到卡號 {number}",
+    "character_not_found": "找不到角色 {character}",
+    "spec_page_not_a_pair": "每一對頁須恰為兩張卡（左 L 右 R）",
+    "deck_missing_character": "牌組 {deck} 未指定角色",
+    "internal_error": "發生未預期的錯誤（{kind}）",
+    "deck_missing": "找不到這副牌組",
+    "pages_unfilled": "還有 {n} 張沒放",
+    "unknown": "問不到合法性（{why}）",
+    "illegal": "不合法",
+    "match_not_found": "找不到這局對戰",
+    "match_over": "這局對戰已經結束",
+    "already_picked": "這回合已經選過牌了",
+    "pass_not_allowed": "還有可選的回憶，不能空過",
+    "page_not_a_candidate": "第 {page} 頁不在這回合的候選裡",
+    "deck_not_found": "找不到牌組 {deck}",
+    "deck_load_failed": "牌組載入失敗",
+    "deck_illegal": "牌組不合法",
+    "card_art_missing": "卡圖未安裝"
+  }
+}

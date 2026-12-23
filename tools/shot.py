@@ -11,6 +11,8 @@
     .venv/bin/python tools/shot.py out.png 'probe=JSON.stringify(...)'   # 量版面，印出求值結果
     .venv/bin/python tools/shot.py out.png 'before=...'                  # 拍照前先跑一段（開彈窗等）
     .venv/bin/python tools/shot.py out.png start=0 'before=...'          # 不開局，拍開始畫面／牌組編輯器
+    .venv/bin/python tools/shot.py out.png lang=ja                       # 釘住介面語言（不釘則跟瀏覽器，headless 是英文）
+    .venv/bin/python tools/shot.py out.png seed=7 rounds=2               # 釘住種子，兩次才拍得到同一場
 
 前置（都不需要 root）：
   1. 瀏覽器：`~/.cache/ms-playwright/.../chrome-headless-shell`（Playwright 裝過就有）。
@@ -112,6 +114,34 @@ async def main() -> None:
             await c.send("Runtime.enable")
             await c.send("Emulation.setDeviceMetricsOverride", width=W, height=H,
                          deviceScaleFactor=1, mobile=False)
+            # lang=<code>：把介面語言釘住。不釘的話語言取決於瀏覽器的 navigator.languages
+            # （headless 是英文），兩次截圖就會因語言不同而無法比對——
+            # 而「換語言不改版面」正是要用截圖來驗的事（add-trilingual-ui 任務 8.1）。
+            if "lang" in a:
+                await c.send("Page.addScriptToEvaluateOnNewDocument",
+                             source="localStorage.setItem('golden.lang.v1', "
+                                    f"{json.dumps(a['lang'])});")
+            # seed=<n>：釘住亂數種子，讓兩次截圖拍到同一場對戰。
+            # 不釘的話 /api/new 每次都 secrets.randbelow(2**31)，連先後攻都不一樣——
+            # 實測同條件兩次就差 6453 個像素，任何「畫面有沒有變」的比對都是假的。
+            # 作法是包一層 fetch 而不是讓前端讀某個測試旗標：產品程式不該認得測試。
+            if "seed" in a:
+                await c.send("Page.addScriptToEvaluateOnNewDocument", source=f"""
+                    (() => {{
+                      const real = window.fetch;
+                      window.fetch = (input, init) => {{
+                        const url = typeof input === "string" ? input : input?.url || "";
+                        if (url.includes("/api/new") && init?.body) {{
+                          try {{
+                            const b = JSON.parse(init.body);
+                            b.seed = {int(a["seed"])};
+                            init = {{ ...init, body: JSON.stringify(b) }};
+                          }} catch (e) {{ /* 不是 JSON 就別碰 */ }}
+                        }}
+                        return real(input, init);
+                      }};
+                    }})();
+                """)
             await c.send("Page.navigate", url=f"http://localhost:{APP_PORT}/")
             await asyncio.sleep(1.6)
             for key, sel in (("deck", "your-deck"), ("opp", "ai-deck")):

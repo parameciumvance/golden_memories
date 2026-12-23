@@ -1,15 +1,348 @@
-"""Task 2.3：i18n 顯示文字覆蓋每張卡（僅供顯示，不作實作依據）。"""
+"""介面文本機制（`frontend/i18n.js`）。
+
+為什麼這支測試存在：缺一個文本鍵的失敗方式是「畫面上一片空白」——沒有例外、沒有紅字，
+和 14.11 那次「引擎發的事件掉進 `step()` 的 default 被靜靜吞掉」是同一類陷阱
+（design 決策 8）。所以查找失敗必須留下可觀測的痕跡，而這支測試就是在釘那個痕跡。
+
+為什麼能測到：文本查找被抽成不碰 DOM 的純模組，node 載得動（同 `tests/test_deck_import.py`）。
+"""
 
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
+from pathlib import Path
 
-from golden.engine.cards import card_db
-from golden.paths import data_dir
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULE = ROOT / "frontend/i18n.js"
+I18N_DIR = ROOT / "frontend/i18n"
+
+pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="需要 node 才能執行前端模組")
 
 
-def test_zh_tw_covers_every_card():
-    i18n = json.loads((data_dir() / "cards.zh-TW.json").read_text(encoding="utf-8"))
-    for number in card_db():
-        assert number in i18n, f"zh-TW 缺少 {number}"
-        assert i18n[number].get("name") and i18n[number].get("effect")
+def run_js(body: str, payload: object = None) -> object:
+    """在 node 裡載入模組並執行一段腳本，回傳它 console.log 出來的 JSON。"""
+    script = f"""
+      const I18n = require({json.dumps(str(MODULE))});
+      const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+      const out = (() => {{ {body} }})();
+      console.log(JSON.stringify(out));
+    """
+    r = subprocess.run(["node", "-e", script], input=json.dumps(payload),
+                       capture_output=True, text=True)
+    assert r.returncode == 0, f"node 失敗：{r.stderr}"
+    return json.loads(r.stdout)
+
+
+# ---------- 查找與插值 ----------
+
+
+def test_a_plain_key_comes_back():
+    out = run_js("""
+      I18n.setCatalogue("zh-TW", { start: { begin: "開始對戰" } });
+      I18n.setLang("zh-TW");
+      return I18n.t("start.begin");
+    """)
+    assert out == "開始對戰"
+
+
+def test_nested_keys_are_addressed_by_dotted_path():
+    out = run_js("""
+      I18n.setCatalogue("zh-TW", { a: { b: { c: "深處" } } });
+      I18n.setLang("zh-TW");
+      return [I18n.t("a.b.c"), I18n.has("a.b"), I18n.has("a.b.c")];
+    """)
+    assert out == ["深處", False, True]
+
+
+def test_named_params_are_interpolated():
+    out = run_js("""
+      I18n.setCatalogue("zh-TW", { r: "第 {round} 回合（{who}先攻）" });
+      I18n.setLang("zh-TW");
+      return I18n.t("r", { round: 3, who: "你" });
+    """)
+    assert out == "第 3 回合（你先攻）"
+
+
+def test_a_param_can_appear_more_than_once_and_in_any_order():
+    """語序是各語言自己的事——模板必須容許插值位置不同、重複出現（design 決策：敘述以模板產生）。"""
+    out = run_js("""
+      I18n.setCatalogue("zh-TW", { x: "{a} 打 {b}" });
+      I18n.setCatalogue("en", { x: "{b} is hit by {a}, and {a} smiles" });
+      I18n.setCatalogue("ja", { x: "{b}に{a}が攻撃" });
+      const got = {};
+      for (const l of ["zh-TW", "en", "ja"]) { I18n.setLang(l); got[l] = I18n.t("x", { a: "甲", b: "乙" }); }
+      return got;
+    """)
+    assert out == {"zh-TW": "甲 打 乙", "en": "乙 is hit by 甲, and 甲 smiles", "ja": "乙に甲が攻撃"}
+
+
+def test_a_null_param_renders_as_empty_not_as_the_word_null():
+    out = run_js("""
+      I18n.setCatalogue("zh-TW", { x: "[{v}]" });
+      I18n.setLang("zh-TW");
+      return [I18n.t("x", { v: null }), I18n.t("x", { v: 0 })];
+    """)
+    assert out == ["[]", "[0]"]
+
+
+# ---------- 缺字要吵 ----------
+
+
+def test_a_missing_key_in_the_current_language_falls_back_without_showing_the_key():
+    """翻譯進度的落差：玩家該看到讀得懂的字，不是鍵名（localization〈缺字不顯示鍵名〉）。"""
+    out = run_js("""
+      I18n.setCatalogue("zh-TW", { only: { here: "只有中文有" } });
+      I18n.setCatalogue("en", {});
+      I18n.setLang("en");
+      const text = I18n.t("only.here");
+      return { text, missing: I18n.missing() };
+    """)
+    assert out["text"] == "只有中文有"
+    assert out["text"] != ""
+    assert "only.here" not in out["text"]
+    # 安靜地用回退語言，但不是無聲：落差仍被記下來，才有辦法被 1.4 的掃描抓到
+    assert [m["lang"] for m in out["missing"]] == ["en"]
+
+
+def test_a_key_missing_everywhere_is_loud_and_never_blank():
+    """兩邊都缺是程式錯誤，不是翻譯缺漏。此時空白才是最糟的結果。"""
+    out = run_js("""
+      I18n.setCatalogue("zh-TW", {});
+      I18n.setLang("zh-TW");
+      const text = I18n.t("nobody.has.this");
+      return { text, missing: I18n.missing() };
+    """)
+    assert out["text"] != ""
+    assert "nobody.has.this" in out["text"]          # 看得出是哪個鍵在出事
+    assert len(out["missing"]) == 2                  # 當前語言與回退語言各記一次
+    assert all(m["kind"] == "key" for m in out["missing"])
+
+
+def test_an_unsupplied_param_is_recorded_rather_than_leaking_silently():
+    """沒被換掉的 {round} 漏到畫面上，和缺鍵是同一類無聲失敗。"""
+    out = run_js("""
+      I18n.setCatalogue("zh-TW", { r: "第 {round} 回合" });
+      I18n.setLang("zh-TW");
+      const text = I18n.t("r", {});
+      return { text, missing: I18n.missing() };
+    """)
+    assert out["missing"] == [{"kind": "param", "key": "r", "lang": "zh-TW", "param": "round"}]
+
+
+def test_nothing_is_recorded_when_everything_resolves():
+    """痕跡要只在真的出事時留下，否則它什麼都證明不了。"""
+    out = run_js("""
+      I18n.setCatalogue("zh-TW", { r: "第 {round} 回合" });
+      I18n.setLang("zh-TW");
+      I18n.t("r", { round: 1 });
+      return I18n.missing();
+    """)
+    assert out == []
+
+
+# ---------- 實際的三份目錄 ----------
+
+
+def test_the_three_catalogues_parse_and_declare_their_own_name():
+    """語言切換入口要顯示語言名稱，而那個名稱得由該語言自己提供。"""
+    for lang in ("zh-TW", "ja", "en"):
+        data = json.loads((I18N_DIR / f"{lang}.json").read_text(encoding="utf-8"))
+        assert isinstance(data.get("lang", {}).get("name"), str), f"{lang} 沒有宣告自己的名稱"
+
+
+def test_every_catalogue_has_a_note_saying_card_text_lives_elsewhere():
+    """文本與遊戲資料分兩處是刻意的（design 決策 3）；在檔案裡寫明白，免得有人把卡名搬進來。"""
+    for lang in ("zh-TW", "ja", "en"):
+        data = json.loads((I18N_DIR / f"{lang}.json").read_text(encoding="utf-8"))
+        assert data.get("_note"), f"{lang} 缺少 _note"
+
+
+# ---------- 雙向掃描（任務 1.4）----------
+#
+# 14.11 的教訓在這裡重演一次：當時 `step()` 的 switch 有個 default，引擎發了新事件而前端沒接，
+# 事件就被靜靜吞掉，直到做了「引擎發的都有人接、前端沒在等沒人發的」雙向掃描才發現。
+# 文本鍵完全一樣：少一個鍵畫面空白，多一個鍵沒人知道它已經沒用了。兩個方向都要掃。
+
+
+# 以 code 定址、因此沒有字面呼叫點的命名空間。這些不靠掃程式，改對著**真正會發出的 code**
+# 來驗（見 _emitted_codes）——那比掃字面值更強：它問的是「伺服器可能回報的每一種理由，
+# 三種語言都講得出來嗎」，而不只是「程式裡寫過的那幾個鍵在不在」。
+DYNAMIC_NS = ("reason.", "side.")
+
+
+def _used_keys() -> set[str]:
+    """掃出程式裡 `t("...")` 用到的鍵。
+
+    只認字面值，且字串後面必須直接是 `)` 或 `,`——否則 `t("reason." + code)` 會被誤讀成
+    用了一個叫 `reason.` 的鍵。動態定址的命名空間另有 DYNAMIC_NS 那條路。
+    """
+    import re
+    keys: set[str] = set()
+    for f in (ROOT / "frontend/app.js", ROOT / "frontend/index.html"):
+        if not f.exists():
+            continue
+        keys |= set(re.findall(r'\bt\(\s*"([a-zA-Z0-9_.]+)"\s*[,)]',
+                               f.read_text(encoding="utf-8")))
+    return keys
+
+
+def _emitted_codes() -> set[str]:
+    """伺服器與前端可能發出的理由 code。
+
+    掃的是 `issue("...")`／`DeckError("...")`／`IllegalCommand("...")`／`localIssue("...")`
+    的字面第一參數。這些是 code 的唯一來源：規則層不組句子，只給種類。
+    """
+    import re
+    pat = re.compile(r'\b(?:issue|DeckError|IllegalCommand|localIssue)\(\s*"([a-z0-9_]+)"')
+    codes: set[str] = set()
+    for f in [*(ROOT / "src/golden").rglob("*.py"), ROOT / "frontend/app.js"]:
+        codes |= set(pat.findall(f.read_text(encoding="utf-8")))
+    return codes
+
+
+def _catalogue_keys(lang: str) -> set[str]:
+    data = json.loads((I18N_DIR / f"{lang}.json").read_text(encoding="utf-8"))
+
+    def flat(obj, prefix=""):
+        out = set()
+        for k, v in obj.items():
+            if k.startswith("_"):
+                continue
+            key = f"{prefix}.{k}" if prefix else k
+            out |= flat(v, key) if isinstance(v, dict) else {key}
+        return out
+
+    return flat(data)
+
+
+LANGS = ("zh-TW", "ja", "en")
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_every_key_the_code_uses_exists_in_every_language(lang: str):
+    missing = sorted(_used_keys() - _catalogue_keys(lang))
+    assert not missing, f"{lang} 缺少程式用到的文本鍵：{missing}"
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_every_reason_the_server_can_report_has_a_template(lang: str):
+    """組牌理由是以 code 定址的，所以不能靠掃字面值——要對著會發出的 code 驗。
+
+    漏一條的後果很具體：玩家組了一副不合法的牌，介面卻說不出哪裡不對。
+    """
+    have = _catalogue_keys(lang)
+    missing = sorted(c for c in _emitted_codes() if f"reason.{c}" not in have)
+    assert not missing, f"{lang} 缺少這些理由的文案：{missing}"
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_both_sides_have_a_name_in_every_language(lang: str):
+    """側別名稱是 `SIDE_NAMES` 從引擎搬過來的那份知識（design 決策 4）。"""
+    have = _catalogue_keys(lang)
+    assert {"side.mamodo", "side.partner"} <= have, f"{lang} 缺少側別名稱"
+
+
+def test_no_reason_template_is_for_a_code_nobody_emits():
+    """反方向：文案留著而 code 已經不存在，代表譯者在維護一段死掉的文字。"""
+    codes = _emitted_codes()
+    # 這兩個不是規則層的 code，是介面自己的字：泛用的「不合法」標籤，與未實作原因的變體
+    allowed = codes | {"illegal", "card_unimplemented_no_reason"}
+    for lang in LANGS:
+        stale = sorted(k[len("reason."):] for k in _catalogue_keys(lang)
+                       if k.startswith("reason.") and k[len("reason."):] not in allowed)
+        assert not stale, f"{lang} 有沒人發出的理由文案：{stale}"
+
+
+# 由伺服器或語言切換入口讀取、不經 t() 的中繼資料。
+NOT_UI_TEXT = ("lang.",)
+
+# 已寫好文案、但程式還沒改成從目錄取的鍵（add-trilingual-ui 任務 3.2／3.3 的抽取範圍）。
+# 這份清單只能變短：抽到哪裡就從這裡刪到哪裡，歸零之前第 3 組就還沒做完。
+# 為什麼不乾脆先不要寫這些文案：日文那幾條是照 design 決策 5 對著原作截圖的用語定的
+# （`ラウンド`／`見開き`），那是查證的成果，丟掉再寫一次只會重做一遍。
+PENDING_EXTRACTION = {
+    "start.title", "start.lead", "start.begin", "start.decks", "start.noArt",
+    "common.cancel", "common.leave", "common.pages",
+    "battle.roundHead", "battle.roundOf", "battle.roundLine", "battle.reveal",
+    "battle.leaveConfirm",
+}
+
+
+def test_no_language_carries_a_key_nobody_uses():
+    """沒人用的鍵不是無害的：它會讓譯者翻一堆用不到的字，也讓缺鍵檢查失去意義。"""
+    used = _used_keys() | PENDING_EXTRACTION
+    for lang in LANGS:
+        unused = sorted(k for k in _catalogue_keys(lang) - used
+                        if not k.startswith(DYNAMIC_NS + NOT_UI_TEXT))
+        assert not unused, f"{lang} 有沒人使用的文本鍵：{unused}"
+
+
+def test_the_pending_extraction_list_does_not_name_keys_that_are_already_wired():
+    """清單只能變短。某個鍵已經接上了卻還留在清單裡，這條會提醒把它刪掉——
+
+    否則清單會慢慢變成一張誰也不敢動的豁免表，而它存在的理由正好相反。
+    """
+    stale = sorted(PENDING_EXTRACTION & _used_keys())
+    assert not stale, f"這些鍵已經接上了，請從 PENDING_EXTRACTION 移除：{stale}"
+
+
+def test_the_three_languages_carry_exactly_the_same_keys():
+    """三份目錄的鍵必須一致——某語言多一個鍵，代表另外兩個語言漏譯了它。"""
+    sets = {lang: _catalogue_keys(lang) for lang in LANGS}
+    base = sets["zh-TW"]
+    for lang in ("ja", "en"):
+        assert sets[lang] == base, (
+            f"{lang} 與 zh-TW 的鍵不一致："
+            f"多出 {sorted(sets[lang] - base)}；缺少 {sorted(base - sets[lang])}"
+        )
+
+
+# ---------- 卡片文字的回退鏈（任務 1.3）----------
+
+
+def test_card_text_prefers_the_current_language():
+    out = run_js("""
+      I18n.setLang("zh-TW");
+      return I18n.text({ "zh-TW": "巴歐", "en": "Baou" }, "バオウ", "01-002R");
+    """)
+    assert out == "巴歐"
+
+
+def test_card_text_in_japanese_falls_through_to_the_authoritative_original():
+    """日文不在譯文對照裡，所以查對照必然落空而退到 `ja`——這是設計，不是巧合。"""
+    out = run_js("""
+      I18n.setLang("ja");
+      return I18n.text({ "zh-TW": "巴歐", "en": "Baou" }, "バオウ", "01-002R");
+    """)
+    assert out == "バオウ"
+
+
+def test_card_text_falls_back_to_japanese_when_a_language_has_not_been_translated_yet():
+    """英文卡表還沒建好時，英文介面顯示的是日文原文而不是空白。"""
+    out = run_js("""
+      I18n.setLang("en");
+      return I18n.text({ "zh-TW": "巴歐" }, "バオウ", "01-002R");
+    """)
+    assert out == "バオウ"
+
+
+def test_card_text_falls_back_to_the_card_number_when_there_is_no_text_at_all():
+    out = run_js("""
+      I18n.setLang("en");
+      return [I18n.text(null, null, "01-002R"), I18n.text({}, "", "01-002R")];
+    """)
+    assert out == ["01-002R", "01-002R"]
+
+
+def test_an_untranslated_card_is_not_recorded_as_a_missing_key():
+    """某張卡還沒翻是進度問題不是錯誤；真正的缺漏由 pytest 逐張檢查，不是靠這個痕跡。"""
+    out = run_js("""
+      I18n.setLang("en");
+      I18n.text({ "zh-TW": "巴歐" }, "バオウ", "01-002R");
+      return I18n.missing();
+    """)
+    assert out == []

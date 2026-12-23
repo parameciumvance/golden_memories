@@ -29,8 +29,9 @@ from ..paths import data_dir
 
 
 SIDES = ("mamodo", "partner")
-# 給人看的側別名稱：組牌錯誤訊息會直接呈現在介面上，不該漏出內部代號。
-SIDE_NAMES = {"mamodo": "魔物", "partner": "搭檔"}
+# 這裡曾有一張 SIDE_NAMES = {"mamodo": "魔物", ...}，為了不讓內部代號漏到玩家眼前
+# （2026-12-21）。介面變成三語之後它就是放錯層：規則層回報 `mamodo`，要叫「魔物」、
+# 「魔物」還是 Mamodo 由呈現層決定。見 add-trilingual-ui design 決策 4。
 
 
 class CharacterDataError(ValueError):

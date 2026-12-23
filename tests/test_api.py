@@ -132,7 +132,7 @@ def test_validate_deck_reports_why_it_is_illegal():
     spec["pages"][0], spec["pages"][7] = spec["pages"][7], spec["pages"][0]
     r = client.post("/api/deck/validate", json=spec).json()
     assert r["ok"] is False and r["hp"] is None
-    assert any("指定頁面" in e for e in r["errors"])
+    assert any(e["code"] == "page_lock_wrong_slot" for e in r["errors"])
 
     short = client.get("/api/deck/brago").json()
     short["pages"] = short["pages"][:5]
@@ -141,7 +141,9 @@ def test_validate_deck_reports_why_it_is_illegal():
     unknown = client.get("/api/deck/brago").json()
     unknown["pages"][0] = ["01-999L", "01-002R"]
     r2 = client.post("/api/deck/validate", json=unknown).json()
-    assert r2["ok"] is False and any("找不到卡號" in e for e in r2["errors"])
+    assert r2["ok"] is False
+    assert any(e["code"] == "card_not_found" and e["values"]["number"] == "01-999L"
+               for e in r2["errors"])
 
 
 def test_match_can_start_from_a_custom_deck_spec():
@@ -155,7 +157,11 @@ def test_match_can_start_from_a_custom_deck_spec():
 
     spec["pages"][0] = ["01-001L", "01-002R"]        # ガッシュ 的專用卡
     bad = client.post("/api/new", json={"deck_spec": spec, "opponent_deck": "brago"})
-    assert bad.status_code == 400 and "專用卡" in bad.json()["detail"]
+    assert bad.status_code == 400
+    detail = bad.json()["detail"]
+    assert detail["code"] == "deck_illegal"
+    assert any(x["code"] == "exclusive_card_other_character"
+               for x in detail["values"]["issues"])
 
 
 def test_full_match_with_a_custom_deck_completes():
@@ -189,6 +195,41 @@ def test_a_deck_missing_a_skill_on_either_side_is_rejected():
         spec = dict(full, skills=drop(full["skills"]))
         r = client.post("/api/deck/validate", json=spec)
         assert r.json()["ok"] is False, who
-        assert any("必須掛 1 個能力" in e for e in r.json()["errors"]), (who, r.json())
+        assert any(e["code"] == "skill_side_missing"
+                   for e in r.json()["errors"]), (who, r.json())
         bad = client.post("/api/new", json={"deck_spec": spec, "opponent_deck": "gash"})
         assert bad.status_code == 400, who
+
+
+def test_meta_reports_the_available_languages_and_a_default():
+    """介面不自己寫死語言清單（localization〈可用語言由伺服器回報〉）。
+
+    清單掃的是 `frontend/i18n/`——語言「存不存在」的唯一事實就是它有沒有介面文本檔，
+    因為卡片文字缺了會回退到日文原值，介面文字缺了則連按鈕都沒有字。
+    """
+    m = client.get("/api/meta").json()
+    codes = {x["code"] for x in m["languages"]}
+    assert codes == {"zh-TW", "ja", "en"}
+    assert m["default_language"] in codes
+    # 顯示名稱由該語言自己提供：英文選單裡該寫 English，不是「英文」
+    names = {x["code"]: x["name"] for x in m["languages"]}
+    assert names["en"] == "English" and names["ja"] == "日本語"
+
+
+def test_an_unknown_character_id_is_rejected_as_illegal_not_as_a_crash():
+    """`character` 填不存在的 id 曾經是 500（`CharacterDataError` 逃過了呼叫端的 except）。
+
+    前端的匯入檢查擋得住一般情況，但 API 才是權威——直接 POST 或一份舊的匯出檔都走得到這裡，
+    而 battle-api 要求不合法的規格 SHALL 以錯誤回應拒絕，500 不是一種拒絕。
+    """
+    spec = client.get("/api/deck/gash").json()
+    spec["character"] = "nosuchcharacter"
+    r = client.post("/api/deck/validate", json=spec)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ok"] is False
+    assert [e["code"] for e in body["errors"]] == ["character_not_found"]
+
+    r2 = client.post("/api/new", json={"deck": "gash", "opponent_deck": "brago",
+                                       "deck_spec": spec})
+    assert r2.status_code == 400

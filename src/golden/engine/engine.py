@@ -14,12 +14,17 @@ import random
 
 from .deck import CANDIDATES_PER_ROUND, MAX_ROUNDS, Deck
 from .effects import apply_action, resolve_set, run_skills, run_use_effect
+from .issues import RuleError
 from .rules import HouseRules, house_rules
 from .state import GAME_OVER, Game, PlayerState
 
 
-class IllegalCommand(ValueError):
-    """非法指令（非候選頁、非該方回合、對局已結束等）。"""
+class IllegalCommand(RuleError):
+    """非法指令（非候選頁、非該方回合、對局已結束等）。
+
+    理由的形式見 `issues.Issue`：帶 `code` 與具名值，不是某一種語言的句子——
+    它會經 API 送到玩家眼前，而介面有三種語言（見 add-trilingual-ui design 決策 4）。
+    """
 
 
 #: 会心／回避那條 RNG 流的 seed 偏移。與 game.rng 同源但不同流——見 state.Game.combat_rng。
@@ -103,15 +108,15 @@ def legal_picks(game: Game, actor: int) -> list[int]:
 
 def submit_pick(game: Game, actor: int, page_index: int | None) -> None:
     if game.phase == GAME_OVER:
-        raise IllegalCommand("對局已結束")
+        raise IllegalCommand("match_over")
     if game.picks[actor] is not None:
-        raise IllegalCommand(f"玩家 {actor} 本回合已選頁")
+        raise IllegalCommand("already_picked", actor=actor)
     candidates = legal_picks(game, actor)
     if page_index is None:
         if candidates:
-            raise IllegalCommand("尚有可選頁面，不可空過")
+            raise IllegalCommand("pass_not_allowed")
     elif page_index not in candidates:
-        raise IllegalCommand(f"頁面 {page_index} 不在候選 {candidates} 內")
+        raise IllegalCommand("page_not_a_candidate", page=page_index, candidates=list(candidates))
     game.picks[actor] = page_index if page_index is not None else -1  # -1 代表空頁
     if all(x is not None for x in game.picks):
         _resolve_round(game)

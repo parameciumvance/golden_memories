@@ -15,22 +15,54 @@ from ..engine.state import GAME_OVER, Game
 from ..paths import data_dir
 
 
-@lru_cache(maxsize=1)
-def _i18n() -> dict:
+# 有譯文檔的語言。日文**不在**這裡：它不是譯文而是權威資料本身
+# （`name_ja`／`effect_ja`／`text_ja`），為它再寫一份譯文就是資料重複，
+# 見 add-trilingual-ui 的 card-content〈文本獨立於遊戲資料〉與 design 決策 1。
+TEXT_LANGS = ("zh-TW", "en")
+
+
+@lru_cache(maxsize=None)
+def _text(lang: str) -> dict:
+    """某語言的文本檔。不存在就回空的——缺譯文不是錯誤，是還沒翻完。
+
+    回空的代價是那個語言的卡名與效果文會落回日文原值，那正是設計好的回退鏈
+    （design 決策 2）：退到最可信的那一份，而不是退到空白。
+    """
     try:
-        return json.loads((data_dir() / "cards.zh-TW.json").read_text(encoding="utf-8"))
+        return json.loads((data_dir() / f"cards.{lang}.json").read_text(encoding="utf-8"))
     except OSError:
         return {}
 
 
-def attr_table() -> dict:
-    """屬性譯名表：日文原值 → 繁中譯名（cards.zh-TW.json 的保留鍵 `_attributes`）。"""
-    return _i18n().get("_attributes", {})
+def _langs(pick) -> dict:
+    """把「某語言 → 該語言的字」收成一個對照。
+
+    查無的語言**不放進來**，不是放 None：前端的回退鏈靠「這個鍵不存在」來決定要不要
+    退回日文原值，塞一個 None 進去只會讓它得多判斷一次。
+    """
+    out = {}
+    for lang in TEXT_LANGS:
+        v = pick(lang)
+        if v:
+            out[lang] = v
+    return out
 
 
-def character_table() -> dict:
-    """角色譯名表：日文角色名 → 繁中譯名（cards.zh-TW.json 的保留鍵 `_characters`）。"""
-    return _i18n().get("_characters", {})
+def attr_table(lang: str) -> dict:
+    """屬性譯名表：日文原值 → 該語言譯名（文本檔的保留鍵 `_attributes`）。"""
+    return _text(lang).get("_attributes", {})
+
+
+def character_table(lang: str) -> dict:
+    """角色譯名表：日文角色名 → 該語言譯名（文本檔的保留鍵 `_characters`）。"""
+    return _text(lang).get("_characters", {})
+
+
+def character_text(name_ja: str | None) -> dict:
+    """某個日文角色名在各語言的寫法。"""
+    if not name_ja:
+        return {}
+    return _langs(lambda lang: character_table(lang).get(name_ja))
 
 
 def character_view(ch) -> dict:
@@ -38,9 +70,9 @@ def character_view(ch) -> dict:
     return {
         "id": ch.id,
         "name_ja": ch.name_ja,
-        "name": character_table().get(ch.name_ja) or ch.name_ja,
+        "name": character_text(ch.name_ja),
         "partner_ja": ch.partner_ja,
-        "partner": character_table().get(ch.partner_ja) or ch.partner_ja,
+        "partner": character_text(ch.partner_ja),
         "base_hp": ch.base_hp,
         # 頭像出處（卡號 + 卡圖上的比例區塊）；介面自行裁切，見 Character.avatar
         "avatar": ch.avatar,
@@ -48,9 +80,9 @@ def character_view(ch) -> dict:
     }
 
 
-def skill_table() -> dict:
-    """能力譯名表：日文能力名 → {name, text}（cards.zh-TW.json 的保留鍵 `_skills`）。"""
-    return _i18n().get("_skills", {})
+def skill_table(lang: str) -> dict:
+    """能力譯名表：日文能力名 → {name, text}（文本檔的保留鍵 `_skills`）。"""
+    return _text(lang).get("_skills", {})
 
 
 def character_full_view(ch) -> dict:
@@ -68,45 +100,49 @@ def character_full_view(ch) -> dict:
 
 def skill_view(skill) -> dict:
     """角色能力（供牌組選單與對戰畫面顯示）。`text_ja` 為權威原文。"""
-    tr = skill_table().get(skill.name_ja, {})
     return {
         "name_ja": skill.name_ja,
-        "name": tr.get("name") or skill.name_ja,
+        "name": _langs(lambda lang: skill_table(lang).get(skill.name_ja, {}).get("name")),
         "side": skill.side,
         "owner_ja": skill.owner_ja,
-        "owner": character_table().get(skill.owner_ja) or skill.owner_ja,
+        "owner": character_text(skill.owner_ja),
         "text_ja": skill.text_ja,
-        "text": tr.get("text") or skill.text_ja,
+        "text": _langs(lambda lang: skill_table(lang).get(skill.name_ja, {}).get("text")),
     }
 
 
-def attr_zh(attribute: str | None) -> str | None:
-    """屬性中譯：日文原值（如「格闘」）→ 繁中（「格鬥」）。查無對應時原樣回傳。"""
+def attr_text(attribute: str | None) -> dict:
+    """屬性在各語言的寫法：日文原值（如「格闘」）→ 繁中（「格鬥」）、英文。
+
+    即使譯名與日文字形相同也要列在譯名表裡（card-content〈屬性譯名完備〉）——
+    「相同」與「漏譯」在資料上長得一模一樣，不列就分不出來。
+    """
     if not attribute:
-        return attribute
-    return attr_table().get(attribute) or attribute
+        return {}
+    return _langs(lambda lang: attr_table(lang).get(attribute))
 
 
 def card_view(card) -> dict:
-    tr = _i18n().get(card.number, {})
     return {
         "number": card.number,
         "name_ja": card.name_ja,
-        "name": tr.get("name") or card.name_ja,
+        "name": _langs(lambda lang: _text(lang).get(card.number, {}).get("name")),
         "color": card.color,
         "atk": card.effective_atk,
         "rarity": card.rarity,
-        "attribute": attr_zh(card.attribute),
+        # 屬性的日文原值也送：回退鏈要有東西可退，日文介面要顯示的就是它
+        "attribute_ja": card.attribute,
+        "attribute": attr_text(card.attribute),
         "exclusive": card.exclusive,
         "effect_ja": card.effect_ja,
-        "effect": tr.get("effect") or card.effect_ja,
+        "effect": _langs(lambda lang: _text(lang).get(card.number, {}).get("effect")),
         "effect_icon": card.effect_icon,   # "set" 等；前端據此把 SET 的效果與條件分行
         "image": f"/assets/cards/{card.number}.jpg",
         # 以下四個欄位是組牌要用的（牌組編輯器）：左右位置、專用卡的歸屬角色、
         # 指定頁面、效果是否已實作。都是公開遊戲資料，不含任何一方的隱藏資訊。
         "side": card.side,
         "character_ja": card.character,
-        "character": character_table().get(card.character) or card.character,
+        "character": character_text(card.character),
         "page_lock": card.page_lock,
         "implemented": card.implemented,
         # 這張卡的效果最少要幾點心之力才發動（0＝無條件）。編輯器據此提醒

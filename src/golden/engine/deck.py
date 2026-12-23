@@ -21,7 +21,8 @@ from pathlib import Path
 
 from ..paths import data_dir
 from .cards import Card, card_db
-from .characters import SIDE_NAMES, SIDES, Character, Skill, get_character
+from .characters import SIDES, Character, Skill, get_character
+from .issues import Issue, RuleError, issue
 
 MAX_ROUNDS = 10
 CANDIDATES_PER_ROUND = 3
@@ -34,8 +35,11 @@ CONSECUTIVE_BONUS = 2
 _NUM_RE = re.compile(r"^(\d+)-(\d+)([LR])?")
 
 
-class DeckError(ValueError):
-    """牌組不合法。"""
+class DeckError(RuleError):
+    """牌組不合法到連模型都組不出來（卡號不存在、對頁結構不對…）。
+
+    理由的形式見 `issues.Issue`：帶 `code` 與具名值，不是某一種語言的句子。
+    """
 
 
 def _num_parts(number: str) -> tuple[str, int, str | None] | None:
@@ -147,7 +151,7 @@ def make_page(left_no: str, right_no: str, db: dict[str, Card] | None = None) ->
     db = card_db() if db is None else db
     for no in (left_no, right_no):
         if no not in db:
-            raise DeckError(f"找不到卡號 {no}")
+            raise DeckError("card_not_found", number=no)
     return Page(db[left_no], db[right_no])
 
 
@@ -178,74 +182,73 @@ class Deck:
         return sum(1 for page in self.pages for card in page.cards if card.golden)
 
 
-def validate_deck(deck: Deck) -> list[str]:
-    """回傳錯誤訊息清單；空清單表示合法。"""
-    errors: list[str] = []
+def validate_deck(deck: Deck) -> list[Issue]:
+    """回傳組牌問題清單；空清單表示合法。
+
+    回傳的是種類與具名值，不是句子——成句由呈現層依當前語言完成（design 決策 4）。
+    """
+    errors: list[Issue] = []
     n = len(deck.pages)
     if n != DECK_PAGES:
-        errors.append(f"牌組須固定 {DECK_PAGES} 對頁，目前 {n} 頁")
+        errors.append(issue("deck_wrong_page_count", expected=DECK_PAGES, actual=n))
     # 角色能力：每側恰好一個，且須屬於本牌組的角色、且已實作
     per_side: dict[str, int] = {}
     for skill in deck.skills:
         per_side[skill.side] = per_side.get(skill.side, 0) + 1
         if deck.character.find_skill(skill.name_ja) is not skill:
-            errors.append(f"能力「{skill.name_ja}」不屬於 {deck.character.name_ja}")
+            errors.append(issue("skill_not_on_character",
+                                skill=skill.name_ja, character=deck.character.name_ja))
         if not skill.implemented:
-            errors.append(f"能力「{skill.name_ja}」尚未實作（{skill.unimplemented}），不可掛上牌組")
+            errors.append(issue("skill_unimplemented",
+                                skill=skill.name_ja, why=skill.unimplemented))
     # 原作的組牌畫面沒有「不掛」這個選項：魔物側與搭檔側各一個，是組牌的一部分而非加分項。
     # 先前寫成「至多一個」，零能力的牌組因此驗得過——介面擋得住，匯入與舊存檔擋不住。
     for side in SIDES:
-        count, zh = per_side.get(side, 0), SIDE_NAMES.get(side, side)
+        count = per_side.get(side, 0)
         if count == 0:
-            errors.append(f"{zh}側必須掛 1 個能力，目前沒有")
+            errors.append(issue("skill_side_missing", side=side))
         elif count > 1:
-            errors.append(f"{zh}側能力只能掛 1 個，目前 {count} 個")
+            errors.append(issue("skill_side_too_many", side=side, actual=count))
     for i, page in enumerate(deck.pages):
         # 角色限定：星框（exclusive）卡只能進它所屬角色的牌組；圓框通用卡不限。
         for card in page.cards:
             # 效果還沒實作完的卡不得進牌組：卡面印著效果、打出來卻不照辦，
             # 對局中就是個謊。與上面擋未實作角色能力的理由相同。
             if not card.implemented:
-                why = card.unimplemented or "effects 為空"
-                errors.append(f"第 {i + 1} 頁 {card.number} 的效果尚未實作（{why}），不可放進牌組")
+                errors.append(issue("card_unimplemented", page=i + 1, number=card.number,
+                                    why=card.unimplemented or None))
             if not card.exclusive:
                 continue
             if card.character is None:
-                errors.append(f"第 {i + 1} 頁 {card.number} 是角色專用卡卻未標示所屬角色")
+                errors.append(issue("exclusive_card_without_character",
+                                    page=i + 1, number=card.number))
             elif card.character != deck.character.name_ja:
-                errors.append(
-                    f"第 {i + 1} 頁 {card.number} 是 {card.character} 的專用卡，"
-                    f"不能放進 {deck.character.name_ja} 的牌組"
-                )
+                errors.append(issue("exclusive_card_other_character", page=i + 1,
+                                    number=card.number, card_character=card.character,
+                                    deck_character=deck.character.name_ja))
         if not page.color_ok:
-            errors.append(
-                f"第 {i + 1} 頁顏色不一致：{page.left.number}({page.left.color}) "
-                f"+ {page.right.number}({page.right.color})"
-            )
+            errors.append(issue("page_color_mismatch", page=i + 1,
+                                left=page.left.number, left_color=page.left.color,
+                                right=page.right.number, right_color=page.right.color))
         if not page.side_ok:
-            errors.append(
-                f"第 {i + 1} 頁左右位置錯誤：左頁須為 L 卡、右頁須為 R 卡"
-                f"（左={page.left.number}, 右={page.right.number}）"
-            )
+            errors.append(issue("page_side_wrong", page=i + 1,
+                                left=page.left.number, right=page.right.number))
         # 左右兩張各自帶了不同的指定頁面 → 這一頁同時要放兩個位置，組不出來。
         # `Page.page_lock` 取左卡優先，不擋的話右卡那個限制會被靜默吃掉。
         if (page.left.page_lock and page.right.page_lock
                 and page.left.page_lock != page.right.page_lock):
-            errors.append(
-                f"第 {i + 1} 頁左右卡的指定頁面衝突："
-                f"{page.left.number}={page.left.page_lock}、"
-                f"{page.right.number}={page.right.page_lock}"
-            )
+            errors.append(issue("page_lock_conflict", page=i + 1,
+                                left=page.left.number, left_lock=page.left.page_lock,
+                                right=page.right.number, right_lock=page.right.page_lock))
         # 指定頁面：R{n} 須放在「第 n 回合抽到」的那一對頁。不洗牌 → 位置決定抽到的回合。
         if page.page_lock:
             want = required_index_for(page.page_lock)
             if want is not None and want != i:
-                errors.append(
-                    f"第 {i + 1} 頁違反指定頁面 {page.page_lock}："
-                    f"該頁須放在第 {want + 1} 對頁（第 {lock_round(page.page_lock)} 回合抽到），"
-                    f"目前在第 {i + 1} 對頁（第 {draw_round_of(i)} 回合抽到）"
-                    f"（{page.left.number}/{page.right.number}）"
-                )
+                errors.append(issue(
+                    "page_lock_wrong_slot", page=i + 1, lock=page.page_lock,
+                    expected_page=want + 1, expected_round=lock_round(page.page_lock),
+                    actual_round=draw_round_of(i),
+                    left=page.left.number, right=page.right.number))
     return errors
 
 
@@ -263,10 +266,9 @@ def deck_from_pairs(
     for name_ja in skills:
         skill = ch.find_skill(name_ja)
         if skill is None:
-            raise DeckError(
-                f"{ch.name_ja} 沒有能力「{name_ja}」"
-                f"（可用：{[s.name_ja for s in ch.skills]}）"
-            )
+            raise DeckError("skill_not_on_character", skill=name_ja,
+                            character=ch.name_ja,
+                            available=[s.name_ja for s in ch.skills])
         resolved.append(skill)
     return Deck(name=name, pages=pages, character=ch, skills=tuple(resolved))
 
@@ -281,7 +283,7 @@ def load_deck(name: str, path: Path | None = None, db: dict[str, Card] | None = 
     path = path or (data_dir() / "decks" / f"{name}.json")
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     if "character" not in raw:
-        raise DeckError(f"牌組 {name} 未指定 character（角色 id）")
+        raise DeckError("deck_missing_character", deck=name)
     return deck_from_pairs(raw.get("name", name), raw["pages"], raw["character"], db,
                            raw.get("skills", ()))
 

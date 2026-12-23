@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 import mimetypes
 import secrets
 
@@ -16,7 +17,9 @@ from pydantic import BaseModel
 
 from ..engine.deck import (CANDIDATES_PER_ROUND, DECK_PAGES, DeckError, deck_from_pairs,
                           draw_round_of, load_deck, required_index_for, validate_deck)
+from ..engine.characters import CharacterDataError
 from ..engine.engine import IllegalCommand, legal_picks, new_game, submit_pick
+from ..engine.issues import RuleError, issue
 from ..engine.state import GAME_OVER
 from .. import npc
 from ..paths import frontend_dir, resolve_assets
@@ -68,10 +71,22 @@ class Pick(BaseModel):
     page: int | None = None
 
 
+def _why(e: Exception) -> dict[str, object]:
+    """把例外轉成語言無關的理由。
+
+    規則層的例外自帶 `Issue`（見 engine/issues.py），原樣取用。其餘（`KeyError`、`OSError`
+    這類）是資料或環境出事而非玩家做錯事，收斂成一個種類並帶上例外型別——不把 `str(e)` 放進去，
+    那會讓某一種語言的句子（或 Python 的英文訊息）又漏回回應裡。
+    """
+    if isinstance(e, RuleError):
+        return e.issue.as_dict()
+    return issue("internal_error", kind=type(e).__name__).as_dict()
+
+
 def _get(match_id: str):
     g = _matches.get(match_id)
     if g is None:
-        raise HTTPException(status_code=404, detail="找不到對局")
+        raise HTTPException(status_code=404, detail=issue("match_not_found", match_id=match_id).as_dict())
     return g
 
 
@@ -79,6 +94,30 @@ def _ai_and_resolve(g) -> None:
     """玩家已送出 pick 後：由 AI 選頁並觸發該回合結算（AI 不讀玩家的 pick）。"""
     if g.phase != GAME_OVER and g.picks[AI] is None:
         submit_pick(g, AI, npc.decide(g, AI))
+
+
+# 取不到瀏覽器語言、或瀏覽器語言不在清單裡時落這一個。
+DEFAULT_LANGUAGE = "zh-TW"
+
+
+def _languages() -> list[dict]:
+    """可用語言，掃 `frontend/i18n/` 得出。
+
+    為什麼掃目錄而不是在這裡列一份清單：清單寫兩處必然會漂移。語言「存不存在」的唯一事實
+    就是它有沒有介面文本檔——卡片文字缺了會回退到日文原值（design 決策 2），介面文字缺了
+    則連按鈕都沒有字，所以文本檔才是那個定義。
+
+    語言的顯示名稱由該語言自己提供（`lang.name`）：英文選單裡該寫 English 而不是「英文」。
+    """
+    out: list[dict] = []
+    for path in sorted((frontend_dir() / "i18n").glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        name = (data.get("lang") or {}).get("name")
+        out.append({"code": path.stem, "name": name or path.stem})
+    return out
 
 
 @app.get("/api/meta")
@@ -98,6 +137,9 @@ def meta():
         # 自訂規則數值一併送出：会心率／倍率／回避率是本專案編的，不是原作數值，
         # 介面要能把這件事講給人看，而不是只有翻 repo 的人才知道（見 design 決策 13）。
         "house_rules": _house_rules(),
+        # 可用語言：介面不自己寫死一份清單（localization〈可用語言由伺服器回報〉）。
+        "languages": _languages(),
+        "default_language": DEFAULT_LANGUAGE,
     }
 
 
@@ -152,12 +194,19 @@ def _deck_list() -> list[dict]:
 def _build_spec(spec: DeckSpec):
     """把自組牌組的規格變成 Deck；卡號或角色不存在時以 DeckError 回報。"""
     if len(spec.pages) != DECK_PAGES:
-        raise DeckError(f"牌組須固定 {DECK_PAGES} 對頁，收到 {len(spec.pages)} 頁")
+        raise DeckError("deck_wrong_page_count", expected=DECK_PAGES, actual=len(spec.pages))
     for pair in spec.pages:
         if len(pair) != 2:
-            raise DeckError(f"每一對頁須恰為兩張卡（左 L 右 R），收到 {pair}")
-    return deck_from_pairs(spec.name, [list(p) for p in spec.pages],
-                           spec.character, None, tuple(spec.skills))
+            raise DeckError("spec_page_not_a_pair", received=pair)
+    try:
+        return deck_from_pairs(spec.name, [list(p) for p in spec.pages],
+                               spec.character, None, tuple(spec.skills))
+    except CharacterDataError:
+        # 角色 id 不存在。這個 docstring 本來就宣稱會以 DeckError 回報，但實際上
+        # `CharacterDataError` 逃過了呼叫端的 `except (DeckError, KeyError)`，
+        # 結果是 500 而不是「這副牌組不合法」。前端的匯入檢查擋得住一般情況，
+        # 但 API 才是權威——直接 POST 或一份舊的匯出檔都能走到這裡。
+        raise DeckError("character_not_found", character=spec.character) from None
 
 
 @app.get("/api/deck/{name}")
@@ -166,7 +215,8 @@ def api_deck(name: str):
     try:
         d = load_deck(name)
     except (DeckError, OSError, KeyError) as e:
-        raise HTTPException(status_code=404, detail=f"找不到牌組 {name}：{e}")
+        raise HTTPException(status_code=404,
+                            detail=issue("deck_not_found", deck=name, why=_why(e)).as_dict())
     return {
         "id": name,
         "name": d.name,
@@ -182,9 +232,10 @@ def api_validate_deck(spec: DeckSpec):
     try:
         deck = _build_spec(spec)
     except (DeckError, KeyError) as e:
-        return {"ok": False, "errors": [str(e)], "hp": None}
+        return {"ok": False, "errors": [_why(e)], "hp": None}
     errs = validate_deck(deck)
-    return {"ok": not errs, "errors": errs, "hp": deck.base_hp if not errs else None}
+    return {"ok": not errs, "errors": [x.as_dict() for x in errs],
+            "hp": deck.base_hp if not errs else None}
 
 
 @app.post("/api/new")
@@ -193,11 +244,14 @@ def api_new(body: NewMatch):
         d0 = _build_spec(body.deck_spec) if body.deck_spec else load_deck(body.deck)
         d1 = load_deck(body.opponent_deck)
     except (DeckError, OSError, KeyError) as e:
-        raise HTTPException(status_code=400, detail=f"牌組載入失敗：{e}")
+        raise HTTPException(status_code=400,
+                            detail=issue("deck_load_failed", why=_why(e)).as_dict())
     for d in (d0, d1):
         errs = validate_deck(d)
         if errs:
-            raise HTTPException(status_code=400, detail=f"牌組不合法：{errs}")
+            raise HTTPException(
+                status_code=400,
+                detail=issue("deck_illegal", issues=[x.as_dict() for x in errs]).as_dict())
     seed = body.seed if body.seed is not None else secrets.randbelow(2**31)
     g = new_game(d0, d1, seed=seed, names=("你", "AI"))
     match_id = secrets.token_urlsafe(9)
@@ -215,13 +269,13 @@ def api_state(match_id: str):
 def api_pick(match_id: str, body: Pick):
     g = _get(match_id)
     if g.phase == GAME_OVER:
-        raise HTTPException(status_code=409, detail="對局已結束")
+        raise HTTPException(status_code=409, detail=issue("match_over").as_dict())
     before = len(g.log)
     try:
         submit_pick(g, PLAYER, body.page)   # 先驗證並記錄玩家選頁
         _ai_and_resolve(g)                   # AI 選頁 → 該回合結算
     except IllegalCommand as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=e.issue.as_dict())
     return {
         "match_id": match_id,
         "snapshot": snapshot(g, PLAYER),
@@ -235,7 +289,7 @@ def api_pick(match_id: str, body: Pick):
 def card_asset(name: str):
     path = resolve_assets().dir / "cards" / name
     if not path.is_file():
-        raise HTTPException(status_code=404, detail="卡圖未安裝")
+        raise HTTPException(status_code=404, detail=issue("card_art_missing", name=name).as_dict())
     return FileResponse(path)
 
 

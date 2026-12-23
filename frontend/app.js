@@ -6,13 +6,27 @@
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* 伺服器的錯誤回應帶的是結構化理由（`{code, values}`，見 engine/issues.py），不是句子。
+   把它掛在 error 上而不是塞進訊息字串——`new Error({...})` 的結果是 "[object Object]"。 */
 const api = (path, opts) => fetch(path, opts).then(async (r) => {
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.detail || r.statusText);
+  if (!r.ok) {
+    const detail = data.detail;
+    const err = new Error(typeof detail === "string" ? detail : r.statusText);
+    err.issue = detail && typeof detail === "object" ? detail : null;
+    throw err;
+  }
   return data;
 });
 
+/* 例外要給人看時一律經這裡：有結構化理由就按當前語言成句，沒有就退回原訊息。 */
+const errText = (e) => (e && e.issue ? reasonText(e.issue) : (e && e.message) || "");
+
 const PLAYER = 0, OPP = 1;
+
+/* 卡片文字的回退鏈：當前語言 → 日文原值 → 最後手段。見 i18n.js 的 text()。
+   伺服器給的譯文對照裡沒有日文（它是權威資料本身），所以日文介面會自然落回 `ja`。 */
+const tx = (field, ja, last) => I18n.text(field, ja, last);
 let CARDS = {};  // 卡號 → 卡面資料（/api/meta 提供，公開遊戲資料）
 let HAS_ART = true;  // 卡圖是否安裝；沒有時頭像退回文字圓片
 let META = null;     // /api/meta 整份（牌組編輯器要角色、能力與組牌位置資訊）
@@ -43,12 +57,61 @@ function pageFromNumbers(nums, atk, consecutive) {
 
 async function loadMeta() {
   META = await api("/api/meta");
+  await loadCatalogues();
   CARDS = META.cards || {};
   $("version").textContent = "v: " + META.version;
   fillDeckSelects();
   HAS_ART = !!META.assets_installed;
   $("start-hint").textContent = HAS_ART ? "" : "（未安裝卡圖，將以卡面文字呈現）";
 }
+
+/* 介面文本目錄。可用語言由伺服器回報（localization〈可用語言由伺服器回報〉），
+   前端不自己寫死一份清單——寫兩處必然漂移。 */
+async function loadCatalogues() {
+  const langs = (META.languages || []).map((l) => l.code);
+  await Promise.all(langs.map(async (code) => {
+    try {
+      I18n.setCatalogue(code, await api(`/i18n/${code}.json`));
+    } catch (e) {
+      console.error(`[i18n] 載不到 ${code} 的介面文本`, e);
+    }
+  }));
+  I18n.setLang(chooseLanguage(langs));
+}
+
+/* 選語言：記住的選擇 → 瀏覽器語言 → 伺服器給的預設。 */
+function chooseLanguage(langs) {
+  const saved = localStorage.getItem(LANG_KEY);
+  if (saved && langs.includes(saved)) return saved;
+  for (const want of navigator.languages || []) {
+    const hit = langs.find((c) => c.toLowerCase() === want.toLowerCase())
+      || langs.find((c) => c.split("-")[0] === want.split("-")[0]);
+    if (hit) return hit;
+  }
+  return META.default_language || langs[0];
+}
+
+const LANG_KEY = "golden.lang.v1";
+
+
+/* 把伺服器回報的理由成句。
+ *
+ * 伺服器給的是種類與具名值（見 engine/issues.py），不是句子——規則層不該知道
+ * 「mamodo」在繁中叫「魔物」、英文叫 Mamodo。這裡是那個知識唯一該待的地方
+ * （design 決策 4；`SIDE_NAMES` 原本在引擎裡，已隨本次改動刪除）。 */
+function reasonText(iss) {
+  const v = { ...(iss?.values || {}) };
+  if (v.side) v.side = I18n.t("side." + v.side);
+  let code = iss?.code || "illegal";
+  // 卡片未實作但資料沒給原因時，別讓文案長出一對空括號
+  if (code === "card_unimplemented" && !v.why) code = "card_unimplemented_no_reason";
+  return I18n.t("reason." + code, v);
+}
+
+const reasonsText = (list) => (list || []).map(reasonText).join("／");
+
+/* 本地就能判斷的理由也走同一條路，形狀與伺服器一致——兩種形狀會讓呼叫端得分兩路處理。 */
+const localIssue = (code, values) => ({ code, values: values || {} });
 
 /* 牌組選單：預設牌組 + 這台瀏覽器裡的自訂牌組（值為 `custom:<id>`）。
    AI 那一欄只給預設——對手由伺服器載入，自訂牌組不在伺服器上。 */
@@ -59,9 +122,10 @@ function fillDeckSelects() {
     for (const d of META.decks) {
       const o = document.createElement("option");
       o.value = d.id;
-      const chname = d.character ? `${d.character.name}・` : "";
+      const chname = d.character ? `${tx(d.character.name, d.character.name_ja)}・` : "";
       o.textContent = `${d.name}（${chname}${d.pages}頁 · HP${d.hp}）`;
-      if (d.skills?.length) o.title = d.skills.map((sk) => `${sk.name}：${sk.text}`).join("\n");
+      if (d.skills?.length) o.title = d.skills.map(
+        (sk) => `${tx(sk.name, sk.name_ja)}：${tx(sk.text, sk.text_ja)}`).join("\n");
       sel.appendChild(o);
     }
     if (!withCustom) continue;
@@ -70,7 +134,8 @@ function fillDeckSelects() {
       const spec = mine[id];
       const o = document.createElement("option");
       o.value = "custom:" + id;
-      const ch = charOf(spec.character)?.name || spec.character;
+      const chObj = charOf(spec.character);
+      const ch = chObj ? tx(chObj.name, chObj.name_ja) : spec.character;
       const pages = (spec.pages || []).length;
       /* 自訂牌組顯示的資訊要和預設牌組一樣多。HP 得問伺服器，所以先列出其餘的，
          回來再補——不讓整個選單等一輪請求。 */
@@ -122,7 +187,7 @@ function syncStartBtn() {
       note.textContent = `HP ${st.hp}`;
       $("start-btn").disabled = false;
     } else {
-      const why = (st.errors || []).join("／") || "不合法";
+      const why = reasonsText(st.errors) || I18n.t("reason.illegal");
       note.className = "hint deck-note bad";
       note.textContent = "這副牌組還不能開打：" + why;
       note.title = why;
@@ -148,7 +213,7 @@ async function startMatch() {
     state.slots = [null, null, null];
     applySnapshot(data.snapshot, { resetBoard: true });
   } catch (e) {
-    $("start-hint").textContent = "開局失敗：" + e.message;
+    $("start-hint").textContent = errText(e);
   }
 }
 
@@ -184,7 +249,7 @@ function cardEl(c, { mini = false } = {}) {
   el.appendChild(atkBadge);
   const art = document.createElement("div");
   art.className = "art";
-  art.textContent = c.attribute || c.name || "";
+  art.textContent = tx(c.attribute, c.attribute_ja) || tx(c.name, c.name_ja) || "";
   if (c.image) {
     artWithOverlay(c, (wrap) => {
       art.textContent = "";
@@ -196,7 +261,7 @@ function cardEl(c, { mini = false } = {}) {
   el.appendChild(art);
   const banner = document.createElement("div");
   banner.className = "banner";
-  banner.textContent = c.name || c.name_ja || c.number;
+  banner.textContent = tx(c.name, c.name_ja, c.number);
   el.appendChild(banner);
   const eff = document.createElement("div");
   eff.className = "eff";
@@ -245,7 +310,7 @@ function artWithOverlay(c, onReady) {
 /* SET 卡的文字格式是「SET：<效果>。<條件>時發動。」──把條件句切成獨立一行，
  * 讓「做什麼」和「何時發動」在卡面上一眼分得開。非 SET 卡原樣回傳。 */
 function effectLines(c) {
-  const text = (c.effect || c.effect_ja || "").trim();
+  const text = tx(c.effect, c.effect_ja).trim();
   if (!text) return [];
   if (c.effect_icon !== "set") return [text];
   const m = /^(.*?[。])\s*([^。]*(?:發動|発動)[。]?)$/.exec(text);
@@ -337,8 +402,8 @@ function avatarsHtml(idx) {
   const ch = view?.character;
   if (!ch) return "";
   const slots = [
-    ["mamodo", ch.avatar, ch.name || ch.name_ja],
-    ["partner", ch.partner_avatar, ch.partner || ch.partner_ja],
+    ["mamodo", ch.avatar, tx(ch.name, ch.name_ja)],
+    ["partner", ch.partner_avatar, tx(ch.partner, ch.partner_ja)],
   ];
   return `<span class="avatars">` + slots.map(([side, av, nm]) => {
     if (!nm) return "";
@@ -394,13 +459,13 @@ function showSkillPop(btn) {
 
   const view = actor === PLAYER ? state.snapshot?.you : state.snapshot?.opponent;
   const ch = view?.character;
-  const owner = side === "mamodo" ? (ch?.name || ch?.name_ja) : (ch?.partner || ch?.partner_ja);
+  const owner = side === "mamodo" ? tx(ch?.name, ch?.name_ja) : tx(ch?.partner, ch?.partner_ja);
   const mine = (view?.skills || []).filter((sk) => sk.side === side);
 
   const body = mine.length
     ? mine.map((sk) => `<div class="sk">
-        <div class="sk-name">${esc(sk.name)}<span class="sk-ja">${esc(sk.name_ja)}</span></div>
-        <div class="sk-text">${esc(sk.text || "")}</div>
+        <div class="sk-name">${esc(tx(sk.name, sk.name_ja))}<span class="sk-ja">${esc(sk.name_ja)}</span></div>
+        <div class="sk-text">${esc(tx(sk.text, sk.text_ja))}</div>
         <div class="sk-ja-text">${esc(sk.text_ja)}</div>
       </div>`).join("")
     : `<div class="sk-none">這一側沒有掛能力</div>`;
@@ -623,7 +688,7 @@ const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => (
 function skillLabel(actor, nameJa) {
   const view = actor === PLAYER ? state.snapshot?.you : state.snapshot?.opponent;
   const hit = (view?.skills || []).find((sk) => sk.name_ja === nameJa);
-  return hit ? hit.name : nameJa;
+  return hit ? tx(hit.name, hit.name_ja) : nameJa;
 }
 const sideOf = (i) => (i === PLAYER ? "you" : "opp");
 
@@ -869,7 +934,7 @@ async function pick(pageIndex, page, pickedEl) {
     await playEvents(data.events);
     applySnapshot(data.snapshot);
   } catch (e) {
-    logLine("錯誤：" + e.message, "dmg");
+    logLine(errText(e), "dmg");
     if (state.snapshot) renderHand(state.snapshot);
   }
 }
@@ -888,9 +953,9 @@ function showCardDetail(c, note) {
     box.textContent = "";
     box.appendChild(wrap);
   });
-  $("detail-name").textContent = c.name || c.name_ja || c.number;
+  $("detail-name").textContent = tx(c.name, c.name_ja, c.number);
   const bits = [`${c.number}`, `攻 ${c.atk}`, (c.rarity || "").toUpperCase()];
-  if (c.attribute) bits.push(c.attribute);
+  if (c.attribute_ja) bits.push(tx(c.attribute, c.attribute_ja));
   if (c.color) bits.push(c.color === "red" ? "紅" : "藍");
   $("detail-meta").textContent = bits.join("　·　");
   $("detail-note").textContent = note || "";
@@ -956,16 +1021,17 @@ async function computeDeckStatus(value) {
   if (!value.startsWith("custom:")) {
     // 預設牌組：/api/meta 已經給了 hp，而且它們一定合法（伺服器載得起來才會列出來）
     const d = (META?.decks || []).find((x) => x.id === value);
-    return d ? { ok: true, errors: [], hp: d.hp } : { ok: false, errors: ["找不到這副牌組"], hp: null };
+    return d ? { ok: true, errors: [], hp: d.hp }
+             : { ok: false, errors: [localIssue("deck_missing")], hp: null };
   }
   const spec = customDecks()[value.slice(7)];
-  if (!spec) return { ok: false, errors: ["找不到這副牌組"], hp: null };
+  if (!spec) return { ok: false, errors: [localIssue("deck_missing")], hp: null };
 
   /* 有空格就先在本地回答。不是為了省一個請求——`/api/deck/validate` 的 pages 是
      list[list[str]]，null 會被 pydantic 擋成 422，那會變成「無法驗證」而不是
      「還有幾張沒放」，把真正的原因藏起來。編輯器的 runValidate() 也是這樣做的。 */
   const empty = spec.pages.flat().filter((x) => !x).length;
-  if (empty) return { ok: false, errors: [`還有 ${empty} 張沒放`], hp: null };
+  if (empty) return { ok: false, errors: [localIssue("pages_unfilled", { n: empty })], hp: null };
 
   try {
     const r = await api("/api/deck/validate", {
@@ -976,7 +1042,8 @@ async function computeDeckStatus(value) {
     });
     return { ok: !!r.ok, errors: r.errors || [], hp: r.hp };
   } catch (e) {
-    return { unknown: true, ok: null, errors: [e.message], hp: null };
+    return { unknown: true, ok: null,
+             errors: [e.issue || localIssue("unknown", { why: e.message })], hp: null };
   }
 }
 const charOf = (id) => (META?.characters || []).find((c) => c.id === id);
@@ -988,7 +1055,7 @@ function blankDraft(character) {
   const ch = charOf(character) || META.characters[0];
   return ensureSkills({
     id: "d" + Date.now().toString(36),
-    name: `我的${ch.name}`,
+    name: `我的${tx(ch.name, ch.name_ja)}`,
     character: ch.id,
     skills: [],
     pages: Array.from({ length: META.deck_pages }, () => [null, null]),
@@ -1044,8 +1111,8 @@ function renderSkillPickers() {
   const ch = charOf(draft.character);
   const box = $("bd-skills");
   box.innerHTML = "";
-  for (const [side, title] of [["mamodo", ch.name || ch.name_ja],
-                               ["partner", ch.partner || ch.partner_ja]]) {
+  for (const [side, title] of [["mamodo", tx(ch.name, ch.name_ja)],
+                               ["partner", tx(ch.partner, ch.partner_ja)]]) {
     const col = document.createElement("div");
     col.className = "bd-skillcol";
     const h = document.createElement("div");
@@ -1238,7 +1305,7 @@ function renderPicker() {
   let shown = 0;
   for (const c of Object.values(CARDS)) {
     if (c.side !== (k === 0 ? "L" : "R")) continue;
-    if (q && ![c.number, c.name, c.name_ja, c.effect, c.effect_ja]
+    if (q && ![c.number, tx(c.name, c.name_ja), c.name_ja, tx(c.effect, c.effect_ja), c.effect_ja]
         .some((t) => (t || "").toLowerCase().includes(q))) continue;
     const no = whyNot(c, index, k);
     if (onlyLegal && no) continue;
@@ -1305,13 +1372,13 @@ function runValidate() {
         $("bd-save").disabled = false;
       } else {
         msg.className = "bd-msg bad";
-        msg.textContent = r.errors.join("／");
+        msg.textContent = reasonsText(r.errors);
         $("bd-hp").textContent = "";
         $("bd-save").disabled = true;
       }
     } catch (e) {
       msg.className = "bd-msg bad";
-      msg.textContent = "檢查失敗：" + e.message;
+      msg.textContent = errText(e);
     }
   }, 180);
 }
@@ -1495,8 +1562,8 @@ function deckRow(e, chosen) {
   // 頭像：用既有的 avatarStyle() 自己組，不碰 avatarsHtml()——那支綁著對戰盤面索引。
   const av = document.createElement("span");
   av.className = "avatars";
-  for (const [a, nm] of [[e.ch?.avatar, e.ch?.name || e.ch?.name_ja],
-                         [e.ch?.partner_avatar, e.ch?.partner || e.ch?.partner_ja]]) {
+  for (const [a, nm] of [[e.ch?.avatar, tx(e.ch?.name, e.ch?.name_ja)],
+                         [e.ch?.partner_avatar, tx(e.ch?.partner, e.ch?.partner_ja)]]) {
     if (!nm) continue;
     const art = HAS_ART && a ? avatarStyle(a) : "";
     const b = document.createElement("span");
@@ -1527,7 +1594,7 @@ function deckRow(e, chosen) {
   }
   const meta = document.createElement("div");
   meta.className = "deck-meta";
-  const chname = e.ch ? (e.ch.name || e.ch.name_ja) : "（角色不存在）";
+  const chname = e.ch ? tx(e.ch.name, e.ch.name_ja) : "（角色不存在）";
   meta.innerHTML = `<span>${esc(chname)}</span><span>${e.pages} 對頁</span>`
     + `<span class="deck-status" data-status-for="${esc(e.value)}">…</span>`;
   main.appendChild(meta);
@@ -1554,7 +1621,7 @@ function deckSkillsEl(e) {
     line.appendChild(tag);
     const body = document.createElement("span");
     if (sk) {
-      body.innerHTML = `<b>${esc(sk.name)}</b>　${esc(sk.text || "")}`;
+      body.innerHTML = `<b>${esc(tx(sk.name, sk.name_ja))}</b>　${esc(tx(sk.text, sk.text_ja))}`;
     } else {
       body.textContent = "沒掛能力";
     }
@@ -1573,7 +1640,7 @@ function fillDeckStatus(value, row) {
     if (st.unknown) {
       cell.textContent = "無法驗證";
       cell.className = "deck-status warn";
-      cell.title = (st.errors || []).join("／");
+      cell.title = reasonsText(st.errors);
       return;
     }
     if (st.ok) {
@@ -1581,7 +1648,7 @@ function fillDeckStatus(value, row) {
       cell.className = "deck-status";
       cell.title = "";
     } else {
-      const why = (st.errors || []).join("／") || "不合法";
+      const why = reasonsText(st.errors) || I18n.t("reason.illegal");
       cell.textContent = "不合法：" + why;
       cell.className = "deck-status bad";
       cell.title = why;
@@ -1832,4 +1899,4 @@ document.addEventListener("keydown", (e) => {
   const cand = n >= 1 ? state.slotted[n - 1] : null;   // 數字鍵對應「視覺槽位」而非伺服器順序
   if (cand) pick(cand.index, cand.page, $("hand").querySelector(`.cand[data-slot="${n - 1}"]`));
 });
-loadMeta().catch((e) => { $("start-hint").textContent = "載入失敗：" + e.message; });
+loadMeta().catch((e) => { $("start-hint").textContent = errText(e); });

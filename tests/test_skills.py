@@ -455,7 +455,7 @@ def test_unimplemented_skill_is_rejected_by_deck_validation():
                          owner_ja="キャンチョメ", text_ja="未実装の能力",
                          unimplemented="測試用：引擎缺這個機制"),)
     errs = validate_deck(deck)
-    assert any("尚未實作" in e for e in errs), errs
+    assert any(e.code == "skill_unimplemented" for e in errs), errs
 
 
 def test_no_skill_in_the_data_is_unimplemented_any_more():
@@ -481,4 +481,6 @@ def test_deck_rejects_two_skills_on_the_same_side_or_a_foreign_skill():
     two = load_deck("gash")
     ch = two.character
     two.skills = (ch.find_skill("電撃少年"), ch.find_skill("熱きなにか"))
-    assert any("只能掛 1 個" in e for e in validate_deck(two))
+    errs = validate_deck(two)
+    assert any(e.code == "skill_side_too_many" and e.values["side"] == "mamodo"
+               for e in errs), errs

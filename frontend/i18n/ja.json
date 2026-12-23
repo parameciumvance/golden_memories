@@ -1,0 +1,62 @@
+{
+  "_note": "日本語インターフェース。カード名と効果文はここにない——それはゲームデータそのもの（data/cards.json の name_ja／effect_ja）。原作のスクリーンショットに実際に出ている語を優先する（design 決策 5）。",
+  "lang": {
+    "name": "日本語"
+  },
+  "start": {
+    "title": "金色のガッシュベル!! Golden Memories",
+    "lead": "デッキを選んで、最大10ラウンドのバトルに挑もう。",
+    "begin": "バトル開始",
+    "decks": "デッキ管理",
+    "noArt": "（カード画像が未導入のため、文字で表示します）"
+  },
+  "common": {
+    "cancel": "キャンセル",
+    "leave": "やめる",
+    "pages": "{n}見開き"
+  },
+  "battle": {
+    "roundHead": "ラウンド {round}",
+    "roundOf": "／全 {max}",
+    "roundLine": "── ラウンド {round}（{who}が先攻）",
+    "reveal": "両者オープン",
+    "leaveConfirm": "このバトルをやめますか？"
+  },
+  "side": {
+    "mamodo": "魔物",
+    "partner": "パートナー"
+  },
+  "reason": {
+    "deck_wrong_page_count": "デッキは{expected}見開き固定です（現在{actual}）",
+    "skill_not_on_character": "スキル「{skill}」は{character}のものではありません",
+    "skill_unimplemented": "スキル「{skill}」は未実装です（{why}）",
+    "skill_side_missing": "{side}側にスキルを1つ装備してください",
+    "skill_side_too_many": "{side}側のスキルは1つまでです（現在{actual}）",
+    "card_unimplemented": "{page}見開き目 {number} の効果は未実装です（{why}）",
+    "card_unimplemented_no_reason": "{page}見開き目 {number} の効果は未実装です",
+    "exclusive_card_without_character": "{page}見開き目 {number} は専用カードですが所属キャラが未設定です",
+    "exclusive_card_other_character": "{page}見開き目 {number} は{card_character}の専用カードです（このデッキは{deck_character}）",
+    "page_color_mismatch": "{page}見開き目の色が不一致：{left}({left_color}) + {right}({right_color})",
+    "page_side_wrong": "{page}見開き目の左右が逆です（左はLカード、右はRカード：左={left}, 右={right}）",
+    "page_lock_conflict": "{page}見開き目の左右で指定ラウンドが衝突：{left}={left_lock}、{right}={right_lock}",
+    "page_lock_wrong_slot": "{page}見開き目は指定 {lock} に反します：{expected_page}見開き目（ラウンド{expected_round}で引く位置）に置いてください（現在はラウンド{actual_round}：{left}/{right}）",
+    "card_not_found": "カード番号 {number} が見つかりません",
+    "character_not_found": "キャラクター {character} が見つかりません",
+    "spec_page_not_a_pair": "1見開きはカード2枚（左L・右R）です",
+    "deck_missing_character": "デッキ {deck} にキャラクターが未設定です",
+    "internal_error": "予期しないエラーが発生しました（{kind}）",
+    "deck_missing": "このデッキが見つかりません",
+    "pages_unfilled": "あと{n}枚たりません",
+    "unknown": "正当性を確認できませんでした（{why}）",
+    "illegal": "無効",
+    "match_not_found": "このバトルが見つかりません",
+    "match_over": "このバトルはすでに終了しています",
+    "already_picked": "このラウンドはすでに選択済みです",
+    "pass_not_allowed": "選べるメモリーがあるためパスできません",
+    "page_not_a_candidate": "{page}見開き目はこのラウンドの候補にありません",
+    "deck_not_found": "デッキ {deck} が見つかりません",
+    "deck_load_failed": "デッキの読み込みに失敗しました",
+    "deck_illegal": "デッキが無効です",
+    "card_art_missing": "カード画像が未導入です"
+  }
+}
