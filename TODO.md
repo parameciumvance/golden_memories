@@ -486,7 +486,9 @@ DSL、補行為測試——現行 20 張就是這樣做出來的。603 張是 30
 
 ## 4. 部署（刻意擱置）
 
-- `openspec` 任務 **9.3** 是唯一未完成項：設 git remote、合併 `add-battle-mvp → dev → main`、推首個 `v*` tag 觸發 CI、Cloudflare Tunnel + VPS 一次性設置。
+- **這是 `add-battle-mvp` 唯一沒做完就歸檔的一項**（原任務 9.3，2026-12-23 歸檔時使用者指示「先結掉」）：設 git remote、合併 `add-battle-mvp → dev → main`、推首個 `v*` tag 觸發 CI、Cloudflare Tunnel + VPS 一次性設置。
+- 需求本身沒有跟著進 archive：`deployment` capability 已合併進 `openspec/specs/deployment/spec.md`（4 條需求／5 個情境），容器化、單行程、版本回報、卡圖 volume、推 tag 自動更新都在裡面。歸檔掉的只是那個打勾框，
+  原任務敘述留在 `openspec/changes/archive/2026-12-23-add-battle-mvp/tasks.md`。
 - 使用者決定**先本機測試滿意再發佈**；在那之前不推送／不合併／不打 tag。
 - CI/CD、Dockerfile、compose 都已就緒並驗證過（commit `4e92344`）。
 
