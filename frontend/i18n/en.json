@@ -222,6 +222,7 @@
   "deck": {
     "option": "{name} ({ch} · {pages} pages · HP{hp})",
     "optionNoChar": "{name} ({pages} pages · HP{hp})",
+    "presetName": "{ch}'s Memories",
     "skillLine": "{name}: {text}",
     "custom": "{name} (custom · {ch} · {pages} pages)",
     "customHp": "{name} (custom · {ch} · {pages} pages · HP{hp})",
@@ -234,6 +235,7 @@
     "metaSep": " · ",
     "none": "(no card)",
     "noEffect": "(no effect)",
+    "setTail": "Fires [^.]*\\.$",
     "original": "Japanese: {text}",
     "rightClickHint": "Right-click for the full card and its effect"
   },

@@ -222,6 +222,7 @@
   "deck": {
     "option": "{name}（{ch}・{pages}頁 · HP{hp}）",
     "optionNoChar": "{name}（{pages}頁 · HP{hp}）",
+    "presetName": "{ch}的記憶",
     "skillLine": "{name}：{text}",
     "custom": "{name}（自訂 · {ch}・{pages}頁）",
     "customHp": "{name}（自訂 · {ch}・{pages}頁 · HP{hp}）",
@@ -234,6 +235,7 @@
     "metaSep": "　·　",
     "none": "（無卡）",
     "noEffect": "（無效果）",
+    "setTail": "[^。]*發動[。]?$",
     "original": "原文：{text}",
     "rightClickHint": "右鍵看完整卡圖與效果"
   },

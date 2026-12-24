@@ -205,7 +205,7 @@ function fillDeckSelects() {
       const o = document.createElement("option");
       o.value = d.id;
       const ch = d.character ? tx(d.character.name, d.character.name_ja) : "";
-      const vals = { name: d.name, ch, pages: d.pages, hp: d.hp };
+      const vals = { name: presetDeckName(d), ch, pages: d.pages, hp: d.hp };
       o.textContent = ch ? I18n.t("deck.option", vals) : I18n.t("deck.optionNoChar", vals);
       if (d.skills?.length) o.title = d.skills.map((sk) => I18n.t("deck.skillLine", {
         name: tx(sk.name, sk.name_ja), text: tx(sk.text, sk.text_ja),
@@ -398,9 +398,13 @@ function effectLines(c) {
   const text = tx(c.effect, c.effect_ja).trim();
   if (!text) return [];
   if (c.effect_icon !== "set") return [text];
-  // i18n-exempt: 這是在剖析卡片資料（中文與日文效果文的句尾），不是介面文字
-  const m = /^(.*?[。])\s*([^。]*(?:發動|発動)[。]?)$/.exec(text);
-  return m ? [m[1], m[2]] : [text];
+  // SET 卡的效果文是兩句：做什麼、什麼時候發動。切開的位置是語言相關的——日文與
+  // 中文的條件句以「発動／發動」收尾，英文的則以 Fires 起頭——所以切法本身是一條
+  // 文本（card.setTail），不是寫死在這裡的規則。寫死的那一版只認得中日文，英文會
+  // 整段擠成一行。
+  const m = new RegExp(I18n.t("card.setTail")).exec(text);
+  if (!m || !m.index) return [text];
+  return [text.slice(0, m.index).trim(), m[0].trim()];
 }
 
 function pageInner(page, opts) {
@@ -1724,10 +1728,19 @@ function closeDeckList() {
   fillDeckSelects();
 }
 
+/* 預設牌組的名字在資料裡只有日文（`ブラゴの記憶`），而它的形狀是固定的「某某の記憶」。
+   與其另存三份名字，不如拿角色譯名當場組出來：角色名三語都有，組出來的名字就自動
+   跟著卡片文本走，不會出現「Brago」配「ブラゴの記憶」那種半套。
+   自訂牌組不走這裡——那是玩家自己打的字，照原樣留著。 */
+function presetDeckName(d) {
+  const ch = d.character ? tx(d.character.name, d.character.name_ja) : "";
+  return ch ? I18n.t("deck.presetName", { ch }) : d.name;
+}
+
 /* 預設牌組與自訂牌組攤成同一種形狀。value 用牌組選單的值，和 deckStatus 的鍵一致。 */
 function allDeckEntries() {
   const presets = (META?.decks || []).map((d) => ({
-    value: d.id, id: d.id, preset: true, name: d.name,
+    value: d.id, id: d.id, preset: true, name: presetDeckName(d),
     ch: d.character, pages: d.pages, skills: d.skills || [],
   }));
   const mine = customDecks();
@@ -1971,7 +1984,8 @@ async function copyDeck(value, open, from) {
                skills: spec.skills || [], pages: spec.pages };
     } else {
       const d = await api("/api/deck/" + encodeURIComponent(value));
-      base = { name: d.name, character: d.character, skills: d.skills, pages: d.pages };
+      base = { name: presetDeckName(d), character: d.character,
+               skills: d.skills, pages: d.pages };
     }
     const copy = { id: newDeckId(0), name: I18n.t("decks.copySuffix", { name: base.name }),
                    character: base.character, skills: base.skills, pages: base.pages };

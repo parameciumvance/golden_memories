@@ -222,6 +222,7 @@
   "deck": {
     "option": "{name}（{ch}・{pages}見開き · HP{hp}）",
     "optionNoChar": "{name}（{pages}見開き · HP{hp}）",
+    "presetName": "{ch}の記憶",
     "skillLine": "{name}：{text}",
     "custom": "{name}（カスタム · {ch}・{pages}見開き）",
     "customHp": "{name}（カスタム · {ch}・{pages}見開き · HP{hp}）",
@@ -234,6 +235,7 @@
     "metaSep": "　·　",
     "none": "（カードなし）",
     "noEffect": "（効果なし）",
+    "setTail": "[^。]*発動[。]?$",
     "original": "原文：{text}",
     "rightClickHint": "右クリックでカード全体と効果を表示"
   },
