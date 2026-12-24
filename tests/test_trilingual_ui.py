@@ -1,8 +1,9 @@
-"""三語介面的瀏覽器驗收（add-trilingual-ui 任務 8.1、8.2）。
+"""三語介面的瀏覽器驗收（add-trilingual-ui 任務 8.1、8.2、8.4）。
 
-這支測試問兩件事：換語言會不會動到版面（8.1），換語言會不會動到對局（8.2）。
-兩件事都只有在真的瀏覽器裡才看得見，所以共用一條啟動流程（`tools/shot.py` 的
-`open_app`）——截圖工具量的是哪個畫面，這裡量的就是哪個畫面。
+這支測試問三件事：換語言會不會動到版面（8.1）、換語言會不會動到對局（8.2）、三條版面
+不變式在三種語言下打完一整場是不是都還成立（8.4）。三件事都只有在真的瀏覽器裡才看得
+見，所以共用一條啟動流程（`tools/shot.py` 的 `open_app`）——截圖工具量的是哪個畫面，
+這裡量的就是哪個畫面。
 
 跑不動瀏覽器的機器上整支略過；也掛了 `slow` 標記，開發中可用 `-m "not slow"` 跳過。
 
@@ -49,6 +50,24 @@ pytestmark = [
                        reason=f"需要 headless Chrome（見 tools/shot.py 開頭）{_why}"),
 ]
 
+# 每回合選牌之前的一張快照。卡號從 `.meta span:first-child` 讀——那是卡片元件自己印的
+# 編號，不受語言影響，正好當作「這張是哪一張」的身分證。
+OBSERVE = """
+(() => {
+  const nums = (el) => [...el.querySelectorAll(".meta span:first-child")]
+    .map((s) => s.textContent);
+  return JSON.stringify({
+    round: state.board ? state.board.round : 0,
+    opp: nums(document.getElementById("opp-page")),
+    you: nums(document.getElementById("you-page")),
+    cands: [...document.querySelectorAll("#hand .cand")]
+      .map((c) => ({ slot: Number(c.dataset.slot), nums: nums(c) })),
+    heights: Object.fromEntries(%s.map(
+      (id) => [id, document.getElementById(id).offsetHeight])),
+  });
+})()
+""" % json.dumps(list(REGIONS))
+
 
 async def _until(c, expr: str, what: str, timeout: float = 25) -> None:
     """輪詢到頁面上某件事成立為止。比睡固定秒數準，也比睡固定秒數快。"""
@@ -61,8 +80,11 @@ async def _until(c, expr: str, what: str, timeout: float = 25) -> None:
     raise AssertionError(f"等不到：{what}")
 
 
-async def _play(c, rounds: int) -> None:
-    """開一場、照固定順序選牌打完指定回合數。
+async def _play(c, rounds: int) -> list[dict]:
+    """開一場、照固定順序選牌打到指定回合數或終局，回傳每回合的觀測值。
+
+    觀測在**點選之前**取：那是玩家正在做決定的那一刻，也是三條不變式該成立的那一刻
+    （對頁還留著上一回合的、候選還在各自的槽位上、各區域高度還是釘死的）。
 
     每回合在演出**開始之後**才把 `state.skip` 打開——那正是「演出をスキップ」鈕做的事。
     時機是關鍵：`playEvents()` 一進來就先 `state.skip = false`，所以在點選之後立刻設是
@@ -71,12 +93,15 @@ async def _play(c, rounds: int) -> None:
     """
     await c.js("document.getElementById('start-btn').click(); 0")
     await _until(c, "!!document.querySelector('#hand .cand')", "第一回合的候選牌")
+    seen = []
     for _ in range(rounds):
-        picked = await c.js(
-            "(() => { const n = document.querySelectorAll('#hand .cand');"
-            " if (!n.length) return false; n[0].click(); return true; })()")
-        if not picked:
+        obs = json.loads(await c.js(OBSERVE))
+        if not obs["cands"]:
             break
+        slot = min(c_["slot"] for c_ in obs["cands"])
+        obs["picked"] = slot
+        seen.append(obs)
+        await c.js(f"document.querySelector('#hand .cand[data-slot=\"{slot}\"]').click(); 0")
         await _until(c, "state.playing ? (state.skip = true) : false", "演出開始")
         await _until(c, "!state.playing", "演出結束")
         await _until(c,
@@ -84,6 +109,7 @@ async def _play(c, rounds: int) -> None:
                      " || !document.getElementById('result').classList.contains('hidden')",
                      "下一回合的候選牌或結算畫面")
     await asyncio.sleep(0.25)                # 讓最後一次 render 落地
+    return seen
 
 
 def _measure(before_load: str = "") -> dict[str, dict[str, int]]:
@@ -175,7 +201,34 @@ async def _reload(c, lang: str) -> None:
     raise AssertionError(f"重載之後 {lang} 的頁面一直沒就緒")
 
 
-def test_switching_language_does_not_change_the_match():
+@pytest.fixture(scope="module")
+def three_matches():
+    """同種子、同牌組、同選牌序列，三種語言各打完一整場，回傳三份紀錄。
+
+    一場十二個對頁，打到候選發完為止。三場共用同一個瀏覽器 session（換語言靠重載），
+    因為啟動一次要十秒而重載只要一秒多。下面兩條測試問的是同一場對局的兩個面向——
+    結果一不一樣（8.2）、版面有沒有守住（8.4）——所以打一次就好。
+    """
+    snap = "JSON.stringify({board: state.board, entries: logEntries.map(" \
+           "(e) => [e.key, e.values ?? null, e.cls ?? null])})"
+
+    async def run():
+        out = {}
+        async with shot.open_app(seed=7) as c:
+            for lang in LANGS:
+                await _reload(c, lang)
+                out[lang] = {"lang": await c.js("I18n.lang()"),
+                             "rounds": await _play(c, 20)}
+                out[lang].update(json.loads(await c.js(snap)))
+        return out
+
+    try:
+        return asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+
+
+def test_switching_language_does_not_change_the_match(three_matches):
     """同種子、同牌組、同選牌序列在三種語言下 SHALL 得到完全相同的一場對局
     （`localization`〈切換語言不改變任何對局結果〉）。
 
@@ -188,24 +241,7 @@ def test_switching_language_does_not_change_the_match():
     （`logEntries` 存的是 `{key, values}`，成句是呈現時才做的）。文字本身當然不同，
     那正是重點。
     """
-    snap = "JSON.stringify({board: state.board, entries: logEntries.map(" \
-           "(e) => [e.key, e.values ?? null, e.cls ?? null])})"
-
-    async def run():
-        out = {}
-        async with shot.open_app(seed=7) as c:
-            for lang in LANGS:
-                await _reload(c, lang)
-                out[lang] = {"lang": await c.js("I18n.lang()")}
-                await _play(c, 10)
-                out[lang].update(json.loads(await c.js(snap)))
-        return out
-
-    try:
-        got = asyncio.run(run())
-    except shot.BrowserUnavailable as exc:
-        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
-
+    got = three_matches
     base = got[LANGS[0]]
     assert base["entries"], "第一場根本沒有戰鬥紀錄，這條測試什麼都沒比到"
     assert base["board"]["round"] > 1, "對局沒有真的打起來"
@@ -221,3 +257,58 @@ def test_switching_language_does_not_change_the_match():
             + next((f"#{i} {a} vs {b}" for i, (a, b) in
                     enumerate(zip(base["entries"], got[lang]["entries"])) if a != b),
                    f"長度 {len(base['entries'])} vs {len(got[lang]['entries'])}") + "）")
+
+
+def test_a_whole_match_keeps_the_three_layout_invariants(three_matches):
+    """一整場打完，三條版面不變式在三種語言下 SHALL 全部成立（`localization`）。
+
+    不變式是設計決策，不是實作細節，所以在三種語言下各驗一次：
+      ① 各區域固定高度——整場不隨回合變，也不隨語言變
+      ② 對頁保留到下次選牌——選牌當下，上一回合雙方打出的對頁還在桌上
+      ③ 候選補空位不往前遞補——沒被選走的候選留在原本的槽位，新牌補進空出來的那格
+
+    ① 上面那兩條測試已經在「切語言」這個情境下驗過了；這裡問的是另一件事：**同一種
+    語言打一整場**，高度會不會隨著回合數、紀錄行數、或某張特別長的卡而漂移。
+    """
+    got = three_matches
+    for lang in LANGS:
+        rounds = got[lang]["rounds"]
+        # 種子 7 這一場在第 8 回合分出勝負（`_play` 的回合上限是 20，所以這是真的打完了
+        # 而不是數到上限停手）。下限只是防「一回合都沒打成」——真正的回合數由引擎決定。
+        assert 5 <= len(rounds) < 20, f"{lang} 打了 {len(rounds)} 回合，這場不對勁"
+        assert len(rounds) == len(got[LANGS[0]]["rounds"]), (
+            f"{lang} 打了 {len(rounds)} 回合，{LANGS[0]} 打了 "
+            f"{len(got[LANGS[0]]['rounds'])} 回合")
+
+        # ① 整場高度不漂移
+        for region in REGIONS:
+            seen = {r["round"]: r["heights"][region] for r in rounds}
+            assert len(set(seen.values())) == 1, (
+                f"{lang} 的 #{region} 高度在一場之內就變了（回合→高度）：{seen}")
+
+        # ② 選牌當下，上一回合的對頁還在桌上
+        assert rounds[0]["opp"] == [] and rounds[0]["you"] == [], (
+            f"{lang} 第一回合選牌前桌上就有對頁了：{rounds[0]['opp']} / {rounds[0]['you']}")
+        for prev, cur in zip(rounds, rounds[1:]):
+            assert len(cur["opp"]) == 2, (
+                f"{lang} 第 {cur['round']} 回合選牌時對手的對頁不見了：{cur['opp']}")
+            kept = next(c["nums"] for c in prev["cands"] if c["slot"] == prev["picked"])
+            assert cur["you"] == kept, (
+                f"{lang} 第 {cur['round']} 回合選牌時，你上一回合打出的對頁不在桌上了："
+                f"桌上是 {cur['you']}，上一回合選的是 {kept}")
+
+        # ③ 沒被選走的候選留在原槽位，新牌補進空出來的那格
+        for prev, cur in zip(rounds, rounds[1:]):
+            before = {c["slot"]: c["nums"] for c in prev["cands"]}
+            after = {c["slot"]: c["nums"] for c in cur["cands"]}
+            for slot, nums in before.items():
+                if slot == prev["picked"]:
+                    continue
+                assert after.get(slot) == nums, (
+                    f"{lang} 第 {prev['round']} → {cur['round']} 回合之間，沒被選走的候選"
+                    f"換了位置：槽 {slot} 原本是 {nums}，現在是 {after.get(slot)}"
+                    f"（整列：{before} → {after}）")
+            refilled = after.get(prev["picked"])
+            assert refilled is None or refilled != before[prev["picked"]], (
+                f"{lang} 第 {cur['round']} 回合，被選走的槽 {prev['picked']} 還是原本那張"
+                f"{refilled}")
