@@ -144,20 +144,20 @@
     "effect": "SET: +50 attack next round. Fires when the attack damage you took is 15 or less."
   },
   "01-091L": {
-    "name": null,
-    "effect": null
+    "name": "Yopopo's Dance",
+    "effect": "Your attack becomes the same as the opponent's. During this round, your attack does not change."
   },
   "01-092R": {
-    "name": null,
-    "effect": null
+    "name": "Thank You, Yopopo",
+    "effect": "SET: ♡+20, +1 heart power. During the next round, +15 attack. Fires when you deal 40 or more attack damage."
   },
   "01-093L": {
-    "name": null,
-    "effect": null
+    "name": "My Son",
+    "effect": "[When your ♡ is 50 or less] Set both sides' heart power to 5."
   },
   "01-094R": {
-    "name": null,
-    "effect": null
+    "name": "A Grown-Up's Work",
+    "effect": "[Heart power 12 or more] During this round, the attack damage you take is capped at 40."
   },
   "01-088R": {
     "name": "Tia's Packed Lunch",
@@ -500,108 +500,108 @@
     "effect": "[When the attack damage you took last round was 5 or less] +10 attack."
   },
   "01-095L": {
-    "name": null,
-    "effect": null
+    "name": "Prime Yellowtail",
+    "effect": "[When your ♡ is 75 or less] ♡+2 for each Golden Memory built into your deck."
   },
   "01-096L": {
-    "name": null,
-    "effect": null
+    "name": "An Unchanging Heart",
+    "effect": "+1 heart power."
   },
   "01-097L": {
-    "name": null,
-    "effect": null
+    "name": "Kiyo the Demon",
+    "effect": "[Heart power 6 or more] 2 direct damage to the opponent for each heart power."
   },
   "01-098R": {
-    "name": null,
-    "effect": null
+    "name": "Come Forth, Lightning",
+    "effect": "[Heart power 8 or more] +20 attack in round 7."
   },
   "01-099L": {
-    "name": null,
-    "effect": null
+    "name": "A Conversation in a World Without Sound",
+    "effect": "[Heart power 8 or more] The opponent gets -2 attack for each of the opponent's heart power."
   },
   "01-100R": {
-    "name": null,
-    "effect": null
+    "name": "Charge with Everything",
+    "effect": "[Heart power 8 or more] Direct damage to the opponent equal to how much your attack exceeds theirs."
   },
   "01-101L": {
-    "name": null,
-    "effect": null
+    "name": "I Was Massaging It!!",
+    "effect": "♡+5. During the next round, you are lucky."
   },
   "01-102R": {
-    "name": null,
-    "effect": null
+    "name": "To That Passage",
+    "effect": "[Heart power 3 or more] Lucky: ♡+2 for each round up to and including this one. Unlucky: 8 direct damage to yourself."
   },
   "01-103L": {
-    "name": null,
-    "effect": null
+    "name": "A Grief-Stricken Plea",
+    "effect": "[When your ♡ is 50 or less] +25 attack."
   },
   "01-104R": {
-    "name": null,
-    "effect": null
+    "name": "This Is Enough",
+    "effect": "20 direct damage to yourself. +15 attack in round 6."
   },
   "01-105L": {
-    "name": null,
-    "effect": null
+    "name": "Sorry to Keep You Waiting",
+    "effect": "[When the attack damage you took last round was 5 or less] ♡+25."
   },
   "01-106R": {
-    "name": null,
-    "effect": null
+    "name": "Big Relief!",
+    "effect": "[Heart power 6 or more] +18 shield. During the next round, +7 attack."
   },
   "01-107R": {
-    "name": null,
-    "effect": null
+    "name": "Sports Bag",
+    "effect": "[When you go first] During this round, you take no direct damage of 40 or less."
   },
   "01-108R": {
-    "name": null,
-    "effect": null
+    "name": "Today Is a Happy Day",
+    "effect": "[Heart power 4 or more] +50% critical rate."
   },
   "01-109L": {
-    "name": null,
-    "effect": null
+    "name": "The Spell That Frees the Stone Tablet",
+    "effect": "Halve your ♡. +2 heart power."
   },
   "01-110R": {
-    "name": null,
-    "effect": null
+    "name": "Bite",
+    "effect": "[When you have more heart power than the opponent] During the next round, the opponent gets -7 attack and you get +7 attack."
   },
   "01-111L": {
-    "name": null,
-    "effect": null
+    "name": "The Rules of Battle",
+    "effect": "[Heart power 5 or more] During the next round, the opponent gets -10 attack."
   },
   "01-112R": {
-    "name": null,
-    "effect": null
+    "name": "The Next King",
+    "effect": "[When the opponent has a shield] The opponent's shield -15. +10 attack."
   },
   "01-113L": {
-    "name": null,
-    "effect": null
+    "name": "You Idiiiot!",
+    "effect": "[Heart power 4 or more] Lucky: ♡+20. Unlucky: 10 direct damage to yourself."
   },
   "01-114R": {
-    "name": null,
-    "effect": null
+    "name": "Waaaaah!",
+    "effect": "[Heart power 4 or more] Lucky: the opponent gets -15 attack. Unlucky: 8 direct damage to yourself."
   },
   "01-115L": {
-    "name": null,
-    "effect": null
+    "name": "Li-en's First Aid",
+    "effect": "[Heart power 5 or more] During the next round, +1 attack for every 3 attack."
   },
   "01-116R": {
-    "name": null,
-    "effect": null
+    "name": "The Mamodo Where Little Birds Rest",
+    "effect": "+1 shield for every 3 attack."
   },
   "01-117L": {
-    "name": null,
-    "effect": null
+    "name": "For This Day…",
+    "effect": "[When the attack damage you took last round was 10 or less] +20% critical rate."
   },
   "01-118R": {
-    "name": null,
-    "effect": null
+    "name": "I've Been Looking Forward to This!",
+    "effect": "[When you go first] During this round, you take no direct damage of 20 or less."
   },
   "01-119L": {
-    "name": null,
-    "effect": null
+    "name": "A Real Family",
+    "effect": "[When you go first] During this round, neither side's ♡ can be healed."
   },
   "01-120R": {
-    "name": null,
-    "effect": null
+    "name": "My Beloved Big Sister",
+    "effect": "[When your ♡ is 100 or less] ♡+2 for each heart power."
   },
   "01-121L": {
     "name": null,
@@ -896,6 +896,33 @@
     "それはどうかしら？": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
     "ティオの激励": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ティオ`→Tia。",
     "首絞めティオ": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ティオ`→Tia。",
-    "ティオのお弁当": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ティオ`→Tia。"
+    "ティオのお弁当": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ティオ`→Tia。",
+    "我が息子": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "一人前の仕事": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "変わらない心": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "いでよ電撃": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "音のない世界の会話": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "渾身の突撃": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "もんでました！！": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "あの通路まで": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "悲痛な訴え": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "これでいい": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "待たせてゴメンネ": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "スポーツバッグ": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "今日はハッピーデー": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "石版解放の呪文": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "噛みつき": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "戦いのルール": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "次の王": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "バカーー！": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "うわーーん！": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "小鳥の安らぐ魔物": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "今日のために…": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "楽しみにしてたのよ！": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "本当の家族": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "大好きなおねーちゃん": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "ありがとうヨポポ": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ヨポポ`→Yopopo。",
+    "鬼の清麿": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `高嶺清麿`→Kiyo Takamine 的名。",
+    "リィエンの手当て": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `リィエン`→Li-en。"
   }
 }

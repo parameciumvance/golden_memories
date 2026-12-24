@@ -63,7 +63,8 @@
   - `一緒に戦ってくれるかい` 在姊妹專案是 `一緒に戦ってくれるかい？`（多一個問號），不算直接命中，沿用其譯名並在 `_coined` 記明。
 - [x] 7.5 第 3 批 30 張（`01-061L`–`01-090R`），同上。命中姊妹專案 11 張。
   - 本批新定的句型：`【前のラウンドに受けた攻撃ダメージがN以下のとき】` → `[When the attack damage you took last round was N or less]`；`このラウンド中、N以下の直接ダメージを受けない` → `During this round, you take no direct damage of N or less`；`1ラウンド経過すると発動` → `Fires once one round has passed`；`会心率+30%` → `+30% critical rate`（與 `frontend/i18n/en.json` 的 `log.critZeroed` 同詞）。
-- [ ] 7.6 第 4 批 30 張，同上
+- [x] 7.6 第 4 批 30 張（`01-091L`–`01-120R`），同上。命中姊妹專案 3 張（這一段大多是通用卡，情境卡名居多）。
+  - 本批新定的句型：`【先攻のとき】` → `[When you go first]`、`【相手に盾があるとき】` → `[When the opponent has a shield]`、`【♡N以下のとき】` → `[When your ♡ is N or less]`、`受ける攻撃ダメージは最大Nになる` → `the attack damage you take is capped at N`、`お互いの♡は回復しない` → `neither side's ♡ can be healed`、`編成された金色メモリー1枚につき` → `for each Golden Memory built into your deck`。
 - [ ] 7.7 第 5 批 30 張，同上
 - [ ] 7.8 第 6 批 30 張（累計 180 張），同上
 - [ ] 7.9 全檔一致性檢查：同一個 `name_ja` 只有一種英文名、咒語名與角色名與既有來源一致、另訂者皆有標示，以 `tests/` 的一致性測試驗證（`card-content`〈譯名一致〉）
