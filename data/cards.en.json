@@ -164,8 +164,8 @@
     "effect": "[When the attack damage you took last round was 10 or less] ♡+15."
   },
   "01-137R": {
-    "name": null,
-    "effect": null
+    "name": "Juron",
+    "effect": "-1 heart power. The opponent gets -10 attack."
   },
   "01-178R": {
     "name": null,
@@ -180,8 +180,8 @@
     "effect": null
   },
   "01-140L": {
-    "name": null,
-    "effect": null
+    "name": "Suzy Mizuno",
+    "effect": "+1 heart power. The opponent gets +2 heart power."
   },
   "01-003L": {
     "name": "Something Welling Up",
@@ -604,116 +604,116 @@
     "effect": "[When your ♡ is 100 or less] ♡+2 for each heart power."
   },
   "01-121L": {
-    "name": null,
-    "effect": null
+    "name": "I Hate You",
+    "effect": "Both sides get -1 heart power."
   },
   "01-122R": {
-    "name": null,
-    "effect": null
+    "name": "For Djem's Sake",
+    "effect": "[When you go first] During this round, the opponent gets -2 heart power."
   },
   "01-123L": {
-    "name": null,
-    "effect": null
+    "name": "Dareido",
+    "effect": "10 direct damage to yourself. The opponent gets -1 heart power."
   },
   "01-124R": {
-    "name": null,
-    "effect": null
+    "name": "Poreido",
+    "effect": "SET: the opponent gets -2 heart power. Fires once three rounds have passed."
   },
   "01-125R": {
-    "name": null,
-    "effect": null
+    "name": "Dogurak",
+    "effect": "SET: 15 direct damage to the opponent. Fires when you deal 30 or more attack damage to the opponent."
   },
   "01-126L": {
-    "name": null,
-    "effect": null
+    "name": "Oru Dogurak",
+    "effect": "No effect."
   },
   "01-127L": {
-    "name": null,
-    "effect": null
+    "name": "A Tool That Grants Wishes",
+    "effect": "[When the opponent's heart power is 10 or more] The opponent gets -3 heart power."
   },
   "01-128R": {
-    "name": null,
-    "effect": null
+    "name": "Gikor",
+    "effect": "Set the opponent's evasion rate to 0."
   },
   "01-129L": {
-    "name": null,
-    "effect": null
+    "name": "Grandsen",
+    "effect": "Direct damage to the opponent equal to how much your attack exceeds theirs."
   },
   "01-130R": {
-    "name": null,
-    "effect": null
+    "name": "Groundbai",
+    "effect": "[When the opponent's shield is 60 or more] 30 direct damage to the opponent."
   },
   "01-131L": {
-    "name": null,
-    "effect": null
+    "name": "Zeberu",
+    "effect": "[When the opponent's shield is 30 or more] 20 direct damage to the opponent."
   },
   "01-132R": {
-    "name": null,
-    "effect": null
+    "name": "Zeberusen",
+    "effect": "During this round, the attack damage you take is capped at 100."
   },
   "01-133L": {
-    "name": null,
-    "effect": null
+    "name": "Kory",
+    "effect": "[When you have a SET] Destroy both sides' SETs. ♡+10."
   },
   "01-134R": {
-    "name": null,
-    "effect": null
+    "name": "Nana Baba",
+    "effect": "[When your ♡ is 100 or less] Both sides get ♡+25."
   },
   "01-135L": {
-    "name": null,
-    "effect": null
+    "name": "Hana Takamine",
+    "effect": "[Heart power 3 or more] ♡+7."
   },
   "01-136R": {
-    "name": null,
-    "effect": null
+    "name": "Seitaro Takamine",
+    "effect": "[Heart power 3 or more] +8 shield."
   },
   "01-138L": {
-    "name": null,
-    "effect": null
+    "name": "Raja Jugaro",
+    "effect": "No effect."
   },
   "01-139R": {
-    "name": null,
-    "effect": null
+    "name": "Volunlun",
+    "effect": "SET: at the start of the next round, the turn order does not swap. Fires when you deal 25 or more attack damage."
   },
   "01-141L": {
-    "name": null,
-    "effect": null
+    "name": "Naomi's Rescue",
+    "effect": "[When your ♡ is 100 or less] +20 shield."
   },
   "01-142L": {
-    "name": null,
-    "effect": null
+    "name": "Hiroshi Yamanaka",
+    "effect": "[When you go first] +8 attack."
   },
   "01-143R": {
-    "name": null,
-    "effect": null
+    "name": "Mamoru Iwashima",
+    "effect": "[When you go second] +13 shield."
   },
   "01-144R": {
-    "name": null,
-    "effect": null
+    "name": "Yellowtail",
+    "effect": "[When you go first] During this round, the opponent's heart power is capped at 15."
   },
   "01-145R": {
-    "name": null,
-    "effect": null
+    "name": "Tsuyoshi Kanayama",
+    "effect": "10 direct damage to yourself. Destroy the opponent's SET."
   },
   "01-146R": {
-    "name": null,
-    "effect": null
+    "name": "Gigano Garanzu",
+    "effect": "[When the opponent has a shield] 20 direct damage to the opponent."
   },
   "01-147L": {
-    "name": null,
-    "effect": null
+    "name": "Fureido",
+    "effect": "[When you go first] 5 direct damage to the opponent. During this round, the opponent cannot heal ♡."
   },
   "01-148L": {
-    "name": null,
-    "effect": null
+    "name": "Ivy Kinoyama",
+    "effect": "[Heart power 10 or more] +2 heart power."
   },
   "01-149L": {
-    "name": null,
-    "effect": null
+    "name": "Rushka",
+    "effect": "[When your ♡ is 50 or less] +3 heart power."
   },
   "01-150R": {
-    "name": null,
-    "effect": null
+    "name": "Volcan's Grave",
+    "effect": "SET: 20 direct damage to the opponent. Fires when the opponent uses a Combat page."
   },
   "01-151R": {
     "name": null,
@@ -824,7 +824,6 @@
     "effect": null
   },
   "_coined": {
-    "水野スズメ": "姊妹專案卡表查無。英文版漫畫寫 Suzy Mizuno，沿用之，但不是以卡號對照查到的。",
     "重力": "屬性名：姊妹專案把 `重力` 寫成 Down Force，那是另一款作品的卡面副標，不是屬性名；這裡取 Gravity。",
     "守護": "屬性名：姊妹專案的 attr 欄是卡面副標而非屬性，查無對應，另訂。",
     "植物": "屬性名：姊妹專案的 attr 欄是卡面副標而非屬性，查無對應，另訂。",
@@ -923,6 +922,16 @@
     "大好きなおねーちゃん": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
     "ありがとうヨポポ": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ヨポポ`→Yopopo。",
     "鬼の清麿": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `高嶺清麿`→Kiyo Takamine 的名。",
-    "リィエンの手当て": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `リィエン`→Li-en。"
+    "リィエンの手当て": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `リィエン`→Li-en。",
+    "大嫌い": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "夢を叶える道具": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "山中浩": "卡名：姊妹專案卡表查無，另訂；照一般羅馬字轉寫為 Hiroshi Yamanaka。",
+    "岩島守": "卡名：姊妹專案卡表查無，另訂；照一般羅馬字轉寫為 Mamoru Iwashima。",
+    "金山剛": "卡名：姊妹專案卡表查無全名，另訂為 Tsuyoshi Kanayama。該專案另有一張 `金山`→Kane，那是另一張卡的姓氏處理，本檔其餘日本人名一律直接轉寫，故不跟。",
+    "ジェムのため": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ジェム`→Djem。",
+    "ナオミちゃんの救い": "卡名：姊妹專案卡表查無，另訂；該專案有同角色的 `ナオミちゃんの助け`→Naomi's Help，本卡是「救い」不是「助け」，故另譯 Naomi's Rescue。",
+    "バルカンのはか": "卡名：姊妹專案卡表查無，另訂；`バルカン` 用其 `バルカン３００`→Volcan 300 的 Volcan。",
+    "高嶺華": "卡名：姊妹專案寫 `Mrs. Takamine (Hana Takamine)`，那是帶稱謂的注記寫法，當卡名太長；只取其中的人名 Hana Takamine。",
+    "高嶺清太郎": "卡名：姊妹專案寫 `Mr. Takamine (Seitaro Takamine)`，同上，只取人名 Seitaro Takamine。"
   }
 }

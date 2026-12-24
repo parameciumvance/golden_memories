@@ -65,7 +65,9 @@
   - 本批新定的句型：`【前のラウンドに受けた攻撃ダメージがN以下のとき】` → `[When the attack damage you took last round was N or less]`；`このラウンド中、N以下の直接ダメージを受けない` → `During this round, you take no direct damage of N or less`；`1ラウンド経過すると発動` → `Fires once one round has passed`；`会心率+30%` → `+30% critical rate`（與 `frontend/i18n/en.json` 的 `log.critZeroed` 同詞）。
 - [x] 7.6 第 4 批 30 張（`01-091L`–`01-120R`），同上。命中姊妹專案 3 張（這一段大多是通用卡，情境卡名居多）。
   - 本批新定的句型：`【先攻のとき】` → `[When you go first]`、`【相手に盾があるとき】` → `[When the opponent has a shield]`、`【♡N以下のとき】` → `[When your ♡ is N or less]`、`受ける攻撃ダメージは最大Nになる` → `the attack damage you take is capped at N`、`お互いの♡は回復しない` → `neither side's ♡ can be healed`、`編成された金色メモリー1枚につき` → `for each Golden Memory built into your deck`。
-- [ ] 7.7 第 5 批 30 張，同上
+- [x] 7.7 第 5 批 30 張（`01-121L`–`01-150R`），同上。命中姊妹專案 18 張（咒語與人物卡集中在這一段）。
+  - 順手更正 7.2 的一筆：`水野スズメ` 本來標成另訂，其實姊妹專案有這個人，寫作漢字 `水野鈴芽`→Suzy Mizuno。查無的原因是我用片假名去比對。已從 `_coined` 移除——12 位角色名全部查得到，沒有一位是編的。
+  - 本批新定的句型：`【後攻のとき】` → `[When you go second]`、`【相手の盾がN以上のとき】` → `[When the opponent's shield is N or more]`、`相手の心の最大値はNになる` → `the opponent's heart power is capped at N`（同 `log.heartCap`）、`先攻後攻は入れ替わらない` → `the turn order does not swap`（同 `log.keepTurnOrder`）、`相手の回避率を0にする` → `Set the opponent's evasion rate to 0`（同 `log.evasionZeroed`）、`Nラウンド経過したとき発動` → `Fires once N rounds have passed`。
 - [ ] 7.8 第 6 批 30 張（累計 180 張），同上
 - [ ] 7.9 全檔一致性檢查：同一個 `name_ja` 只有一種英文名、咒語名與角色名與既有來源一致、另訂者皆有標示，以 `tests/` 的一致性測試驗證（`card-content`〈譯名一致〉）
 - [ ] 7.11 `effectLines()` 以句尾的「發動／発動」把 SET 卡的效果切成兩行，英文卡表建立後這個切法對英文不成立（整段擠成一行）。補上英文的切法或改由資料標示，以三語各看一張 SET 卡驗證
