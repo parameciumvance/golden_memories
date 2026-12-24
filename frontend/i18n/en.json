@@ -9,7 +9,8 @@
     "remake": "remake"
   },
   "nav": {
-    "home": "Back to start"
+    "home": "Back to start",
+    "language": "Language"
   },
   "start": {
     "title": "Golden Memories Battle",

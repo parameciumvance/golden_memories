@@ -83,6 +83,7 @@ async function loadCatalogues() {
   }));
   I18n.setLang(chooseLanguage(langs));
   applyStaticText();
+  renderLangPick();
 }
 
 /* 選語言：記住的選擇 → 瀏覽器語言 → 伺服器給的預設。 */
@@ -99,6 +100,54 @@ function chooseLanguage(langs) {
 
 const LANG_KEY = "golden.lang.v1";
 
+/* 語言切換入口。選項照 /api/meta 的 languages 生，當前語言標在按鈕上
+   （battle-ui〈語言切換入口〉）。前端不自己寫死一份語言清單——寫兩處必然漂移。 */
+function renderLangPick() {
+  const box = $("langpick");
+  box.innerHTML = "";
+  for (const l of META?.languages || []) {
+    const on = l.code === I18n.lang();
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "lang" + (on ? " on" : "");
+    b.lang = l.code;              // 語言名用該語言自己的字型排
+    b.textContent = l.name;
+    if (on) b.setAttribute("aria-current", "true");
+    else b.onclick = () => switchLang(l.code);
+    box.appendChild(b);
+  }
+}
+
+/* 換語言只換字。對局狀態一律在伺服器，這裡一步都不碰它——
+ * 連一次請求都不發（localization〈切換語言不改變任何對局結果〉）。
+ *
+ * 重畫的是「目前看得到的東西」：已寫出的紀錄整段重新成句（事件存著，見 logLine），
+ * 開著的畫面重跑自己的渲染函式。演出進行中不動盤面——那是一半的狀態，
+ * 接下來的事件本來就會把它畫完；硬套快照反而會把演出跳掉。 */
+function switchLang(code) {
+  if (!code || code === I18n.lang()) return;
+  localStorage.setItem(LANG_KEY, code);
+  I18n.setLang(code);
+  applyStaticText();
+  renderLangPick();
+  $("start-hint").textContent = HAS_ART ? "" : I18n.t("start.noArt");
+  fillDeckSelects();
+  renderLog();
+  if (!$("decks").classList.contains("hidden")) renderDeckList();
+  if (!$("builder").classList.contains("hidden")) renderBuilder();
+  if (!$("picker").classList.contains("hidden") && pickFor) {
+    openPicker(pickFor.index, pickFor.k);
+  }
+  hideSkillPop();
+  hideCardDetail();
+  if (state.board) {
+    renderBars();
+    $("roundinfo").innerHTML = roundInfoHtml(state.board.round,
+                                             state.snapshot?.max_rounds ?? 10);
+  }
+  if (state.snapshot && !state.playing) applySnapshot(state.snapshot);
+}
+
 /* 把 index.html 裡標了鍵的靜態文字填上當前語言。
  *
  * 鍵寫在 HTML 而不是在這裡逐個 `$("x").textContent = t(...)`：那些字本來就長在版面上，
@@ -112,6 +161,9 @@ function applyStaticText(root = document) {
   for (const el of root.querySelectorAll("[data-t]")) el.textContent = I18n.t(el.dataset.t);
   for (const el of root.querySelectorAll("[data-t-title]")) el.title = I18n.t(el.dataset.tTitle);
   for (const el of root.querySelectorAll("[data-t-ph]")) el.placeholder = I18n.t(el.dataset.tPh);
+  for (const el of root.querySelectorAll("[data-t-aria]")) {
+    el.setAttribute("aria-label", I18n.t(el.dataset.tAria));
+  }
   // <html lang> 影響中日文的字型挑選，所以它的值也是每種語言各一份（zh-TW 的頁面標 zh-Hant）
   document.documentElement.lang = I18n.t("lang.html");
 }
@@ -725,7 +777,6 @@ function setHandBusy(text, pickedEl) {
 
 // ---------- 事件演出 ----------
 
-const who = sideName;
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => (
   { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -757,8 +808,33 @@ function logLineEl(e) {
   if (e.head) line.classList.add("rhead");
   if (e.cls) line.classList.add(e.cls);
   // 缺模板時 t() 回傳 ⟦key⟧——紀錄少一行、或多一行空白，都比看得見的怪字難查（決策 8）
-  line.textContent = I18n.t(e.key, e.values);
+  line.textContent = I18n.t(e.key, resolveValues(e.values));
   return line;
+}
+
+/* 具名值裡也有要翻的東西（是誰、哪種封鎖、能力叫什麼），所以存的是「指向什麼」
+ * 而不是「寫成什麼」。
+ *
+ * 存成字串會過一次就定型：模板在換語言時換掉了，值卻還是當初那個語言——
+ * 英文介面照樣讀到「你 受到直接傷害 5」裡的那個「你」。所以這裡一律存標記，
+ * 到 logLineEl 要畫出來時才解開。 */
+const ofSide = (i) => ({ $: "side", i });
+const ofBlock = (what) => ({ $: "block", what });
+const ofLuck = (lucky) => ({ $: "luck", lucky });
+const ofSkill = (actor, nameJa) => ({ $: "skill", actor, nameJa });
+
+function resolveValues(values) {
+  if (!values) return values;
+  const out = {};
+  for (const [k, v] of Object.entries(values)) {
+    if (!v || typeof v !== "object" || !v.$) { out[k] = v; continue; }
+    if (v.$ === "side") out[k] = sideName(v.i);
+    else if (v.$ === "block") out[k] = blockText(v.what);
+    else if (v.$ === "luck") out[k] = v.lucky ? I18n.t("log.lucky") : I18n.t("log.unlucky");
+    else if (v.$ === "skill") out[k] = skillLabel(v.actor, v.nameJa);
+    else out[k] = v;
+  }
+  return out;
 }
 
 /* 換語言時整段重新成句。條目與順序不動，只有字換掉。 */
@@ -796,7 +872,7 @@ async function step(ev) {
       $("roundinfo").innerHTML = roundInfoHtml(ev.round, state.snapshot?.max_rounds ?? 10);
       state.atkFrozen = true;               // 到 reveal 為止，事件帶的 atks 都是歸零後的值
       updateBoard(ev);                      // 不清場：上一回合的對頁留到玩家選牌時才換掉
-      logLine("log.round", { round: ev.round, who: who(ev.first) }, null, true);
+      logLine("log.round", { round: ev.round, who: ofSide(ev.first) }, null, true);
       await d(420);
       break;
     case "reveal": {
@@ -827,7 +903,8 @@ async function step(ev) {
       updateBoard(ev);
       const label = skillLabel(ev.actor, ev.skill);
       toast(I18n.t("toast.skill", { label }), "fx");
-      logLine("log.skill", { who: who(ev.actor), label }, "skill");
+      logLine("log.skill", { who: ofSide(ev.actor), label: ofSkill(ev.actor, ev.skill) },
+              "skill");
       await d(ev.timing === "battleStart" ? 320 : 460);
       hideToast();
       break;
@@ -848,7 +925,7 @@ async function step(ev) {
       toast(ev.lucky ? I18n.t("toast.lucky") : I18n.t("toast.unlucky"),
             ev.lucky ? "lucky" : "unlucky");
       {
-        const result = ev.lucky ? I18n.t("log.lucky") : I18n.t("log.unlucky");
+        const result = ofLuck(ev.lucky);
         if (ev.forced) logLine("log.luckForced", { result });
         else logLine("log.luck", { result });
       }
@@ -862,19 +939,19 @@ async function step(ev) {
       if (ev.evaded) {
         floatOn(sideOf(def), I18n.t("float.evade"), "evade");
         logLine("log.evaded",
-                { who: who(def), attacker: who(ev.attacker), atk: ev.atk }, "evade");
+                { who: ofSide(def), attacker: ofSide(ev.attacker), atk: ev.atk }, "evade");
         await d(520);
         break;
       }
       if (ev.crit) {
         toast(I18n.t("toast.crit"), "crit");
-        logLine("log.crit", { who: who(ev.attacker), atk: ev.atk }, "crit");
+        logLine("log.crit", { who: ofSide(ev.attacker), atk: ev.atk }, "crit");
         await d(420);
         hideToast();
       }
       if (ev.damage > 0) { floatOn(sideOf(def), `-${ev.damage}`, ev.crit ? "dmg crit" : "dmg"); hit(sideOf(def)); }
       {
-        const v = { who: who(ev.attacker), atk: ev.atk,
+        const v = { who: ofSide(ev.attacker), atk: ev.atk,
                     shield: ev.shield, damage: ev.damage };
         if (ev.shield) logLine("log.attackShield", v, "dmg");
         else logLine("log.attack", v, "dmg");
@@ -886,17 +963,17 @@ async function step(ev) {
       updateBoard(ev);
       floatOn(sideOf(ev.target), `-${ev.value}`, "dmg direct");
       hit(sideOf(ev.target));
-      logLine("log.directDamage", { who: who(ev.target), value: ev.value }, "dmg");
+      logLine("log.directDamage", { who: ofSide(ev.target), value: ev.value }, "dmg");
       await d(500);
       break;
     case "direct_immune":
-      logLine("log.directImmune", { who: who(ev.target), value: ev.value });
+      logLine("log.directImmune", { who: ofSide(ev.target), value: ev.value });
       await d(260);
       break;
     case "heal":
       updateBoard(ev);
       floatOn(sideOf(ev.target), `+${ev.value}`, "heal");
-      logLine("log.heal", { who: who(ev.target), value: ev.value }, "heal");
+      logLine("log.heal", { who: ofSide(ev.target), value: ev.value }, "heal");
       await d(420);
       break;
     case "set_fired":
@@ -910,44 +987,45 @@ async function step(ev) {
     /* 「這回合不准做某事」的封鎖與它擋下來的事（見 design 決策 18）。
        擋下來的事一定要說出來——不然畫面上只會看到「回血卡打了但血沒加」。 */
     case "blocked":
-      logLine("log.blocked", { who: who(ev.target), what: blockText(ev.what) }, "block");
+      logLine("log.blocked", { who: ofSide(ev.target), what: ofBlock(ev.what) }, "block");
       await d(300);
       break;
     case "heal_blocked":
       floatOn(sideOf(ev.target), "✕", "block");
-      logLine("log.healBlocked", { who: who(ev.target), value: ev.value }, "block");
+      logLine("log.healBlocked", { who: ofSide(ev.target), value: ev.value }, "block");
       await d(380);
       break;
     case "heart_down_blocked":
-      logLine("log.heartDownBlocked", { who: who(ev.target) }, "block");
+      logLine("log.heartDownBlocked", { who: ofSide(ev.target) }, "block");
       await d(300);
       break;
     case "atk_down_blocked":
-      logLine("log.atkDownBlocked", { who: who(ev.target) }, "block");
+      logLine("log.atkDownBlocked", { who: ofSide(ev.target) }, "block");
       await d(300);
       break;
     case "atk_change_blocked":
-      logLine("log.atkChangeBlocked", { who: who(ev.target) }, "block");
+      logLine("log.atkChangeBlocked", { who: ofSide(ev.target) }, "block");
       await d(300);
       break;
     case "heart_cap":
       updateBoard(ev);
-      logLine("log.heartCap", { who: who(ev.target), cap: ev.cap }, "block");
+      logLine("log.heartCap", { who: ofSide(ev.target), cap: ev.cap }, "block");
       await d(360);
       break;
     case "hp_scaled":
       updateBoard(ev);
       floatOn(sideOf(ev.target), "÷2", "dmg direct");
       hit(sideOf(ev.target));
-      logLine("log.hpScaled", { who: who(ev.target), hp: ev.hp }, "dmg");
+      logLine("log.hpScaled", { who: ofSide(ev.target), hp: ev.hp }, "dmg");
       await d(520);
       break;
     case "set_destroyed":
       updateBoard(ev);
       if (ev.source) {
-        logLine("log.setDestroyedSource", { who: who(ev.target), source: ev.source }, "set");
+        logLine("log.setDestroyedSource",
+                { who: ofSide(ev.target), source: ev.source }, "set");
       } else {
-        logLine("log.setDestroyed", { who: who(ev.target) }, "set");
+        logLine("log.setDestroyed", { who: ofSide(ev.target) }, "set");
       }
       await d(480);
       break;
@@ -962,17 +1040,17 @@ async function step(ev) {
       break;
     /* 会心／回避被壓成 0（01-178R、01-128R）。這兩個先前沒人接，打出去畫面上毫無反應。 */
     case "crit_zeroed":
-      logLine("log.critZeroed", { who: who(ev.target) }, "block");
+      logLine("log.critZeroed", { who: ofSide(ev.target) }, "block");
       await d(320);
       break;
     case "evasion_zeroed":
-      logLine("log.evasionZeroed", { who: who(ev.target) }, "block");
+      logLine("log.evasionZeroed", { who: ofSide(ev.target) }, "block");
       await d(320);
       break;
     /* 「ラウンドNの攻+X」排到了已經過去的回合（見 design 決策 17）。
        靜默吃掉會讓人以為生效了，所以這裡照樣留一行。 */
     case "schedule_missed":
-      logLine("log.scheduleMissed", { who: who(ev.actor), round: ev.round_wanted });
+      logLine("log.scheduleMissed", { who: ofSide(ev.actor), round: ev.round_wanted });
       await d(300);
       break;
     case "game_over":

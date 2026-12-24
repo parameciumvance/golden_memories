@@ -193,7 +193,7 @@ def _used_keys() -> set[str]:
         # 版面上的靜態文字把鍵寫在 HTML 標籤上（data-t／data-t-title／data-t-ph，
         # 見 app.js 的 applyStaticText），這些也是「程式用到的鍵」——不一起掃的話，
         # 缺鍵檢查會對整個版面視而不見，而那正是介面文字最多的地方。
-        keys |= set(re.findall(r'\bdata-t(?:-title|-ph)?="([a-zA-Z0-9_.]+)"', text))
+        keys |= set(re.findall(r'\bdata-t(?:-title|-ph|-aria)?="([a-zA-Z0-9_.]+)"', text))
     return keys
 
 

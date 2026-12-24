@@ -29,6 +29,21 @@ body {
 .brand { font-weight: 800; letter-spacing: .5px; color: var(--gold); }
 .brand small { color: var(--gold2); font-weight: 600; }
 .version { font-size: 12px; color: #8a7a55; }
+/* 語言切換與版本號同一組，靠右。#topbar 是 space-between，
+   包成一個才不會讓第三個子元素把版本號推到中間去。 */
+.topright { display: flex; align-items: center; gap: 12px; }
+.langpick { display: inline-flex; gap: 4px; }
+/* 高度刻意不超過品牌字（頂列是固定高度的區域之一，見 design 決策 7）：
+   14px 行高 + 上下各 1px padding + 1px 邊框 = 18px，低於品牌字那一行，頂列高度不變。 */
+.langpick .lang {
+  font: inherit; font-size: 12px; line-height: 14px; padding: 1px 7px;
+  background: none; color: #8a7a55; border: 1px solid #3a2f1c;
+  border-radius: 6px; cursor: pointer;
+}
+.langpick .lang:hover { color: var(--gold2); border-color: var(--gold2); }
+.langpick .lang.on {
+  color: var(--gold); border-color: var(--gold2); background: #1a1409; cursor: default;
+}
 
 .screen { max-width: 920px; margin: 0 auto; padding: 18px; }
 .hidden { display: none !important; }

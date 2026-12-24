@@ -15,7 +15,12 @@
       <button type="button" class="danger" id="brand-yes" data-t="common.leave"></button>
       <button type="button" class="ghost" id="brand-no" data-t="common.cancel"></button>
     </span>
-    <span id="version" class="version"></span>
+    <span class="topright">
+      <!-- 語言切換。放頂列是因為頂列在四個畫面都在，一個入口就到得了每一個。
+           按鈕由 /api/meta 的 languages 生出來：新增一種語言只要多一份文本目錄。 -->
+      <span class="langpick" id="langpick" role="group" data-t-aria="nav.language"></span>
+      <span id="version" class="version"></span>
+    </span>
   </header>
 
   <!-- 開始畫面 -->
