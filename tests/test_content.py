@@ -356,8 +356,51 @@ def test_coined_terms_point_at_terms_that_exist(lang: str):
         pytest.skip(f"data/cards.{lang}.json 尚未建立")
     coined = doc.get("_coined") or {}
     known = set().union(*(set(doc.get(t, {})) for t in SHARED_TABLES))
+    known |= {c.name_ja for c in card_db().values()}
     stray = sorted(set(coined) - known)
     assert not stray, f"{lang} 的 _coined 指到表裡沒有的詞：{stray}"
+
+
+@pytest.mark.parametrize("lang", TEXT_LANGS)
+def test_a_card_is_translated_all_at_once_or_not_at_all(lang: str):
+    """一張卡 SHALL 要嘛兩欄都填、要嘛兩欄都空（日文沒有效果文的除外）。
+
+    分批翻的真正風險不是「還沒翻到」，是「翻了一半」：卡名有了、效果文沒有，
+    那張卡看起來已經處理過，實際上效果文悄悄落回日文，而 `_incomplete` 讓
+    逐張檢查正在噤聲，沒有人會發現。
+    """
+    doc = _text_file(lang)
+    if doc is None:
+        pytest.skip(f"data/cards.{lang}.json 尚未建立")
+    half = []
+    for card in card_db().values():
+        entry = doc.get(card.number) or {}
+        name, effect = entry.get("name"), entry.get("effect")
+        if name is None and effect is None:
+            continue
+        if name is None or (card.effect_ja and effect is None):
+            half.append(card.number)
+    assert not half, f"{lang} 有翻一半的卡：{half}"
+
+
+@pytest.mark.parametrize("lang", TEXT_LANGS)
+def test_already_translated_cards_agree_on_a_name(lang: str):
+    """已經填好的卡之間 SHALL 同一個日文名只有一種譯名（`card-content`〈譯名一致〉）。
+
+    `test_one_translation_per_japanese_name` 是全檔版，填完才生效；這一條在
+    分批途中就擋得住——同名的兩張卡常常分屬不同批次（如 01-021L 與 01-029L），
+    等到填完才發現用詞漂掉，要回頭改的是六批的量而不是一批。
+    """
+    doc = _text_file(lang)
+    if doc is None:
+        pytest.skip(f"data/cards.{lang}.json 尚未建立")
+    by_ja: dict[str, set[str]] = {}
+    for card in card_db().values():
+        name = (doc.get(card.number) or {}).get("name")
+        if name:
+            by_ja.setdefault(card.name_ja, set()).add(name)
+    clashes = {ja: sorted(v) for ja, v in by_ja.items() if len(v) > 1}
+    assert not clashes, f"同一日文名有多種 {lang} 譯名：{clashes}"
 
 
 @pytest.mark.parametrize("lang", TEXT_LANGS)

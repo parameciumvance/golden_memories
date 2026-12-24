@@ -104,20 +104,20 @@
     "爆炎": "Blaze"
   },
   "01-001L": {
-    "name": null,
-    "effect": null
+    "name": "Bao Zakeruga",
+    "effect": "[Heart power 10 or more] Double your heart power. At the start of the next round, set your heart power to 0."
   },
   "01-002R": {
-    "name": null,
-    "effect": null
+    "name": "Bao Zakeruga",
+    "effect": "[Heart power 10 or more] +3 attack for each heart power. During the next round, the opponent gets +20 attack."
   },
   "01-019L": {
-    "name": null,
-    "effect": null
+    "name": "Ion Gravirei",
+    "effect": "[Heart power 7 or more] -2 heart power. Halve the opponent's attack."
   },
   "01-020R": {
-    "name": null,
-    "effect": null
+    "name": "Ion Gravirei",
+    "effect": "[When your attack is higher than the opponent's] The opponent's shield -4 for each heart power. Direct damage to the opponent equal to how much your attack exceeds theirs."
   },
   "01-037L": {
     "name": null,
@@ -184,108 +184,108 @@
     "effect": null
   },
   "01-003L": {
-    "name": null,
-    "effect": null
+    "name": "Something Welling Up",
+    "effect": "[Heart power 8 or more] During this round, +5 heart power."
   },
   "01-004R": {
-    "name": null,
-    "effect": null
+    "name": "The Will to Protect",
+    "effect": "[Heart power 8 or more] +2 attack for each heart power."
   },
   "01-005L": {
-    "name": null,
-    "effect": null
+    "name": "Checkmate!",
+    "effect": "[Heart power 3 or more] +10 attack in round 7."
   },
   "01-006R": {
-    "name": null,
-    "effect": null
+    "name": "My Name Is Zatch",
+    "effect": "[Heart power 3 or more] +1 attack in round 7 for each heart power."
   },
   "01-007L": {
-    "name": null,
-    "effect": null
+    "name": "Let's Fight!",
+    "effect": "[Heart power 3 or more] +1 heart power."
   },
   "01-008R": {
-    "name": null,
-    "effect": null
+    "name": "My Friend",
+    "effect": "[Heart power 3 or more] Thunder pages in your hand and deck get +3 attack."
   },
   "01-009L": {
-    "name": null,
-    "effect": null
+    "name": "Zakeruga",
+    "effect": "[Heart power 6 or more] +9 attack."
   },
   "01-010R": {
-    "name": null,
-    "effect": null
+    "name": "Zakeruga",
+    "effect": "[Heart power 6 or more] The opponent's shield -15."
   },
   "01-011L": {
-    "name": null,
-    "effect": null
+    "name": "Rashield",
+    "effect": "+2 shield for each heart power."
   },
   "01-012R": {
-    "name": null,
-    "effect": null
+    "name": "Rashield",
+    "effect": "1 direct damage to the opponent for each shield you have."
   },
   "01-013L": {
-    "name": null,
-    "effect": null
+    "name": "Jikerdor",
+    "effect": "[Heart power 6 or more] During the next round, the opponent gets -10 attack and you get +10 attack."
   },
   "01-014R": {
-    "name": null,
-    "effect": null
+    "name": "Jikerdor",
+    "effect": "SET: +2 heart power. Fires when you use a Thunder page with 6 or more heart power."
   },
   "01-015L": {
-    "name": null,
-    "effect": null
+    "name": "Zaker",
+    "effect": "No effect."
   },
   "01-016R": {
-    "name": null,
-    "effect": null
+    "name": "Zaker",
+    "effect": "No effect."
   },
   "01-017L": {
-    "name": null,
-    "effect": null
+    "name": "Kiyo's Heroic Tale",
+    "effect": "During the next round, Thunder pages get +8 attack."
   },
   "01-018R": {
-    "name": null,
-    "effect": null
+    "name": "Operation: Champion of Justice",
+    "effect": "SET: +1 heart power. Fires when you use a Thunder page."
   },
   "01-021L": {
-    "name": null,
-    "effect": null
+    "name": "Gigano Reis",
+    "effect": "[Heart power 6 or more] 10 direct damage to yourself. The opponent gets -20 attack."
   },
   "01-022R": {
-    "name": null,
-    "effect": null
+    "name": "Gigano Reis",
+    "effect": "[When your attack is higher than the opponent's] -2 heart power. 20 direct damage to the opponent."
   },
   "01-023L": {
-    "name": null,
-    "effect": null
+    "name": "Brago Transformed",
+    "effect": "[Heart power 3 or more] Pages in your hand and deck get +2 attack."
   },
   "01-024R": {
-    "name": null,
-    "effect": null
+    "name": "The Bearing of a King",
+    "effect": "[Heart power 3 or more] Pages in the opponent's hand and deck get -2 attack."
   },
   "01-025L": {
-    "name": null,
-    "effect": null
+    "name": "The Two of Us Together",
+    "effect": "[Heart power 5 or more] The opponent gets -8 attack. During the next round, the opponent gets -8 attack."
   },
   "01-026R": {
-    "name": null,
-    "effect": null
+    "name": "A Decent Human Being",
+    "effect": "SET: during the next round, the opponent gets -15 attack. Fires when you use a Gravity page with 6 or more heart power."
   },
   "01-027L": {
-    "name": null,
-    "effect": null
+    "name": "Gravirei",
+    "effect": "5 direct damage to yourself. The opponent gets -10 attack."
   },
   "01-028R": {
-    "name": null,
-    "effect": null
+    "name": "Gravirei",
+    "effect": "[When your attack is higher than the opponent's] 10 direct damage to the opponent."
   },
   "01-029L": {
-    "name": null,
-    "effect": null
+    "name": "Gigano Reis",
+    "effect": "5 direct damage to yourself. The opponent gets -7 attack."
   },
   "01-030R": {
-    "name": null,
-    "effect": null
+    "name": "Gigano Reis",
+    "effect": "[When your attack is higher than the opponent's] 10 direct damage to the opponent."
   },
   "01-031L": {
     "name": null,
@@ -852,6 +852,17 @@
     "戦う覚悟": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
     "自信と勇気": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
     "グルービー！！！": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
-    "冷静な判断力": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。"
+    "冷静な判断力": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "ギガノ・レイス": "咒語名：姊妹專案寫的是 `ギガノレイス`→Giganoreis（沒有中點），與本卡的寫法不同；依該專案 `ギガノ・ビレイド`→Gigano Bireido 的分寫慣例與 `レイス`→Reis 組成 Gigano Reis。",
+    "湧き上がってくる何か": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "我が名はガッシュ": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "戦うぞ！": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "私の友達": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "清麿の武勇伝": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "せいぎのみかた作戦": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "ブラゴの変化": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "王たる風格": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "二人一緒に": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "マシな人間": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。"
   }
 }
