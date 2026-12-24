@@ -85,6 +85,7 @@ python tools/shot.py out.png                 # 1440x1000，自動開局打 1 回
 python tools/shot.py out.png w=430 h=932     # 手機直式（最接近原作的畫面比例）
 python tools/shot.py out.png 'probe=JSON.stringify(...)'   # 順便量：求值結果會印出來
 python tools/shot.py out.png start=0 'before=...'          # 不開局：拍開始畫面／牌組編輯器
+python tools/shot.py out.png lang=en          # 指定介面語言（預設照瀏覽器／繁中）
 ```
 
 光看截圖容易看走眼（插圖區到底切在卡圖的幾分之幾，用眼睛是量不出來的），所以牽涉到
@@ -105,14 +106,51 @@ python tools/shot.py out.png start=0 'before=...'          # 不開局：拍開�
 localStorage（本專案沒有帳號系統），開局時整副隨請求送給後端再驗一次——規則權威在引擎，
 前端的即時檢查只是回饋。要換裝置就用編輯器裡的「匯出／匯入」。見決策 16。
 
+## 介面語言
+
+介面與卡片內容有**繁體中文、日文、英文**三種。切換鈕在頂列——頂列在四個畫面都在，所以
+一個入口就到得了每一個；選擇記在 localStorage 的 `golden.lang.v1`。切語言不重新載入、
+也不中斷對局：換的只是呈現，不是對局（有測試釘住「同種子同選牌序列，三種語言打出來
+完全相同的一場」）。
+
+文本分兩層，都是純資料：
+
+- **介面文字**：`frontend/i18n/<語言>.json`，一鍵一句。`frontend/index.html` 用
+  `data-t`（以及 `data-t-title`／`data-t-ph`／`data-t-aria`）標哪個元素放哪個鍵。
+  帶數值的句子一律是「模板 + 具名插值」（`{who}`／`{atk}`），語序由各語言的模板自己決定。
+- **卡片內容**：`data/cards.<語言>.json`，卡名與效果文，外加角色名、能力名、屬性名三張
+  共用對照表（底線開頭的保留鍵）。**沒有 `cards.ja.json`**：日文不是譯文而是權威資料
+  本身（`data/cards.json` 的 `name_ja`／`effect_ja`／`text_ja`）。查無譯文時回退到日文原值。
+
+規則層不送成句：引擎與 API 回報的是 `{code, values}` 這種結構化理由，句子在前端才組出來。
+這條是刻意的，否則日英介面要嘛看到中文、要嘛什麼都看不到。
+
+**新增第四種語言只需要新增文本，不必改程式**（有測試釘住這件事）：
+
+1. 複製 `frontend/i18n/zh-TW.json` 成 `frontend/i18n/<語言>.json` 逐鍵翻譯，其中 `lang.name`
+   寫該語言自己的語言名（英文選單裡該寫 English 而不是「英文」）。可用語言是掃這個資料夾
+   得出的，放進去就會出現在切換鈕上。
+2. 複製 `data/cards.zh-TW.json` 成 `data/cards.<語言>.json` 逐卡翻譯。同樣是掃出來的。
+   還沒翻完時在檔案頂層留 `"_incomplete": true`：測試會放行還沒填的欄位，但仍然要求檔案
+   形狀與 `cards.zh-TW.json` 一致（卡號不得多也不得少），而旗子過期沒拿掉也會紅。
+
+`data/cards.en.json` 另外帶兩張對照表：`_coined` 是查不到出處、由本專案另訂的譯名
+（各附「為什麼查無」），`_sourced_as` 是查得到但日文寫法不同的（附對方的寫法）。
+`tests/test_content.py` 拿 193 個專有名詞逐一對帳，漏列或謊報都會紅。
+
 ## 測試
 
 ```bash
-pytest -q                      # 全套（引擎規則、逐卡效果、AI、API 整合）
+pytest -q                      # 全套（引擎規則、逐卡效果、AI、API 整合、三語版面）
+pytest -q -m "not slow"        # 跳過會開瀏覽器的那幾條（7 秒 vs 27 秒）
 pytest -n auto --dist loadfile # 多行程平行（CI 用法）
 ```
 
-引擎為純函式、對局以固定 seed 可完整重播，測試不需卡圖也不開瀏覽器。
+引擎為純函式、對局以固定 seed 可完整重播，絕大多數測試不需卡圖也不開瀏覽器。
+例外是 `tests/test_trilingual_ui.py`：版面不變式（各區域固定高度、對頁保留到下次選牌、
+候選補空位不往前遞補）只有在真的瀏覽器裡量 `offsetHeight` 與 DOM 才看得見，用眼睛看
+截圖是看不出「某一塊多包了一行」的。那幾條掛 `slow` 標記，缺 headless Chrome 時自動略過
+（取得方式見 `tools/shot.py` 開頭）。
 
 ## 角色與牌組
 
@@ -131,7 +169,8 @@ pytest -n auto --dist loadfile # 多行程平行（CI 用法）
 ## 資料與版權
 
 - `data/cards.json`：依第 1 彈卡圖與 `卡池LR.jpg` 轉錄的真實卡，日文效果文 `effect_ja` 為權威；
-  `data/cards.zh-TW.json` 僅供顯示，不作實作依據。轉錄時的簡化與判讀都記在 `openspec .../design.md`。
+  `data/cards.zh-TW.json` 與 `data/cards.en.json` 僅供顯示，不作實作依據（見上節）。
+  轉錄時的簡化與判讀都記在 `openspec .../design.md`。
   第 1 彈 **180 張的效果全部實作完畢**（2026-12-20）；卡面寫「効果なし」的卡與「還沒實作」
   是兩回事，由 `cards.NO_EFFECT_JA` 區分，`Card.implemented` 兩種未實作都認得。
 - **`data/house-rules.json`：唯一一處「編出來的數字」**。原作的会心（クリティカル）率、

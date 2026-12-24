@@ -128,6 +128,22 @@ API 的 7 處 `HTTPException` 同樣處理。成句由前端以當前語言完�
 自訂牌組也不走這條——玩家自己打的字照原樣留著（決策 9）。複製預設牌組時存下的是**當時
 看到的那個名字**，因為從那一刻起它就是玩家的牌組了。
 
+### 決策 11：兩側的語言清單都是掃目錄得出的
+
+`localization` 有一條〈新增一種語言不需改動程式〉。介面文字那一側一開始就滿足：
+`/api/meta` 的 `languages` 是掃 `frontend/i18n/*.json` 得出的，放進一個檔就多一種語言。
+卡片文字那一側卻是 `views.py` 裡的一行 `TEXT_LANGS = ("zh-TW", "en")`——寫 README 的
+第 8 組時才發現，那句「只需新增文本」在寫下來的那一刻就是假的。
+
+改成同一個做法：掃 `data/cards.*.json`，並明確排除日文（`NOT_A_TRANSLATION = ("ja",)`），
+因為日文不是譯文而是權威資料本身（決策 1）。`cards.json` 本身不符合 `cards.*.json`，
+不必特別排除。
+
+兩側都掃目錄還有一個好處：語言「存不存在」只有一個事實來源——它有沒有文本檔——而不是
+「文本檔 ＋ 程式裡的一行清單」兩個會各自漂移的事實。`test_content.py` 的
+`test_a_language_is_recognised_by_its_file_not_by_a_list_in_the_code` 釘住這件事：
+多放一個 `cards.fr.json` 就該被認得，放一個 `cards.ja.json` 則不該。
+
 ## Risks / Trade-offs
 
 - [180 張英文效果文的翻譯偏移] → 逐張對 `effect_ja`、不從中譯轉譯、完備性與一致性測試照搬中譯那套；

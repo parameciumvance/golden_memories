@@ -22,6 +22,7 @@ import pytest
 
 from golden.api.views import (TEXT_LANGS, attr_table, attr_text, card_view, character_table,
                               skill_table)
+from golden.api import views
 
 
 def _all_action_types(card):
@@ -840,3 +841,25 @@ def test_a_translation_never_drops_a_number_the_original_states(lang: str):
             bad.append(f"{card.number} 少了 {sorted(missing.elements())}："
                        f"{card.effect_ja} ／ {text}")
     assert not bad, f"{lang} 的譯文漏掉原文的數字：" + "；".join(bad)
+
+
+def test_a_language_is_recognised_by_its_file_not_by_a_list_in_the_code(tmp_path, monkeypatch):
+    """多放一個文本檔 SHALL 就讓那個語言被認得（`localization`〈新增一種語言不需改動程式〉）。
+
+    這條守的是那條不變式的最後一哩。介面文字那一側早就是掃目錄的（`_languages()` 掃
+    `frontend/i18n/`），卡片文字這一側卻曾經是程式裡的一行 tuple——於是「只需新增文本」
+    這句話在 README 寫下來的那一刻就是假的。現在兩側同一個做法，這條確認它確實如此。
+
+    日文不算：它是權威資料本身而不是譯文（design 決策 1），所以即使有人放了
+    `cards.ja.json`，也不該被當成一種譯文語言。
+    """
+    for name in ("cards.json", "cards.zh-TW.json", "cards.en.json", "cards.ja.json"):
+        (tmp_path / name).write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(views, "data_dir", lambda: tmp_path)
+    assert views._text_langs() == ("en", "zh-TW"), (
+        "既有的兩個文本檔沒被認出來，或 cards.json／cards.ja.json 被誤認成譯文語言")
+
+    (tmp_path / "cards.fr.json").write_text("{}", encoding="utf-8")
+    assert views._text_langs() == ("en", "fr", "zh-TW"), (
+        "多放一個 cards.fr.json 之後 fr 沒有被認得——那表示語言清單還是寫死在程式裡，"
+        "README 說的「新增一種語言只需新增文本」是假的")

@@ -8,6 +8,13 @@
 規則保真度**沒有待辦了**：1.1 的 `01-091L` 已於 2026-12-20 由使用者拍板定案。
 其餘待辦是編輯器的三項補完（§3）與擱置中的部署（§4）。
 
+三語介面（中／日／英）已實作完畢：介面文字與 180 張卡的卡名、效果文都有三語。切換鈕在頂列、
+文本檔在哪、新增第四種語言要放哪兩個檔（只需新增文本，不必改程式），寫在 `README.md` 的
+「介面語言」一節。唯一還沒拍板的是繁中介面裡 `会心`／`回避` 要不要改寫成「會心」——那是自訂
+規則的機制名，`data/house-rules.json`、docs 與測試都用這個寫法，改就得一起改；原作卡表自己
+就寫 `会心`／`回避`（`01-084R`、`01-108R`、`01-117L`、`01-128R`、`01-178R`），所以傾向保留
+日文漢字形並在 design 註明，但最終由使用者決定。
+
 ---
 
 ## 1. 規則保真度（已全數補完，2026-12-20）
@@ -539,6 +546,11 @@ DSL、補行為測試——現行 20 張就是這樣做出來的。603 張是 30
   心之力的單回合加減與天花板合流於 `effective_heart`、新動作 `hp(half)`／`destroySet`／
   `keepTurnOrder`、新 stat `shield`／`hasSet`／`roundsSinceSet`／`atkDownFromInitial`／
   `atkCutByOpponent`、`guaranteeLucky` 的 `scope` 終於真的被讀。可用卡池 152 → 180
+- 三語介面（`add-trilingual-ui`）：介面文字全部移出程式、進 `frontend/i18n/<語言>.json`，
+  卡片內容進 `data/cards.<語言>.json`；規則層只回報 `{code, values}`，句子一律在前端以模板
+  與具名插值組出來。兩側的可用語言都是掃目錄得出的，新增一種語言不必改程式。
+  版面不變式從「看截圖」改成「在瀏覽器裡量」（`tests/test_trilingual_ui.py`：三種語言下各
+  區域的 `offsetHeight`、整場的對頁保留與候選槽位）
 - 對戰紀錄接上全部 27 種引擎事件（先前不認得的 kind 會掉進 `default` 被靜靜吞掉，
   連会心那一輪的 `crit_zeroed`／`evasion_zeroed` 都從來沒人接），
   並以 `tests/test_frontend_events.py` 雙向掃描釘住

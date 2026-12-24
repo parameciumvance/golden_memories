@@ -127,4 +127,8 @@
   - 8.2 與 8.4 共用一個 module-scoped fixture（`three_matches`）打同一組三場，省掉第二次開瀏覽器。種子 7 這一場在第 8 回合分出勝負，所以是真的打完而不是數到上限停手。
 - [ ] 8.6 決定繁體中文介面裡 `会心`／`回避` 要不要改成「會心」：它們是自訂規則的機制名（`data/house-rules.json`、docs 與測試都用這個寫法），改的話要一起改，不改要在 design 寫明理由
   - 5.1 的查證給了依據：`会心`／`回避` 是原作卡表自己的寫法（`01-084R`、`01-108R`、`01-117L`、`01-128R`、`01-178R`），不是我們編的詞。傾向保留日文漢字形，在 design 註明；最終由使用者拍板。
-- [ ] 8.5 更新 `README` 與 `TODO.md`：語言切換怎麼用、文本檔在哪、新增一種語言要改哪些檔（應只需新增文本，不需改程式）
+- [x] 8.5 更新 `README` 與 `TODO.md`：語言切換怎麼用、文本檔在哪、新增一種語言要改哪些檔（應只需新增文本，不需改程式）
+  - `README` 新增「介面語言」一節：兩層文本（介面文字 `frontend/i18n/<語言>.json`、卡片內容 `data/cards.<語言>.json`）、為什麼沒有 `cards.ja.json`、規則層不送成句、新增第四種語言的兩個步驟，以及 `cards.en.json` 的 `_coined`／`_sourced_as` 兩張對照表。
+  - 「測試」一節補上 `-m "not slow"`（7 秒 vs 27 秒）與「為什麼有幾條要開瀏覽器」；截圖那節補上 `lang=`。
+  - **寫 README 的時候發現這條括號是假的**：介面文字那一側確實是掃目錄的（`_languages()` 掃 `frontend/i18n/`），卡片文字那一側卻是 `views.py` 裡的一行 `TEXT_LANGS = ("zh-TW", "en")`。改成同樣掃 `data/cards.*.json` 並排除日文（日文不是譯文而是權威資料本身），見決策 11；新增 `test_a_language_is_recognised_by_its_file_not_by_a_list_in_the_code` 釘住，把那一行 tuple 放回去會紅。
+  - `TODO.md` 記的是狀態不是用法：三語已完成、怎麼用看 README、唯一未拍板的是 8.6。

@@ -15,10 +15,25 @@ from ..engine.state import GAME_OVER, Game
 from ..paths import data_dir
 
 
-# 有譯文檔的語言。日文**不在**這裡：它不是譯文而是權威資料本身
-# （`name_ja`／`effect_ja`／`text_ja`），為它再寫一份譯文就是資料重複，
-# 見 add-trilingual-ui 的 card-content〈文本獨立於遊戲資料〉與 design 決策 1。
-TEXT_LANGS = ("zh-TW", "en")
+# 日文**不算**譯文語言：它不是譯文而是權威資料本身（`name_ja`／`effect_ja`／`text_ja`），
+# 為它再寫一份譯文就是資料重複，見 add-trilingual-ui 的 card-content〈文本獨立於遊戲資料〉
+# 與 design 決策 1。所以即使有人放了 `cards.ja.json`，這裡也不認它。
+NOT_A_TRANSLATION = ("ja",)
+
+
+def _text_langs() -> tuple[str, ...]:
+    """有譯文檔的語言，掃 `data/cards.*.json` 得出。
+
+    為什麼掃目錄而不是在這裡列一份清單：跟 `_languages()` 掃 `frontend/i18n/` 同一個理由
+    ——清單寫兩處必然漂移。而且 localization〈新增一種語言不需改動程式〉要的就是這件事：
+    放進兩個文本檔就會被認得，不必回頭改程式碼裡的一行 tuple。
+    """
+    found = sorted(p.name[len("cards."):-len(".json")]
+                   for p in data_dir().glob("cards.*.json"))
+    return tuple(la for la in found if la not in NOT_A_TRANSLATION)
+
+
+TEXT_LANGS = _text_langs()
 
 
 @lru_cache(maxsize=None)
