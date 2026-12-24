@@ -916,3 +916,57 @@ def test_a_set_card_splits_into_what_it_does_and_when_it_fires(lang: str):
         else:
             assert not m, (
                 f"{lang} 的 {number} 不是 SET 卡卻比到了 /{tail.pattern}/：「{text}」")
+
+
+# ---------- 預設牌組用滿了專用卡（2026-12-25 重排）----------
+
+
+def _native_exclusive_pairs(character_ja: str) -> list[tuple[str, str]]:
+    """某角色的專用卡能組出的原生搭檔（連号 nL+(n+1)R）。每位角色都是 18 張 = 9 組。"""
+    db = card_db()
+    own = {n for n, c in db.items() if c.exclusive and c.character == character_ja}
+    out = []
+    for n in sorted(own):
+        if not n.endswith("L"):
+            continue
+        right = f"01-{int(n.split('-')[1][:-1]) + 1:03d}R"
+        if right in own:
+            out.append((n, right))
+    return out
+
+
+def _exclusive_pair_ceiling(pairs: list[tuple[str, str]]) -> int:
+    """這 9 組裡最多能有幾組同時進同一副牌。
+
+    卡住的是指定頁面：一個標記只對應一個對頁序號，所以兩組專用卡帶同一個標記時只能擇一
+    （決策 15 的原則④）。五位角色各正好有一對這樣的衝突，所以上限都是 8。
+    """
+    db = card_db()
+    by_lock: dict[str | None, int] = {}
+    for left, right in pairs:
+        lock = db[left].page_lock or db[right].page_lock
+        by_lock[lock] = by_lock.get(lock, 0) + 1
+    return len(pairs) - sum(n - 1 for lock, n in by_lock.items() if lock and n > 1)
+
+
+def test_preset_decks_use_as_many_of_their_own_pairs_as_the_locks_allow():
+    """每副預設牌組 SHALL 用滿指定頁面允許的專用卡組數（決策 15 原則③）。
+
+    「以本角色的專用卡為骨幹」原本只是一句原則，沒有可量的下限，所以它安靜地沒有做到：
+    2026-12-19 重組那天，ガッシュ 有 3 組、キャンチョメ 有 2 組專用卡的效果還沒實作，
+    只好拿通用頁補位。180 張在 2026-12-20 全部實作完之後，那個理由就消失了，但牌組沒人回頭改——
+    這條測試就是那個回頭的人。
+
+    上限由指定頁面決定而不是固定 8：兩組專用卡帶同一個標記時只能擇一（五位角色各有一對
+    這樣的衝突）。若日後卡池擴張到上限組數擠不進 12 對頁，這條要連同算法一起重想。
+    """
+    for name in list_decks():
+        deck = load_deck(name)
+        pairs = _native_exclusive_pairs(deck.character.name_ja)
+        want = _exclusive_pair_ceiling(pairs)
+        used = {(p.left.number, p.right.number) for p in deck.pages}
+        got = sorted(p for p in pairs if p in used)
+        missing = sorted(set(pairs) - used)
+        assert len(got) == want, (
+            f"牌組 {name} 只用了 {len(got)}/{len(pairs)} 組專用搭檔，指定頁面允許 {want} 組；"
+            f"沒用到的是 {missing}")
