@@ -136,12 +136,12 @@
     "effect": "[When you have more ♡ than the opponent] Lucky: +1 attack for each point of difference between the two ♡ totals. Unlucky: 30 direct damage to yourself."
   },
   "01-073L": {
-    "name": null,
-    "effect": null
+    "name": "Ma Seshield",
+    "effect": "[Heart power 7 or more] +10 shield for each heart power. During this round, you take no direct damage of 30 or less."
   },
   "01-074R": {
-    "name": null,
-    "effect": null
+    "name": "Ma Seshield",
+    "effect": "SET: +50 attack next round. Fires when the attack damage you took is 15 or less."
   },
   "01-091L": {
     "name": null,
@@ -160,8 +160,8 @@
     "effect": null
   },
   "01-088R": {
-    "name": null,
-    "effect": null
+    "name": "Tia's Packed Lunch",
+    "effect": "[When the attack damage you took last round was 10 or less] ♡+15."
   },
   "01-137R": {
     "name": null,
@@ -392,112 +392,112 @@
     "effect": "[Heart power 10 or more] Lucky: +4 attack for each heart power. Unlucky: 20 direct damage to both sides."
   },
   "01-061L": {
-    "name": null,
-    "effect": null
+    "name": "Koporuk",
+    "effect": "[Heart power 5 or more] Lucky: +3 attack for each round up to and including this one. Unlucky: 12 direct damage to yourself."
   },
   "01-062R": {
-    "name": null,
-    "effect": null
+    "name": "Koporuk",
+    "effect": "[Heart power 5 or more] Lucky: +2 attack for each heart power. Unlucky: 8 direct damage to yourself."
   },
   "01-063L": {
-    "name": null,
-    "effect": null
+    "name": "The Town's Big Star",
+    "effect": "[Heart power 6 or more] During the next round, you are lucky."
   },
   "01-064R": {
-    "name": null,
-    "effect": null
+    "name": "The Battle Begins",
+    "effect": "[When you have more ♡ than the opponent] Lucky: 10 direct damage to the opponent. Unlucky: 15 direct damage to yourself."
   },
   "01-065L": {
-    "name": null,
-    "effect": null
+    "name": "Poruk",
+    "effect": "Lucky: ♡+15. Unlucky: 7 direct damage to yourself."
   },
   "01-066R": {
-    "name": null,
-    "effect": null
+    "name": "Poruk",
+    "effect": "Lucky: +20 shield. Unlucky: 7 direct damage to yourself."
   },
   "01-067L": {
-    "name": null,
-    "effect": null
+    "name": "The Handsomest Man Alive",
+    "effect": "+5 shield. ♡+7."
   },
   "01-068R": {
-    "name": null,
-    "effect": null
+    "name": "My Prized Pocket",
+    "effect": "SET: during the next round, you are lucky. Fires once one round has passed."
   },
   "01-069L": {
-    "name": null,
-    "effect": null
+    "name": "Poruk",
+    "effect": "Lucky: +10 shield. Unlucky: 3 direct damage to yourself."
   },
   "01-070R": {
-    "name": null,
-    "effect": null
+    "name": "Poruk",
+    "effect": "Lucky: the opponent gets -6 attack. Unlucky: 3 direct damage to yourself."
   },
   "01-071L": {
-    "name": null,
-    "effect": null
+    "name": "Poruk",
+    "effect": "Lucky: +1 attack for each heart power. Unlucky: 3 direct damage to yourself."
   },
   "01-072R": {
-    "name": null,
-    "effect": null
+    "name": "Poruk",
+    "effect": "Lucky: 15 direct damage to the opponent. Unlucky: 8 direct damage to yourself."
   },
   "01-075L": {
-    "name": null,
-    "effect": null
+    "name": "The Hope That Friends Bring",
+    "effect": "[Heart power 5 or more] +3 shield for each heart power."
   },
   "01-076R": {
-    "name": null,
-    "effect": null
+    "name": "Dependable Friends",
+    "effect": "[Heart power 5 or more] +20 shield."
   },
   "01-077L": {
-    "name": null,
-    "effect": null
+    "name": "Megumi's Concert",
+    "effect": "[Heart power 5 or more] +15 shield. During the next round, the opponent gets -10 attack."
   },
   "01-078R": {
-    "name": null,
-    "effect": null
+    "name": "Tia's Encouragement",
+    "effect": "[Heart power 5 or more] +15 shield. During the next round, +10 attack."
   },
   "01-079L": {
-    "name": null,
-    "effect": null
+    "name": "Someone to Believe In",
+    "effect": "[Heart power 3 or more] +4 shield for each of the opponent's heart power."
   },
   "01-080R": {
-    "name": null,
-    "effect": null
+    "name": "Whichever of Us Wins",
+    "effect": "[Heart power 3 or more] +10 shield. During the next round, +15 shield."
   },
   "01-081L": {
-    "name": null,
-    "effect": null
+    "name": "Seoshi",
+    "effect": "+10 shield. During this round, you take no direct damage of 20 or less."
   },
   "01-082R": {
-    "name": null,
-    "effect": null
+    "name": "Seoshi",
+    "effect": "+15 shield."
   },
   "01-083L": {
-    "name": null,
-    "effect": null
+    "name": "Saisu",
+    "effect": "[When the attack damage you took last round was 10 or less] +10 attack."
   },
   "01-084R": {
-    "name": null,
-    "effect": null
+    "name": "Saisu",
+    "effect": "[When the attack damage you took last round was 10 or less] +30% critical rate."
   },
   "01-085L": {
-    "name": null,
-    "effect": null
+    "name": "I'm Pretty Strong, You Know!!!",
+    "effect": "During the next round, the opponent gets -5 attack."
   },
   "01-086R": {
-    "name": null,
-    "effect": null
+    "name": "Tia's Chokehold",
+    "effect": "SET: during the next round, +15 attack. Fires when the attack damage you took is 5 or less."
   },
   "01-087L": {
-    "name": null,
-    "effect": null
+    "name": "A Fun Day Off",
+    "effect": "[When the attack damage you took last round was 10 or less] +1 heart power."
   },
   "01-089L": {
-    "name": null,
-    "effect": null
+    "name": "Combination Attack",
+    "effect": "[When the attack damage you took last round was 5 or less] 10 direct damage to the opponent."
   },
   "01-090R": {
-    "name": null,
-    "effect": null
+    "name": "Are You Sure About That?",
+    "effect": "[When the attack damage you took last round was 5 or less] +10 attack."
   },
   "01-095L": {
     "name": null,
@@ -881,6 +881,21 @@
     "遅れてきた英雄": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
     "無敵の英雄": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
     "ルシカに笑顔を": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ルシカ`→Rushka。",
-    "一緒に戦ってくれるかい": "卡名：姊妹專案有 `一緒に戦ってくれるかい？`（多一個問號）→Will You Help Me Fight?，日文名不完全相同，英文沿用其譯名。"
+    "一緒に戦ってくれるかい": "卡名：姊妹專案有 `一緒に戦ってくれるかい？`（多一個問號）→Will You Help Me Fight?，日文名不完全相同，英文沿用其譯名。",
+    "街中の大スター": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "戦いの始まり": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "絶世の美男子": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "自慢のポケット": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "仲間という希望": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "頼もしい仲間": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "信じられる人": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "どっちが勝っても": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "結構強いのよ！！！": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "楽しい休日": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "コンビネーションアタック": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "それはどうかしら？": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "ティオの激励": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ティオ`→Tia。",
+    "首絞めティオ": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ティオ`→Tia。",
+    "ティオのお弁当": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ティオ`→Tia。"
   }
 }

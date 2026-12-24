@@ -61,7 +61,8 @@
 - [x] 7.4 第 2 批 30 張（`01-031L`–`01-060R`），同上。命中姊妹專案 10 張。
   - 本批定下的三件事：`♡` 照卡面保留不寫成 HP（介面的 `log.hpScaled` 也寫 `♡`），角色能力行的 `♥` 仍寫 HP，兩者的分野記進檔案的 `_note`；`幸運：`／`不運：` → `Lucky:`／`Unlucky:`；`現在のラウンド数1につき` → `for each round up to and including this one`（＝第 N 回合算 N 份）。
   - `一緒に戦ってくれるかい` 在姊妹專案是 `一緒に戦ってくれるかい？`（多一個問號），不算直接命中，沿用其譯名並在 `_coined` 記明。
-- [ ] 7.5 第 3 批 30 張，同上
+- [x] 7.5 第 3 批 30 張（`01-061L`–`01-090R`），同上。命中姊妹專案 11 張。
+  - 本批新定的句型：`【前のラウンドに受けた攻撃ダメージがN以下のとき】` → `[When the attack damage you took last round was N or less]`；`このラウンド中、N以下の直接ダメージを受けない` → `During this round, you take no direct damage of N or less`；`1ラウンド経過すると発動` → `Fires once one round has passed`；`会心率+30%` → `+30% critical rate`（與 `frontend/i18n/en.json` 的 `log.critZeroed` 同詞）。
 - [ ] 7.6 第 4 批 30 張，同上
 - [ ] 7.7 第 5 批 30 張，同上
 - [ ] 7.8 第 6 批 30 張（累計 180 張），同上
