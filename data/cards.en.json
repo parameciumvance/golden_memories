@@ -1,6 +1,6 @@
 {
   "_incomplete": "還在填：七個批次（共用表＋六批各 30 張），見 openspec/changes/add-trilingual-ui 任務 7.2–7.8。填完把這個鍵刪掉，逐張檢查才會生效。",
-  "_note": "第一彈卡片英文文本。name=英文卡名、effect=效果全文英譯（依 cards.json 的 effect_ja 直譯，不經中譯轉手）。角色名與咒語名以卡號對照姊妹專案 ../gash_card_battle/data/cards.en.json；查無而另訂的詞一律列在 _coined，連同為什麼查無。尚未翻譯的欄位是 null——後端的 _langs 會跳過空值，那一欄就落回日文原值（design 決策 2 的回退鏈）。用語沿用介面文本 frontend/i18n/en.json：見開き=page、⚡=attack、🛡=shield、♥/♡=HP、心の力=heart power、会心=critical hit、回避=evade。修改本檔不影響遊戲邏輯。",
+  "_note": "第一彈卡片英文文本。name=英文卡名、effect=效果全文英譯（依 cards.json 的 effect_ja 直譯，不經中譯轉手）。角色名與咒語名以卡號對照姊妹專案 ../gash_card_battle/data/cards.en.json；查無而另訂的詞一律列在 _coined，連同為什麼查無。尚未翻譯的欄位是 null——後端的 _langs 會跳過空值，那一欄就落回日文原值（design 決策 2 的回退鏈）。用語沿用介面文本 frontend/i18n/en.json：見開き=page、⚡=attack、🛡=shield、♥/♡=HP、心の力=heart power、会心=critical hit、回避=evade。卡面印的 ♡ 照抄不翻成 HP——它是卡面本身的一部分，而且介面的對戰紀錄也寫 ♡（log.hpScaled）；角色能力的 ♥ 則寫成 HP，因為那一行是敘述不是卡面。修改本檔不影響遊戲邏輯。",
   "_characters": {
     "ガッシュ": "Zatch",
     "ブラゴ": "Brago",
@@ -120,20 +120,20 @@
     "effect": "[When your attack is higher than the opponent's] The opponent's shield -4 for each heart power. Direct damage to the opponent equal to how much your attack exceeds theirs."
   },
   "01-037L": {
-    "name": null,
-    "effect": null
+    "name": "Go Boren",
+    "effect": "[Heart power 7 or more] +1 attack for every 2 attack."
   },
   "01-038R": {
-    "name": null,
-    "effect": null
+    "name": "Go Boren",
+    "effect": "[Heart power 7 or more] During the next round, +1 attack for every 3 attack."
   },
   "01-055L": {
-    "name": null,
-    "effect": null
+    "name": "The Hero Who Came Late",
+    "effect": "[Heart power 7 or more] For the rest of this battle, you are always lucky."
   },
   "01-056R": {
-    "name": null,
-    "effect": null
+    "name": "The Invincible Hero",
+    "effect": "[When you have more ♡ than the opponent] Lucky: +1 attack for each point of difference between the two ♡ totals. Unlucky: 30 direct damage to yourself."
   },
   "01-073L": {
     "name": null,
@@ -288,108 +288,108 @@
     "effect": "[When your attack is higher than the opponent's] 10 direct damage to the opponent."
   },
   "01-031L": {
-    "name": null,
-    "effect": null
+    "name": "Kindly See Yourself Out",
+    "effect": "5 direct damage to yourself. During the next round, Gravity pages get +10 attack."
   },
   "01-032R": {
-    "name": null,
-    "effect": null
+    "name": "I'm Done Covering Your Backside",
+    "effect": "SET: +1 heart power. Fires when you use a Gravity page with 3 or more heart power."
   },
   "01-033L": {
-    "name": null,
-    "effect": null
+    "name": "Reis",
+    "effect": "5 direct damage to yourself."
   },
   "01-034R": {
-    "name": null,
-    "effect": null
+    "name": "Reis",
+    "effect": "No effect."
   },
   "01-035L": {
-    "name": null,
-    "effect": null
+    "name": "Blazing Hatred",
+    "effect": "During the next round, Gravity pages get +5 attack."
   },
   "01-036R": {
-    "name": null,
-    "effect": null
+    "name": "Black Meets White",
+    "effect": "SET: 10 direct damage to the opponent. Fires when you use a Gravity page."
   },
   "01-039L": {
-    "name": null,
-    "effect": null
+    "name": "I Will Protect You",
+    "effect": "[Heart power 5 or more] During the next round, Combat pages get +20 attack."
   },
   "01-040R": {
-    "name": null,
-    "effect": null
+    "name": "I Will Protect You to the End",
+    "effect": "[Heart power 5 or more] During the next round, Combat pages get +10 attack."
   },
   "01-041L": {
-    "name": null,
-    "effect": null
+    "name": "Go Redoruk",
+    "effect": "[Heart power 6 or more] +1 attack for every 3 attack."
   },
   "01-042R": {
-    "name": null,
-    "effect": null
+    "name": "Go Redoruk",
+    "effect": "[Heart power 6 or more] During the next round, +1 attack for every 4 attack."
   },
   "01-043L": {
-    "name": null,
-    "effect": null
+    "name": "Rerudo",
+    "effect": "[Heart power 3 or more] +10 shield. During the next round, +10 shield."
   },
   "01-044R": {
-    "name": null,
-    "effect": null
+    "name": "Rerudo",
+    "effect": "[Heart power 3 or more] +1 shield for each attack."
   },
   "01-045L": {
-    "name": null,
-    "effect": null
+    "name": "Negotiating by Force",
+    "effect": "No effect."
   },
   "01-046R": {
-    "name": null,
-    "effect": null
+    "name": "White King: Tiger Claw",
+    "effect": "+1 attack for every 4 attack."
   },
   "01-047L": {
-    "name": null,
-    "effect": null
+    "name": "To the Throne Together",
+    "effect": "[Heart power 3 or more] During the next round, Combat pages get +12 attack."
   },
   "01-048R": {
-    "name": null,
-    "effect": null
+    "name": "Get Behind Me",
+    "effect": "[Heart power 3 or more] During the next round, Combat pages get +5 attack."
   },
   "01-049L": {
-    "name": null,
-    "effect": null
+    "name": "Gar Redoruk",
+    "effect": "[Heart power 3 or more] +1 attack for every 3 attack."
   },
   "01-050R": {
-    "name": null,
-    "effect": null
+    "name": "Gar Redoruk",
+    "effect": "[Heart power 3 or more] The opponent's shield -1 for every 2 attack."
   },
   "01-051L": {
-    "name": null,
-    "effect": null
+    "name": "Li-en's Request",
+    "effect": "During the next round, Combat pages get +7 attack."
   },
   "01-052R": {
-    "name": null,
-    "effect": null
+    "name": "Wonrei's Resolve",
+    "effect": "No effect."
   },
   "01-053L": {
-    "name": null,
-    "effect": null
+    "name": "The Light We Found",
+    "effect": "During the next round, Combat pages get +10 attack."
   },
   "01-054R": {
-    "name": null,
-    "effect": null
+    "name": "See You Again!!",
+    "effect": "SET: ♡+10. Fires when you use a Combat page."
   },
   "01-057L": {
-    "name": null,
-    "effect": null
+    "name": "Will You Help Me Fight?",
+    "effect": "[Heart power 3 or more] During the next round, Illusion pages get +15 attack."
   },
   "01-058R": {
-    "name": null,
-    "effect": null
+    "name": "A Smile for Rushka",
+    "effect": "SET: ♡+20. Fires when you use an Illusion page with 3 or more heart power."
   },
   "01-059L": {
-    "name": null,
-    "effect": null
+    "name": "Poruk",
+    "effect": "[Heart power 10 or more] Lucky: +4 attack for each round up to and including this one. Unlucky: 20 direct damage to yourself."
   },
   "01-060R": {
-    "name": null,
-    "effect": null
+    "name": "Poruk",
+    "effect": "[Heart power 10 or more] Lucky: +4 attack for each heart power. Unlucky: 20 direct damage to both sides."
   },
   "01-061L": {
     "name": null,
@@ -863,6 +863,24 @@
     "ブラゴの変化": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
     "王たる風格": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
     "二人一緒に": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
-    "マシな人間": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。"
+    "マシな人間": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "お引き取りねがいます": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "ケツを守るのはゴメンだ": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "燃え盛る憎悪": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "黒白の邂逅": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "あなたを守る": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "あなたを守りぬこう": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "腕ずくの交渉": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "白王・虎爪": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "一緒に王様に": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "私のうしろへ": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "リィエンの依頼": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `リィエン`→Li-en。",
+    "ウォンレイの決意": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ウォンレイ`→Wonrei。",
+    "見い出した光": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "再見！！": "卡名：姊妹專案卡表查無，另訂。`再見` 是中文「再見」（ウォンレイ／リィエン 是中國角色），字面是「再相見」，取 See You Again。",
+    "遅れてきた英雄": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "無敵の英雄": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "ルシカに笑顔を": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ルシカ`→Rushka。",
+    "一緒に戦ってくれるかい": "卡名：姊妹專案有 `一緒に戦ってくれるかい？`（多一個問號）→Will You Help Me Fight?，日文名不完全相同，英文沿用其譯名。"
   }
 }
