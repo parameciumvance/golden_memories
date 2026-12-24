@@ -280,9 +280,12 @@ def test_every_text_file_has_the_same_shape(lang: str):
     ref = _text_file(TEXT_SHAPE_REF)
     assert ref is not None, f"基準檔 data/cards.{TEXT_SHAPE_REF}.json 不見了"
 
-    keys, ref_keys = set(doc) - {INCOMPLETE}, set(ref)
-    assert keys == ref_keys, (
-        f"{lang} 多出 {sorted(keys - ref_keys)}、少了 {sorted(ref_keys - keys)}")
+    # 多出來的底線鍵是那一份檔案自己的帳（進度旗子、另訂詞的出處），不必每種語言都有。
+    # 卡號與共用表的鍵則一個都不能差：少一個，那張卡悄悄落回日文；多一個，是死譯文。
+    keys, ref_keys = set(doc), set(ref)
+    extra = {k for k in keys - ref_keys if not k.startswith("_")}
+    assert not extra and not (ref_keys - keys), (
+        f"{lang} 多出 {sorted(extra)}、少了 {sorted(ref_keys - keys)}")
 
     for key in sorted(ref_keys):
         want, got = ref[key], doc[key]
@@ -321,6 +324,40 @@ def test_an_unfinished_text_file_really_is_unfinished(lang: str):
     assert _untranslated(doc), (
         f"data/cards.{lang}.json 已經沒有空欄了，把 {INCOMPLETE} 拿掉，"
         f"那整組逐張檢查才會重新生效")
+
+
+SHARED_TABLES = ("_characters", "_skills", "_attributes")
+
+
+@pytest.mark.parametrize("lang", TEXT_LANGS)
+def test_the_shared_tables_are_filled_before_the_cards(lang: str):
+    """共用表（角色名／能力／屬性）SHALL 先填滿，不受 `_incomplete` 的豁免。
+
+    卡片可以一批一批翻，共用表不行：它只有 42 個欄位，而且每一張卡的詳情、
+    每一份牌組一覽都讀得到它。留一個 null 在這裡，畫面上就是一個日文詞混在
+    英文句子裡，而那正是 6.2 要收掉的東西。
+    """
+    doc = _text_file(lang)
+    if doc is None:
+        pytest.skip(f"data/cards.{lang}.json 尚未建立（add-trilingual-ui 任務 7.1）")
+    holes = [h for h in _untranslated(doc) if h.split(".")[0] in SHARED_TABLES]
+    assert not holes, f"{lang} 的共用表還有空欄：{holes}"
+
+
+@pytest.mark.parametrize("lang", TEXT_LANGS)
+def test_coined_terms_point_at_terms_that_exist(lang: str):
+    """`_coined` 列的 SHALL 都是表裡真的有的詞（`card-content`〈另訂者皆有標示〉）。
+
+    這份清單的用處是「哪些詞沒有出處」。拼錯一個詞，它就同時變成兩個謊：
+    那個詞看起來查證過了，而清單裡多一筆指不到任何東西的帳。
+    """
+    doc = _text_file(lang)
+    if doc is None:
+        pytest.skip(f"data/cards.{lang}.json 尚未建立")
+    coined = doc.get("_coined") or {}
+    known = set().union(*(set(doc.get(t, {})) for t in SHARED_TABLES))
+    stray = sorted(set(coined) - known)
+    assert not stray, f"{lang} 的 _coined 指到表裡沒有的詞：{stray}"
 
 
 @pytest.mark.parametrize("lang", TEXT_LANGS)

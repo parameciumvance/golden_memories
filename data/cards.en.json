@@ -1,107 +1,107 @@
 {
   "_incomplete": "還在填：七個批次（共用表＋六批各 30 張），見 openspec/changes/add-trilingual-ui 任務 7.2–7.8。填完把這個鍵刪掉，逐張檢查才會生效。",
-  "_note": "第一彈卡片英文文本。name=英文卡名、effect=效果全文英譯（依 cards.json 的 effect_ja 直譯，不經中譯轉手）。角色名與咒語名以卡號對照姊妹專案 ../gash_card_battle/data/cards.en.json，查無者另訂並在本註記列出。尚未翻譯的欄位是 null——後端的 _langs 會跳過空值，那一欄就落回日文原值（design 決策 2 的回退鏈）。修改本檔不影響遊戲邏輯。",
+  "_note": "第一彈卡片英文文本。name=英文卡名、effect=效果全文英譯（依 cards.json 的 effect_ja 直譯，不經中譯轉手）。角色名與咒語名以卡號對照姊妹專案 ../gash_card_battle/data/cards.en.json；查無而另訂的詞一律列在 _coined，連同為什麼查無。尚未翻譯的欄位是 null——後端的 _langs 會跳過空值，那一欄就落回日文原值（design 決策 2 的回退鏈）。用語沿用介面文本 frontend/i18n/en.json：見開き=page、⚡=attack、🛡=shield、♥/♡=HP、心の力=heart power、会心=critical hit、回避=evade。修改本檔不影響遊戲邏輯。",
   "_characters": {
-    "ガッシュ": null,
-    "ブラゴ": null,
-    "ウォンレイ": null,
-    "ティオ": null,
-    "キャンチョメ": null,
-    "ヨポポ": null,
-    "水野スズメ": null,
-    "高嶺清麿": null,
-    "シェリー": null,
-    "リィエン": null,
-    "ココ": null,
-    "フォルゴレ": null
+    "ガッシュ": "Zatch",
+    "ブラゴ": "Brago",
+    "ウォンレイ": "Wonrei",
+    "ティオ": "Tia",
+    "キャンチョメ": "Kanchome",
+    "ヨポポ": "Yopopo",
+    "水野スズメ": "Suzy Mizuno",
+    "高嶺清麿": "Kiyo Takamine",
+    "シェリー": "Sherry",
+    "リィエン": "Li-en",
+    "ココ": "Koko",
+    "フォルゴレ": "Folgore"
   },
   "_skills": {
     "電撃少年": {
-      "name": null,
-      "text": null
+      "name": "Lightning Boy",
+      "text": "At the start of the battle, Thunder pages in your hand and deck get +2 attack"
     },
     "熱きなにか": {
-      "name": null,
-      "text": null
+      "name": "Something Burning",
+      "text": "At the start of the battle, Thunder pages in your hand get +5 attack"
     },
     "嬉しい力": {
-      "name": null,
-      "text": null
+      "name": "Power of Joy",
+      "text": "Body Enhancement Lv, Lv 0–5: at the start of round 7, +2 shield for each Body Enhancement Lv"
     },
     "頼もしき相棒": {
-      "name": null,
-      "text": null
+      "name": "Dependable Partner",
+      "text": "Thunder pages in round 7 get +10 attack"
     },
     "活路を開く思い": {
-      "name": null,
-      "text": null
+      "name": "The Will to Find a Way",
+      "text": "At the start of the battle, Body Enhancement Lv +1"
     },
     "戦いを終わらす鍵": {
-      "name": null,
-      "text": null
+      "name": "The Key to Ending the Fight",
+      "text": "Thunder pages in round 9 get +15 attack"
     },
     "異なる強さ": {
-      "name": null,
-      "text": null
+      "name": "A Different Kind of Strength",
+      "text": "At the start of the battle, the opponent's hand and deck get -1 attack"
     },
     "戦いの挟持": {
-      "name": null,
-      "text": null
+      "name": "Pride in Battle",
+      "text": "+10 attack in round 8"
     },
     "磨いた力": {
-      "name": null,
-      "text": null
+      "name": "Honed Power",
+      "text": "The opponent gets -10 attack in round 8"
     },
     "もう惑わされない…": {
-      "name": null,
-      "text": null
+      "name": "No More Hesitation…",
+      "text": "Gravity pages in round 9 get +15 attack"
     },
     "守る王の姿": {
-      "name": null,
-      "text": null
+      "name": "The King Who Protects",
+      "text": "At the start of the battle, Devotion pages in your hand and deck get +3 attack"
     },
     "心に刻む": {
-      "name": null,
-      "text": null
+      "name": "Carved into the Heart",
+      "text": "The opponent gets -10 attack in round 6"
     },
     "今度は私達の番！！": {
-      "name": null,
-      "text": null
+      "name": "Now It's Our Turn!!",
+      "text": "+3 shield at the start of every round"
     },
     "力強い仲間": {
-      "name": null,
-      "text": null
+      "name": "Powerful Companions",
+      "text": "+15 shield in round 8"
     },
     "戦う覚悟": {
-      "name": null,
-      "text": null
+      "name": "Resolved to Fight",
+      "text": "+4 attack during the round after a critical hit"
     },
     "自信と勇気": {
-      "name": null,
-      "text": null
+      "name": "Confidence and Courage",
+      "text": "+20 attack in the final round"
     },
     "グルービー！！！": {
-      "name": null,
-      "text": null
+      "name": "Groovy!!!",
+      "text": "During round 6, -10 attack, and the opponent gets -15 attack"
     },
     "冷静な判断力": {
-      "name": null,
-      "text": null
+      "name": "Cool Judgement",
+      "text": "+2 HP at the start of every round"
     }
   },
   "_attributes": {
-    "雷": null,
-    "重力": null,
-    "守護": null,
-    "植物": null,
-    "格闘": null,
-    "信愛": null,
-    "斬撃": null,
-    "幻惑": null,
-    "氷結": null,
-    "大地": null,
-    "鋼鉄": null,
-    "爆炎": null
+    "雷": "Thunder",
+    "重力": "Gravity",
+    "守護": "Protection",
+    "植物": "Plant",
+    "格闘": "Combat",
+    "信愛": "Devotion",
+    "斬撃": "Slash",
+    "幻惑": "Illusion",
+    "氷結": "Ice",
+    "大地": "Earth",
+    "鋼鉄": "Steel",
+    "爆炎": "Blaze"
   },
   "01-001L": {
     "name": null,
@@ -822,5 +822,36 @@
   "01-177L": {
     "name": null,
     "effect": null
+  },
+  "_coined": {
+    "水野スズメ": "姊妹專案卡表查無。英文版漫畫寫 Suzy Mizuno，沿用之，但不是以卡號對照查到的。",
+    "重力": "屬性名：姊妹專案把 `重力` 寫成 Down Force，那是另一款作品的卡面副標，不是屬性名；這裡取 Gravity。",
+    "守護": "屬性名：姊妹專案的 attr 欄是卡面副標而非屬性，查無對應，另訂。",
+    "植物": "屬性名：姊妹專案的 attr 欄是卡面副標而非屬性，查無對應，另訂。",
+    "信愛": "屬性名：姊妹專案的 attr 欄是卡面副標而非屬性，查無對應，另訂。",
+    "斬撃": "屬性名：姊妹專案的 attr 欄是卡面副標而非屬性，查無對應，另訂。",
+    "幻惑": "屬性名：姊妹專案的 attr 欄是卡面副標而非屬性，查無對應，另訂。",
+    "氷結": "屬性名：姊妹專案有 `氷`→Ice，但那是另一個詞；`氷結` 另訂為 Ice。",
+    "大地": "屬性名：姊妹專案有 `土`→Ground，但那是另一個詞；`大地` 另訂為 Earth。",
+    "鋼鉄": "屬性名：姊妹專案的 attr 欄是卡面副標而非屬性，查無對應，另訂。",
+    "爆炎": "屬性名：姊妹專案的 attr 欄是卡面副標而非屬性，查無對應，另訂。",
+    "電撃少年": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "熱きなにか": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "嬉しい力": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "頼もしき相棒": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "活路を開く思い": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "戦いを終わらす鍵": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "異なる強さ": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "戦いの挟持": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "磨いた力": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "もう惑わされない…": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "守る王の姿": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "心に刻む": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "今度は私達の番！！": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "力強い仲間": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "戦う覚悟": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "自信と勇気": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "グルービー！！！": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "冷静な判断力": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。"
   }
 }
