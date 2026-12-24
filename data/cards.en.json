@@ -220,7 +220,7 @@
   },
   "01-012R": {
     "name": "Rashield",
-    "effect": "1 direct damage to the opponent for each shield you have."
+    "effect": "1 direct damage to the opponent for each shield."
   },
   "01-013L": {
     "name": "Jikerdor",
@@ -652,7 +652,7 @@
   },
   "01-133L": {
     "name": "Kory",
-    "effect": "[When you have a SET] Destroy both sides' SETs. ♡+10."
+    "effect": "[When there is a SET] Destroy both sides' SETs. ♡+10."
   },
   "01-134R": {
     "name": "Nana Baba",

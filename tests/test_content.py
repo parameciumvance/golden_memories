@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import collections
 import json
+import re
 from pathlib import Path
 
 from golden.engine.cards import GOLDEN_HP_BONUS, Card, card_db
@@ -803,3 +805,38 @@ def test_a_round_scoped_heart_boost_does_not_count_towards_later_pages():
     assert heart_gain(round_scoped) == 0
     assert heart_gain(lasting) == 5
     assert heart_gain(card_db()["01-003L"].effects) == 0
+
+
+# 「…1につき」的那個 1：英文說 for each／for every，不會把 1 重寫出來。
+_PER_UNIT_ONE = re.compile(r"(?<![0-9])1(枚)?につき")
+# 寫成英文字的數字（Fires once three rounds have passed）也算數。
+_NUMBER_WORDS = {"one": "1", "two": "2", "three": "3", "four": "4", "five": "5",
+                 "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10"}
+
+
+@pytest.mark.parametrize("lang", TEXT_LANGS)
+def test_a_translation_never_drops_a_number_the_original_states(lang: str):
+    """譯文 SHALL 帶齊日文原文寫出的每一個數字（`card-content`〈譯文不改寫原文〉）。
+
+    這條擋的是任務 7.10 的失敗方式：某張卡的效果有一部分沒實作、或實作時做了
+    詮釋，於是譯文順手照實作寫、把原文的另一半略掉。略掉的那一句在畫面上無聲
+    無息——玩家看到的是一張比原作簡單的卡，而資料裡沒有任何地方說它被改過。
+    數字是這種漏寫最容易留下的痕跡：少一個條件門檻或少一段效果，就少一個數字。
+    """
+    doc = _text_file(lang)
+    if doc is None:
+        pytest.skip(f"data/cards.{lang}.json 尚未建立")
+    digits = re.compile(r"\d+")
+    bad = []
+    for card in card_db().values():
+        if not card.effect_ja:
+            continue
+        want = collections.Counter(digits.findall(_PER_UNIT_ONE.sub("につき", card.effect_ja)))
+        text = (doc[card.number] or {}).get("effect") or ""
+        for word, value in _NUMBER_WORDS.items():
+            text = re.sub(rf"\b{word}\b", value, text, flags=re.IGNORECASE)
+        missing = want - collections.Counter(digits.findall(text))
+        if missing:
+            bad.append(f"{card.number} 少了 {sorted(missing.elements())}："
+                       f"{card.effect_ja} ／ {text}")
+    assert not bad, f"{lang} 的譯文漏掉原文的數字：" + "；".join(bad)
