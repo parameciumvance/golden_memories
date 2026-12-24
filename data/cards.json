@@ -1261,7 +1261,7 @@
     "number": "01-124R", "name_ja": "ポレイド", "color": "blue", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "SET：相手の心-2。3ラウンド経過したとき発動。",
-    "effect_icon": null,
+    "effect_icon": "set",
     "effects": [
       {"timing": "set", "setCond": {"stat": "roundsSinceSet", "op": ">=", "value": 3}, "do": [{"type": "heart", "op": "add", "value": -2, "of": "opponent"}]}
     ],
@@ -1271,7 +1271,7 @@
     "number": "01-125R", "name_ja": "ドグラケル", "color": "red", "atk": 7,
     "rarity": "r", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "SET：相手に直接ダメージ15。相手に30以上の攻撃ダメージを与えたとき発動。",
-    "effect_icon": null,
+    "effect_icon": "set",
     "effects": [
       {"timing": "set", "setCond": {"stat": "dmgDealtAttack", "op": ">=", "value": 30}, "do": [{"type": "directDamage", "value": 15, "of": "opponent"}]}
     ],
@@ -1409,7 +1409,7 @@
     "number": "01-139R", "name_ja": "バルンルン", "color": "blue", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "SET：次のラウンド開始時 先攻後攻は入れ替わらない。25以上の攻撃ダメージを与えたとき発動。",
-    "effect_icon": null,
+    "effect_icon": "set",
     "effects": [
       {"timing": "set", "setCond": {"stat": "dmgDealtAttack", "op": ">=", "value": 25}, "do": [{"type": "keepTurnOrder"}]}
     ],
@@ -1522,7 +1522,7 @@
     "number": "01-150R", "name_ja": "バルカンのはか", "color": "blue", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "SET：相手に直接ダメージ20。相手が格闘見開きを使用したとき発動。",
-    "effect_icon": null,
+    "effect_icon": "set",
     "effects": [
       {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "格闘", "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
     ],
@@ -1532,7 +1532,7 @@
     "number": "01-151R", "name_ja": "泣き虫みかちゃん", "color": "blue", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "SET：相手に直接ダメージ20。相手が重力見開きを使用したとき発動。",
-    "effect_icon": null,
+    "effect_icon": "set",
     "effects": [
       {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "重力", "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
     ],
@@ -1542,7 +1542,7 @@
     "number": "01-152R", "name_ja": "にょきまろ", "color": "blue", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
     "effect_ja": "SET：相手に直接ダメージ20。相手が幻惑見開きを使用したとき発動。",
-    "effect_icon": null,
+    "effect_icon": "set",
     "effects": [
       {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "幻惑", "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
     ],
@@ -1552,7 +1552,7 @@
     "number": "01-153R", "name_ja": "恵のお弁当", "color": "blue", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "SET：相手に直接ダメージ20。相手が雷見開きを使用したとき発動。",
-    "effect_icon": null,
+    "effect_icon": "set",
     "effects": [
       {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "雷", "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
     ],
@@ -1582,7 +1582,7 @@
     "number": "01-156R", "name_ja": "ティーナ", "color": "blue", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "SET：相手に直接ダメージ20。相手が守護見開きを使用したとき発動。",
-    "effect_icon": null,
+    "effect_icon": "set",
     "effects": [
       {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "守護", "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
     ],
@@ -1632,7 +1632,7 @@
     "number": "01-161R", "name_ja": "あがるぞ", "color": "red", "atk": 8,
     "rarity": "c", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "SET：相手の心-1。25以上の攻撃ダメージを与えたとき発動。",
-    "effect_icon": null,
+    "effect_icon": "set",
     "effects": [
       {"timing": "set", "setCond": {"stat": "dmgDealtAttack", "op": ">=", "value": 25}, "do": [{"type": "heart", "op": "add", "value": -1, "of": "opponent"}]}
     ],
@@ -1642,7 +1642,7 @@
     "number": "01-162R", "name_ja": "サイス", "color": "blue", "atk": 4,
     "rarity": "r", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "SET：次のラウンド中 攻+20。相手の効果で攻が下がったとき発動。",
-    "effect_icon": null,
+    "effect_icon": "set",
     "effects": [
       {"timing": "set", "setCond": {"stat": "atkCutByOpponent", "op": ">=", "value": 1}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 20, "of": "self"}]}]}
     ],
@@ -1752,7 +1752,7 @@
     "number": "01-173R", "name_ja": "バルカン300", "color": "blue", "atk": 15,
     "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "SET：次のラウンド開始時 先攻後攻は入れ替わらない。相手より多く攻撃ダメージを与えたとき発動。",
-    "effect_icon": null,
+    "effect_icon": "set",
     "effects": [
       {"timing": "set", "setCond": {"stat": "dmgDealtAttack", "cmp": "self_gt_opp"}, "do": [{"type": "keepTurnOrder"}]}
     ],

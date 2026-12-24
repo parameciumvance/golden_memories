@@ -545,6 +545,10 @@ DSL、補行為測試——現行 20 張就是這樣做出來的。603 張是 30
   心之力的單回合加減與天花板合流於 `effective_heart`、新動作 `hp(half)`／`destroySet`／
   `keepTurnOrder`、新 stat `shield`／`hasSet`／`roundsSinceSet`／`atkDownFromInitial`／
   `atkCutByOpponent`、`guaranteeLucky` 的 `scope` 終於真的被讀。可用卡池 152 → 180
+- SET 卡的 `effect_icon` 補完 11 張（`01-124R`、`01-125R`、`01-139R`、`01-150R`〜`01-153R`、
+  `01-156R`、`01-161R`、`01-162R`、`01-173R`）：23 張卡面印 `SET：` 的卡原本只標了 12 張，
+  漏標的在畫面上整段擠成一行。逐張比對卡圖確認是轉錄漏了，另以效果框底色佐證
+  （SET 卡紅底 0.376〜0.760、其餘灰底 0.000〜0.034，中間沒有灰色地帶）
 - 三語介面（`add-trilingual-ui`）：介面文字全部移出程式、進 `frontend/i18n/<語言>.json`，
   卡片內容進 `data/cards.<語言>.json`；規則層只回報 `{code, values}`，句子一律在前端以模板
   與具名插值組出來。兩側的可用語言都是掃目錄得出的，新增一種語言不必改程式。

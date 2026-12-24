@@ -863,3 +863,56 @@ def test_a_language_is_recognised_by_its_file_not_by_a_list_in_the_code(tmp_path
     assert views._text_langs() == ("en", "fr", "zh-TW"), (
         "多放一個 cards.fr.json 之後 fr 沒有被認得——那表示語言清單還是寫死在程式裡，"
         "README 說的「新增一種語言只需新增文本」是假的")
+
+
+# ---------- SET 卡（任務 7.13）----------
+
+SET_PREFIX = "SET"
+I18N_DIR = Path(__file__).resolve().parents[1] / "frontend/i18n"
+
+
+def _set_cards() -> set[str]:
+    return {n for n, c in card_db().items() if (c.effect_ja or "").startswith(SET_PREFIX)}
+
+
+def test_a_card_that_prints_set_is_marked_as_one():
+    """卡面以 `SET：` 開頭的卡 SHALL 帶 `effect_icon: "set"`，其餘 SHALL NOT 帶。
+
+    漏標的代價只在畫面上看得見：前端據此把「效果」與「發動條件」分成兩行（`effectLines()`），
+    沒標的那張就整段擠成一行。2026-12-25 查出 180 張裡有 11 張漏標（`01-124R` 等），
+    逐張比對卡圖確認都印著同一個金色 `SET：` 徽章，是轉錄漏了而不是另有判準。
+
+    客觀佐證：SET 卡的效果框是紅底、其餘是灰底，量下來紅底像素比例 0.376〜0.760 對
+    0.000〜0.034，中間沒有任何一張落在灰色地帶——所以這 23 張就是全部。
+    """
+    marked = {n for n, c in card_db().items() if c.effect_icon == "set"}
+    printed = _set_cards()
+    assert marked == printed, (
+        f"漏標：{sorted(printed - marked)}；誤標：{sorted(marked - printed)}")
+
+
+@pytest.mark.parametrize("lang", ("zh-TW", "ja", "en"))
+def test_a_set_card_splits_into_what_it_does_and_when_it_fires(lang: str):
+    """每張 SET 卡的效果文在每一種語言下 SHALL 切得開（`battle-ui`）。
+
+    切法本身是一條文本（`card.setTail`），程式只負責套用——所以切不開的失敗方式是
+    「某一種語言的某張卡整段擠成一行」，而那只有打到那張卡才看得見。這條改成逐張問。
+
+    也驗反面：沒標 SET 的卡不該被這條規則誤切。
+    """
+    catalogue = json.loads((I18N_DIR / f"{lang}.json").read_text(encoding="utf-8"))
+    tail = re.compile(catalogue["card"]["setTail"])
+    doc = _text_file(lang) or {}
+    set_cards = _set_cards()
+    for number, card in card_db().items():
+        text = card.effect_ja if lang == "ja" else (doc.get(number) or {}).get("effect")
+        if not text:
+            continue
+        m = tail.search(text)
+        if number in set_cards:
+            assert m and m.start() > 0, (
+                f"{lang} 的 {number} 切不開：「{text}」比不到 /{tail.pattern}/，"
+                f"畫面上會整段擠成一行")
+        else:
+            assert not m, (
+                f"{lang} 的 {number} 不是 SET 卡卻比到了 /{tail.pattern}/：「{text}」")
