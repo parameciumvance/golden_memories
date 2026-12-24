@@ -1,6 +1,5 @@
 {
-  "_incomplete": "還在填：七個批次（共用表＋六批各 30 張），見 openspec/changes/add-trilingual-ui 任務 7.2–7.8。填完把這個鍵刪掉，逐張檢查才會生效。",
-  "_note": "第一彈卡片英文文本。name=英文卡名、effect=效果全文英譯（依 cards.json 的 effect_ja 直譯，不經中譯轉手）。角色名與咒語名以卡號對照姊妹專案 ../gash_card_battle/data/cards.en.json；查無而另訂的詞一律列在 _coined，連同為什麼查無。尚未翻譯的欄位是 null——後端的 _langs 會跳過空值，那一欄就落回日文原值（design 決策 2 的回退鏈）。用語沿用介面文本 frontend/i18n/en.json：見開き=page、⚡=attack、🛡=shield、♥/♡=HP、心の力=heart power、会心=critical hit、回避=evade。卡面印的 ♡ 照抄不翻成 HP——它是卡面本身的一部分，而且介面的對戰紀錄也寫 ♡（log.hpScaled）；角色能力的 ♥ 則寫成 HP，因為那一行是敘述不是卡面。修改本檔不影響遊戲邏輯。",
+  "_note": "第一彈卡片英文文本。name=英文卡名、effect=效果全文英譯（依 cards.json 的 effect_ja 直譯，不經中譯轉手）。角色名與咒語名以卡號對照姊妹專案 ../gash_card_battle/data/cards.en.json；查無而另訂的詞一律列在 _coined，連同為什麼查無；查得到但日文寫法不同的（如片假名對漢字、全形數字對半形）列在 _sourced_as，值是姊妹專案那邊的日文寫法。180 張已全部填完（2026-12-24），檔案不再掛 _incomplete，tests/test_content.py 的逐張檢查已生效。用語沿用介面文本 frontend/i18n/en.json：見開き=page、⚡=attack、🛡=shield、♥/♡=HP、心の力=heart power、会心=critical hit、回避=evade。卡面印的 ♡ 照抄不翻成 HP——它是卡面本身的一部分，而且介面的對戰紀錄也寫 ♡（log.hpScaled）；角色能力的 ♥ 則寫成 HP，因為那一行是敘述不是卡面。修改本檔不影響遊戲邏輯。",
   "_characters": {
     "ガッシュ": "Zatch",
     "ブラゴ": "Brago",
@@ -168,16 +167,16 @@
     "effect": "-1 heart power. The opponent gets -10 attack."
   },
   "01-178R": {
-    "name": null,
-    "effect": null
+    "name": "Shielding with My Own Body",
+    "effect": "-2 heart power. +30 shield. Set the opponent's critical rate to 0."
   },
   "01-179L": {
-    "name": null,
-    "effect": null
+    "name": "I Have No Idea What You're Saying!",
+    "effect": "During the next round, both sides get +10 attack."
   },
   "01-180R": {
-    "name": null,
-    "effect": null
+    "name": "Ka Ka Ka Ka Ka",
+    "effect": "SET: during the next round, +15 attack. Fires when you take 40 or more attack damage."
   },
   "01-140L": {
     "name": "Suzy Mizuno",
@@ -716,112 +715,117 @@
     "effect": "SET: 20 direct damage to the opponent. Fires when the opponent uses a Combat page."
   },
   "01-151R": {
-    "name": null,
-    "effect": null
+    "name": "Crybaby Mika",
+    "effect": "SET: 20 direct damage to the opponent. Fires when the opponent uses a Gravity page."
   },
   "01-152R": {
-    "name": null,
-    "effect": null
+    "name": "Sproutling",
+    "effect": "SET: 20 direct damage to the opponent. Fires when the opponent uses an Illusion page."
   },
   "01-153R": {
-    "name": null,
-    "effect": null
+    "name": "Megumi's Packed Lunch",
+    "effect": "SET: 20 direct damage to the opponent. Fires when the opponent uses a Thunder page."
   },
   "01-154L": {
-    "name": null,
-    "effect": null
+    "name": "Frozen Food",
+    "effect": "[When you go first] During this round, the opponent's effects cannot reduce your heart power. During the next round, +1 attack for each heart power."
   },
   "01-155L": {
-    "name": null,
-    "effect": null
+    "name": "Little Pear",
+    "effect": "+1 attack for every 2 Golden Memories built into your deck."
   },
   "01-156R": {
-    "name": null,
-    "effect": null
+    "name": "Tina",
+    "effect": "SET: 20 direct damage to the opponent. Fires when the opponent uses a Protection page."
   },
   "01-157L": {
-    "name": null,
-    "effect": null
+    "name": "I'm Alone Too",
+    "effect": "-1 heart power. During the next round, +12 attack."
   },
   "01-158R": {
-    "name": null,
-    "effect": null
+    "name": "My Turn",
+    "effect": "10 direct damage to yourself. +1 heart power."
   },
   "01-159R": {
-    "name": null,
-    "effect": null
+    "name": "Just Run!!!",
+    "effect": "[Heart power 10 or more] +14 attack."
   },
   "01-160L": {
-    "name": null,
-    "effect": null
+    "name": "The Visitor in Black",
+    "effect": "-1 heart power."
   },
   "01-161R": {
-    "name": null,
-    "effect": null
+    "name": "Let's Get Fired Up",
+    "effect": "SET: the opponent gets -1 heart power. Fires when you deal 25 or more attack damage."
   },
   "01-162R": {
-    "name": null,
-    "effect": null
+    "name": "Saisu",
+    "effect": "SET: during the next round, +20 attack. Fires when the opponent's effects reduce your attack."
   },
   "01-163L": {
-    "name": null,
-    "effect": null
+    "name": "Lunch",
+    "effect": "[When the opponent's attack is 50 or more] 20 direct damage to the opponent."
   },
   "01-164R": {
-    "name": null,
-    "effect": null
+    "name": "Seoshi",
+    "effect": "[When you go first] +6 attack. During this round, the opponent's effects cannot reduce your attack."
   },
   "01-165R": {
-    "name": null,
-    "effect": null
+    "name": "Aiming to Be a Kind King",
+    "effect": "[Heart power 8 or more] +1 attack for each Golden Memory built into your deck."
   },
   "01-166L": {
-    "name": null,
-    "effect": null
+    "name": "The Wish to Make a King",
+    "effect": "[Heart power 8 or more] +1 shield for each Golden Memory built into your deck."
   },
   "01-167L": {
-    "name": null,
-    "effect": null
+    "name": "Kiyo in Hospital",
+    "effect": "[When you have less ♡ than the opponent] ♡+10."
   },
   "01-168R": {
-    "name": null,
-    "effect": null
+    "name": "Zatch's Pursuit",
+    "effect": "[When you have less ♡ than the opponent] During the next round, +10 attack."
   },
   "01-169L": {
-    "name": null,
-    "effect": null
+    "name": "That Feels Good",
+    "effect": "+3 attack for each heart power. Set your heart power to 0."
   },
   "01-170R": {
-    "name": null,
-    "effect": null
+    "name": "Dino Rignon",
+    "effect": "+2 attack for each point of difference between the two heart power totals."
   },
   "01-171R": {
-    "name": null,
-    "effect": null
+    "name": "Tearful Power Spell",
+    "effect": "[Heart power 8 or more] During the next round, +10 attack. ♡+20."
   },
   "01-172L": {
-    "name": null,
-    "effect": null
+    "name": "A Promise with Kolulu",
+    "effect": "[Heart power 8 or more] During the next round, +1 attack for each Golden Memory built into your deck."
   },
   "01-173R": {
-    "name": null,
-    "effect": null
+    "name": "Volcan 300",
+    "effect": "SET: at the start of the next round, the turn order does not swap. Fires when you deal more attack damage than the opponent."
   },
   "01-174L": {
-    "name": null,
-    "effect": null
+    "name": "Naomi",
+    "effect": "[When the opponent has a SET] Destroy the opponent's SET. 10 direct damage to the opponent."
   },
   "01-175L": {
-    "name": null,
-    "effect": null
+    "name": "Traveller of Freedom",
+    "effect": "[Heart power 3 or more] Both sides get +2 heart power."
   },
   "01-176R": {
-    "name": null,
-    "effect": null
+    "name": "Let's Become King",
+    "effect": "[When you have less heart power than the opponent] +15 attack."
   },
   "01-177L": {
-    "name": null,
-    "effect": null
+    "name": "We'll Take It Back Ourselves",
+    "effect": "[When your attack is lower than its starting value] +15 attack."
+  },
+  "_sourced_as": {
+    "水野スズメ": "水野鈴芽",
+    "一緒に戦ってくれるかい": "一緒に戦ってくれるかい？",
+    "バルカン300": "バルカン３００"
   },
   "_coined": {
     "重力": "屬性名：姊妹專案把 `重力` 寫成 Down Force，那是另一款作品的卡面副標，不是屬性名；這裡取 Gravity。",
@@ -880,7 +884,6 @@
     "遅れてきた英雄": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
     "無敵の英雄": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
     "ルシカに笑顔を": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ルシカ`→Rushka。",
-    "一緒に戦ってくれるかい": "卡名：姊妹專案有 `一緒に戦ってくれるかい？`（多一個問號）→Will You Help Me Fight?，日文名不完全相同，英文沿用其譯名。",
     "街中の大スター": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
     "戦いの始まり": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
     "絶世の美男子": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
@@ -932,6 +935,32 @@
     "ナオミちゃんの救い": "卡名：姊妹專案卡表查無，另訂；該專案有同角色的 `ナオミちゃんの助け`→Naomi's Help，本卡是「救い」不是「助け」，故另譯 Naomi's Rescue。",
     "バルカンのはか": "卡名：姊妹專案卡表查無，另訂；`バルカン` 用其 `バルカン３００`→Volcan 300 的 Volcan。",
     "高嶺華": "卡名：姊妹專案寫 `Mrs. Takamine (Hana Takamine)`，那是帶稱謂的注記寫法，當卡名太長；只取其中的人名 Hana Takamine。",
-    "高嶺清太郎": "卡名：姊妹專案寫 `Mr. Takamine (Seitaro Takamine)`，同上，只取人名 Seitaro Takamine。"
+    "高嶺清太郎": "卡名：姊妹專案寫 `Mr. Takamine (Seitaro Takamine)`，同上，只取人名 Seitaro Takamine。",
+    "冷凍食品": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "私も一人": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "オレの番": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "走ってしまえ！！！": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "黒の来訪者": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "あがるぞ": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "お昼ご飯": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "王にしたい気持ち": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "気持ちがいいや": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "涙の強化呪文": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "自由の旅人": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "王様になろう": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "わしらで取り戻す": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "身を挺した守り": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "何言ってるかわかんねーや！": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "カカカカカ": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "泣き虫みかちゃん": "卡名：姊妹專案卡表查無，另訂；`泣き虫` 照其 `泣き虫ガッシュ`→Crybaby Zatch 的處理寫成 Crybaby。",
+    "にょきまろ": "卡名：姊妹專案卡表查無，另訂。這是賈修替盆栽取的名字（にょき＝冒出來的狀聲詞、まろ＝名字後綴），取意譯 Sproutling，與繁中的「冒芽丸」同一個讀法。",
+    "恵のお弁当": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `恵のコンサート`→Megumi's Concert 的 Megumi。",
+    "洋ナシちゃん": "卡名：姊妹專案卡表查無，另訂。`洋ナシ`＝西洋梨，`ちゃん` 照 `ナオミちゃん`→Naomi 的處理不另譯。",
+    "やさしい王様を目指して": "卡名：姊妹專案卡表查無，另訂；`やさしい王様` 用其 →Kind King。",
+    "清麿の入院": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `高嶺清麿`→Kiyo Takamine 的名。",
+    "ガッシュの追跡": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ガッシュ・ベル`→Zatch Bell 的名。",
+    "コルルとの約束": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `コルル`→Kolulu。",
+    "ガッシュ": "角色名：姊妹專案收的是全名 `ガッシュ・ベル`→Zatch Bell，本專案 `data/characters.json` 用的是簡稱；取其名 Zatch（該專案的卡名如 `泣き虫ガッシュ`→Crybaby Zatch 也這樣用）。",
+    "フォルゴレ": "角色名：姊妹專案收的是全名 `パルコ・フォルゴレ`→Parco Folgore，本專案用的是簡稱；取其姓 Folgore（該專案的 `フォルゴレのダンス`→Folgore's Dance 也這樣用）。"
   }
 }

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from golden.engine.cards import GOLDEN_HP_BONUS, Card, card_db
 from golden.engine.characters import Character, character_db
 from golden.engine.deck import (
@@ -401,6 +404,80 @@ def test_already_translated_cards_agree_on_a_name(lang: str):
             by_ja.setdefault(card.name_ja, set()).add(name)
     clashes = {ja: sorted(v) for ja, v in by_ja.items() if len(v) > 1}
     assert not clashes, f"同一日文名有多種 {lang} 譯名：{clashes}"
+
+
+# 姊妹專案 ../gash_card_battle 是另一款作品（THE CARD BATTLE）的卡表，兩邊共用原作的
+# 人名與咒語名。英文譯名以**卡號對照**從那裡查，不是音譯——見 docs/skills-ja.md。
+SISTER = Path(__file__).resolve().parents[2] / "gash_card_battle/data"
+
+
+def _sister_index() -> dict[str, str] | None:
+    """姊妹專案的「日文 → 英文」對照：卡名走 name_ja、屬性走 attr 欄。"""
+    try:
+        en = json.loads((SISTER / "cards.en.json").read_text(encoding="utf-8"))
+        ja = json.loads((SISTER / "cards.ja.json").read_text(encoding="utf-8"))
+    except OSError:
+        return None
+    idx: dict[str, str] = {}
+    for key, card in en.items():
+        if key == "_names" or not isinstance(card, dict):
+            continue
+        if card.get("name_ja") and card.get("name"):
+            idx.setdefault(card["name_ja"], card["name"])
+        other = ja.get(key)
+        if isinstance(other, dict) and other.get("attr") and card.get("attr"):
+            idx.setdefault(other["attr"], card["attr"])
+    return idx
+
+
+def test_every_english_name_is_either_looked_up_or_declared_as_ours():
+    """每個英文專有名詞 SHALL 要嘛對得上姊妹專案，要嘛在 `_coined`／`_sourced_as` 有交代。
+
+    為什麼需要這一條：音譯一個咒語名永遠「看起來沒問題」——`Rerudo` 和 `Reludo`
+    一樣像樣，而只有卡號對照分得出哪個是原作用的。沒有這條檢查，查證過的譯名與
+    當場編的譯名在檔案裡長得一模一樣，下一個人沒有辦法分辨。
+
+    `_sourced_as` 是「查得到但日文寫法不同」的那一類（片假名對漢字、全形數字對半形）：
+    它要指出對方的日文寫法，而且英文必須真的等於對方那一筆，否則就只是另一種編造。
+    """
+    doc = _text_file("en")
+    if doc is None:
+        pytest.skip("data/cards.en.json 尚未建立")
+    idx = _sister_index()
+    if idx is None:
+        pytest.skip(f"找不到姊妹專案卡表（{SISTER}）")
+
+    coined, aka = doc.get("_coined") or {}, doc.get("_sourced_as") or {}
+    # 一個日文名可能對到多張卡，收**全部**的譯名而不是最後一張的：同名卡只要有一張
+    # 寫錯，後面一張正確的就會把它蓋掉，錯的那張永遠不會被看見。
+    terms: dict[str, set[str]] = {}
+    for table in ("_characters", "_attributes"):
+        for ja, got in (doc.get(table) or {}).items():
+            terms.setdefault(ja, set()).add(got)
+    for card in card_db().values():
+        terms.setdefault(card.name_ja, set()).add(doc[card.number]["name"])
+
+    undeclared, wrong, stale = [], [], []
+    for ja, got in sorted((ja, g) for ja, gs in terms.items() for g in gs):
+        if ja in aka:
+            key = aka[ja]
+            if key not in idx:
+                stale.append(f"{ja}（_sourced_as 指向 {key}，對方沒有這一筆）")
+            elif idx[key] != got:
+                wrong.append(f"{ja}：我們寫 {got!r}，{key} 那邊是 {idx[key]!r}")
+            continue
+        if ja in coined:
+            if ja in idx and idx[ja] == got:
+                stale.append(f"{ja}（標成另訂，其實對方就是 {got!r}）")
+            continue
+        if ja not in idx:
+            undeclared.append(ja)
+        elif idx[ja] != got:
+            wrong.append(f"{ja}：我們寫 {got!r}，對方是 {idx[ja]!r}")
+    assert not undeclared, f"查無出處又沒列進 _coined：{sorted(undeclared)}"
+    assert not wrong, f"與姊妹專案不一致又沒交代：{wrong}"
+    assert not stale, f"_coined／_sourced_as 的帳過期了：{stale}"
+
 
 
 @pytest.mark.parametrize("lang", TEXT_LANGS)
