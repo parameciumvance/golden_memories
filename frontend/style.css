@@ -56,6 +56,11 @@ body {
 .sub { color: #c9b98f; }
 .deckpick { display: flex; gap: 20px; justify-content: center; margin: 24px 0; flex-wrap: wrap; }
 .deckpick label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #d9c79a; }
+/* 下拉的寬度是由最長的那個選項撐出來的，所以它隨語言變：繁中 322px 並排得下，
+   日文 442、英文 460 就擠不下 884px 的容器，兩個下拉折成上下兩列、開始畫面高 80px。
+   釘一個上限讓三種語言都並排（420×2＋20 ＝ 860 ≤ 884）；選項被截斷不要緊，
+   拉開下拉就看得到全文，而牌組名的前半（角色）本來就是辨識用的那一半。 */
+.deckpick select { max-width: 420px; text-overflow: ellipsis; }
 select {
   background: var(--panel); color: var(--ink); border: 1px solid var(--gold2);
   padding: 8px 10px; border-radius: 8px; min-width: 180px; font-size: 15px;

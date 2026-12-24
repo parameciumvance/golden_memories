@@ -67,6 +67,7 @@ async function loadMeta() {
   fillDeckSelects();
   HAS_ART = !!META.assets_installed;
   $("start-hint").textContent = HAS_ART ? "" : I18n.t("start.noArt");
+  $("house-rules").textContent = META.house_rules?.invented ? I18n.t("start.houseRules") : "";
 }
 
 /* 介面文本目錄。可用語言由伺服器回報（localization〈可用語言由伺服器回報〉），
@@ -131,6 +132,7 @@ function switchLang(code) {
   applyStaticText();
   renderLangPick();
   $("start-hint").textContent = HAS_ART ? "" : I18n.t("start.noArt");
+  $("house-rules").textContent = META.house_rules?.invented ? I18n.t("start.houseRules") : "";
   fillDeckSelects();
   renderLog();
   if (!$("decks").classList.contains("hidden")) renderDeckList();

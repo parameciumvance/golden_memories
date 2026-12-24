@@ -91,7 +91,9 @@ def test_meta_says_the_crit_numbers_are_invented():
     """
     r = client.get("/api/meta").json()["house_rules"]
     assert r["invented"] is True
-    assert "自訂" in r["note"] and "不是原作數值" in r["note"]
+    # 句子不由伺服器送：那是介面文字，三種語言各一份（文本鍵 start.houseRules，
+    # 由 tests/test_i18n.py 保證三份目錄都有）。伺服器只負責說「這些數字是編的」。
+    assert "note" not in r, "規則層不該送成句的文案（add-trilingual-ui 決策 4）"
     assert set(r) >= {"crit_base_rate_percent", "crit_damage_percent",
                       "evasion_base_rate_percent"}
 

@@ -150,8 +150,10 @@ def _house_rules() -> dict:
         "crit_base_rate_percent": r.crit_base_rate_percent,
         "crit_damage_percent": r.crit_damage_percent,
         "evasion_base_rate_percent": r.evasion_base_rate_percent,
+        # 只送事實，不送句子。這幾個數字是本專案編的（design 決策 13），而「那是編的」
+        # 這件事該讓玩家看到——但那句話是介面文字，成句在前端（文本鍵 start.houseRules）。
+        # 原本這裡釘著一句中文，於是日文與英文介面要嘛看到中文、要嘛什麼都看不到。
         "invented": True,
-        "note": "会心率、倍率、回避率是本專案自訂的數值，不是原作數值（原作已停服，查不到）",
     }
 
 
