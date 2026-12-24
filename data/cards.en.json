@@ -1,0 +1,826 @@
+{
+  "_incomplete": "還在填：七個批次（共用表＋六批各 30 張），見 openspec/changes/add-trilingual-ui 任務 7.2–7.8。填完把這個鍵刪掉，逐張檢查才會生效。",
+  "_note": "第一彈卡片英文文本。name=英文卡名、effect=效果全文英譯（依 cards.json 的 effect_ja 直譯，不經中譯轉手）。角色名與咒語名以卡號對照姊妹專案 ../gash_card_battle/data/cards.en.json，查無者另訂並在本註記列出。尚未翻譯的欄位是 null——後端的 _langs 會跳過空值，那一欄就落回日文原值（design 決策 2 的回退鏈）。修改本檔不影響遊戲邏輯。",
+  "_characters": {
+    "ガッシュ": null,
+    "ブラゴ": null,
+    "ウォンレイ": null,
+    "ティオ": null,
+    "キャンチョメ": null,
+    "ヨポポ": null,
+    "水野スズメ": null,
+    "高嶺清麿": null,
+    "シェリー": null,
+    "リィエン": null,
+    "ココ": null,
+    "フォルゴレ": null
+  },
+  "_skills": {
+    "電撃少年": {
+      "name": null,
+      "text": null
+    },
+    "熱きなにか": {
+      "name": null,
+      "text": null
+    },
+    "嬉しい力": {
+      "name": null,
+      "text": null
+    },
+    "頼もしき相棒": {
+      "name": null,
+      "text": null
+    },
+    "活路を開く思い": {
+      "name": null,
+      "text": null
+    },
+    "戦いを終わらす鍵": {
+      "name": null,
+      "text": null
+    },
+    "異なる強さ": {
+      "name": null,
+      "text": null
+    },
+    "戦いの挟持": {
+      "name": null,
+      "text": null
+    },
+    "磨いた力": {
+      "name": null,
+      "text": null
+    },
+    "もう惑わされない…": {
+      "name": null,
+      "text": null
+    },
+    "守る王の姿": {
+      "name": null,
+      "text": null
+    },
+    "心に刻む": {
+      "name": null,
+      "text": null
+    },
+    "今度は私達の番！！": {
+      "name": null,
+      "text": null
+    },
+    "力強い仲間": {
+      "name": null,
+      "text": null
+    },
+    "戦う覚悟": {
+      "name": null,
+      "text": null
+    },
+    "自信と勇気": {
+      "name": null,
+      "text": null
+    },
+    "グルービー！！！": {
+      "name": null,
+      "text": null
+    },
+    "冷静な判断力": {
+      "name": null,
+      "text": null
+    }
+  },
+  "_attributes": {
+    "雷": null,
+    "重力": null,
+    "守護": null,
+    "植物": null,
+    "格闘": null,
+    "信愛": null,
+    "斬撃": null,
+    "幻惑": null,
+    "氷結": null,
+    "大地": null,
+    "鋼鉄": null,
+    "爆炎": null
+  },
+  "01-001L": {
+    "name": null,
+    "effect": null
+  },
+  "01-002R": {
+    "name": null,
+    "effect": null
+  },
+  "01-019L": {
+    "name": null,
+    "effect": null
+  },
+  "01-020R": {
+    "name": null,
+    "effect": null
+  },
+  "01-037L": {
+    "name": null,
+    "effect": null
+  },
+  "01-038R": {
+    "name": null,
+    "effect": null
+  },
+  "01-055L": {
+    "name": null,
+    "effect": null
+  },
+  "01-056R": {
+    "name": null,
+    "effect": null
+  },
+  "01-073L": {
+    "name": null,
+    "effect": null
+  },
+  "01-074R": {
+    "name": null,
+    "effect": null
+  },
+  "01-091L": {
+    "name": null,
+    "effect": null
+  },
+  "01-092R": {
+    "name": null,
+    "effect": null
+  },
+  "01-093L": {
+    "name": null,
+    "effect": null
+  },
+  "01-094R": {
+    "name": null,
+    "effect": null
+  },
+  "01-088R": {
+    "name": null,
+    "effect": null
+  },
+  "01-137R": {
+    "name": null,
+    "effect": null
+  },
+  "01-178R": {
+    "name": null,
+    "effect": null
+  },
+  "01-179L": {
+    "name": null,
+    "effect": null
+  },
+  "01-180R": {
+    "name": null,
+    "effect": null
+  },
+  "01-140L": {
+    "name": null,
+    "effect": null
+  },
+  "01-003L": {
+    "name": null,
+    "effect": null
+  },
+  "01-004R": {
+    "name": null,
+    "effect": null
+  },
+  "01-005L": {
+    "name": null,
+    "effect": null
+  },
+  "01-006R": {
+    "name": null,
+    "effect": null
+  },
+  "01-007L": {
+    "name": null,
+    "effect": null
+  },
+  "01-008R": {
+    "name": null,
+    "effect": null
+  },
+  "01-009L": {
+    "name": null,
+    "effect": null
+  },
+  "01-010R": {
+    "name": null,
+    "effect": null
+  },
+  "01-011L": {
+    "name": null,
+    "effect": null
+  },
+  "01-012R": {
+    "name": null,
+    "effect": null
+  },
+  "01-013L": {
+    "name": null,
+    "effect": null
+  },
+  "01-014R": {
+    "name": null,
+    "effect": null
+  },
+  "01-015L": {
+    "name": null,
+    "effect": null
+  },
+  "01-016R": {
+    "name": null,
+    "effect": null
+  },
+  "01-017L": {
+    "name": null,
+    "effect": null
+  },
+  "01-018R": {
+    "name": null,
+    "effect": null
+  },
+  "01-021L": {
+    "name": null,
+    "effect": null
+  },
+  "01-022R": {
+    "name": null,
+    "effect": null
+  },
+  "01-023L": {
+    "name": null,
+    "effect": null
+  },
+  "01-024R": {
+    "name": null,
+    "effect": null
+  },
+  "01-025L": {
+    "name": null,
+    "effect": null
+  },
+  "01-026R": {
+    "name": null,
+    "effect": null
+  },
+  "01-027L": {
+    "name": null,
+    "effect": null
+  },
+  "01-028R": {
+    "name": null,
+    "effect": null
+  },
+  "01-029L": {
+    "name": null,
+    "effect": null
+  },
+  "01-030R": {
+    "name": null,
+    "effect": null
+  },
+  "01-031L": {
+    "name": null,
+    "effect": null
+  },
+  "01-032R": {
+    "name": null,
+    "effect": null
+  },
+  "01-033L": {
+    "name": null,
+    "effect": null
+  },
+  "01-034R": {
+    "name": null,
+    "effect": null
+  },
+  "01-035L": {
+    "name": null,
+    "effect": null
+  },
+  "01-036R": {
+    "name": null,
+    "effect": null
+  },
+  "01-039L": {
+    "name": null,
+    "effect": null
+  },
+  "01-040R": {
+    "name": null,
+    "effect": null
+  },
+  "01-041L": {
+    "name": null,
+    "effect": null
+  },
+  "01-042R": {
+    "name": null,
+    "effect": null
+  },
+  "01-043L": {
+    "name": null,
+    "effect": null
+  },
+  "01-044R": {
+    "name": null,
+    "effect": null
+  },
+  "01-045L": {
+    "name": null,
+    "effect": null
+  },
+  "01-046R": {
+    "name": null,
+    "effect": null
+  },
+  "01-047L": {
+    "name": null,
+    "effect": null
+  },
+  "01-048R": {
+    "name": null,
+    "effect": null
+  },
+  "01-049L": {
+    "name": null,
+    "effect": null
+  },
+  "01-050R": {
+    "name": null,
+    "effect": null
+  },
+  "01-051L": {
+    "name": null,
+    "effect": null
+  },
+  "01-052R": {
+    "name": null,
+    "effect": null
+  },
+  "01-053L": {
+    "name": null,
+    "effect": null
+  },
+  "01-054R": {
+    "name": null,
+    "effect": null
+  },
+  "01-057L": {
+    "name": null,
+    "effect": null
+  },
+  "01-058R": {
+    "name": null,
+    "effect": null
+  },
+  "01-059L": {
+    "name": null,
+    "effect": null
+  },
+  "01-060R": {
+    "name": null,
+    "effect": null
+  },
+  "01-061L": {
+    "name": null,
+    "effect": null
+  },
+  "01-062R": {
+    "name": null,
+    "effect": null
+  },
+  "01-063L": {
+    "name": null,
+    "effect": null
+  },
+  "01-064R": {
+    "name": null,
+    "effect": null
+  },
+  "01-065L": {
+    "name": null,
+    "effect": null
+  },
+  "01-066R": {
+    "name": null,
+    "effect": null
+  },
+  "01-067L": {
+    "name": null,
+    "effect": null
+  },
+  "01-068R": {
+    "name": null,
+    "effect": null
+  },
+  "01-069L": {
+    "name": null,
+    "effect": null
+  },
+  "01-070R": {
+    "name": null,
+    "effect": null
+  },
+  "01-071L": {
+    "name": null,
+    "effect": null
+  },
+  "01-072R": {
+    "name": null,
+    "effect": null
+  },
+  "01-075L": {
+    "name": null,
+    "effect": null
+  },
+  "01-076R": {
+    "name": null,
+    "effect": null
+  },
+  "01-077L": {
+    "name": null,
+    "effect": null
+  },
+  "01-078R": {
+    "name": null,
+    "effect": null
+  },
+  "01-079L": {
+    "name": null,
+    "effect": null
+  },
+  "01-080R": {
+    "name": null,
+    "effect": null
+  },
+  "01-081L": {
+    "name": null,
+    "effect": null
+  },
+  "01-082R": {
+    "name": null,
+    "effect": null
+  },
+  "01-083L": {
+    "name": null,
+    "effect": null
+  },
+  "01-084R": {
+    "name": null,
+    "effect": null
+  },
+  "01-085L": {
+    "name": null,
+    "effect": null
+  },
+  "01-086R": {
+    "name": null,
+    "effect": null
+  },
+  "01-087L": {
+    "name": null,
+    "effect": null
+  },
+  "01-089L": {
+    "name": null,
+    "effect": null
+  },
+  "01-090R": {
+    "name": null,
+    "effect": null
+  },
+  "01-095L": {
+    "name": null,
+    "effect": null
+  },
+  "01-096L": {
+    "name": null,
+    "effect": null
+  },
+  "01-097L": {
+    "name": null,
+    "effect": null
+  },
+  "01-098R": {
+    "name": null,
+    "effect": null
+  },
+  "01-099L": {
+    "name": null,
+    "effect": null
+  },
+  "01-100R": {
+    "name": null,
+    "effect": null
+  },
+  "01-101L": {
+    "name": null,
+    "effect": null
+  },
+  "01-102R": {
+    "name": null,
+    "effect": null
+  },
+  "01-103L": {
+    "name": null,
+    "effect": null
+  },
+  "01-104R": {
+    "name": null,
+    "effect": null
+  },
+  "01-105L": {
+    "name": null,
+    "effect": null
+  },
+  "01-106R": {
+    "name": null,
+    "effect": null
+  },
+  "01-107R": {
+    "name": null,
+    "effect": null
+  },
+  "01-108R": {
+    "name": null,
+    "effect": null
+  },
+  "01-109L": {
+    "name": null,
+    "effect": null
+  },
+  "01-110R": {
+    "name": null,
+    "effect": null
+  },
+  "01-111L": {
+    "name": null,
+    "effect": null
+  },
+  "01-112R": {
+    "name": null,
+    "effect": null
+  },
+  "01-113L": {
+    "name": null,
+    "effect": null
+  },
+  "01-114R": {
+    "name": null,
+    "effect": null
+  },
+  "01-115L": {
+    "name": null,
+    "effect": null
+  },
+  "01-116R": {
+    "name": null,
+    "effect": null
+  },
+  "01-117L": {
+    "name": null,
+    "effect": null
+  },
+  "01-118R": {
+    "name": null,
+    "effect": null
+  },
+  "01-119L": {
+    "name": null,
+    "effect": null
+  },
+  "01-120R": {
+    "name": null,
+    "effect": null
+  },
+  "01-121L": {
+    "name": null,
+    "effect": null
+  },
+  "01-122R": {
+    "name": null,
+    "effect": null
+  },
+  "01-123L": {
+    "name": null,
+    "effect": null
+  },
+  "01-124R": {
+    "name": null,
+    "effect": null
+  },
+  "01-125R": {
+    "name": null,
+    "effect": null
+  },
+  "01-126L": {
+    "name": null,
+    "effect": null
+  },
+  "01-127L": {
+    "name": null,
+    "effect": null
+  },
+  "01-128R": {
+    "name": null,
+    "effect": null
+  },
+  "01-129L": {
+    "name": null,
+    "effect": null
+  },
+  "01-130R": {
+    "name": null,
+    "effect": null
+  },
+  "01-131L": {
+    "name": null,
+    "effect": null
+  },
+  "01-132R": {
+    "name": null,
+    "effect": null
+  },
+  "01-133L": {
+    "name": null,
+    "effect": null
+  },
+  "01-134R": {
+    "name": null,
+    "effect": null
+  },
+  "01-135L": {
+    "name": null,
+    "effect": null
+  },
+  "01-136R": {
+    "name": null,
+    "effect": null
+  },
+  "01-138L": {
+    "name": null,
+    "effect": null
+  },
+  "01-139R": {
+    "name": null,
+    "effect": null
+  },
+  "01-141L": {
+    "name": null,
+    "effect": null
+  },
+  "01-142L": {
+    "name": null,
+    "effect": null
+  },
+  "01-143R": {
+    "name": null,
+    "effect": null
+  },
+  "01-144R": {
+    "name": null,
+    "effect": null
+  },
+  "01-145R": {
+    "name": null,
+    "effect": null
+  },
+  "01-146R": {
+    "name": null,
+    "effect": null
+  },
+  "01-147L": {
+    "name": null,
+    "effect": null
+  },
+  "01-148L": {
+    "name": null,
+    "effect": null
+  },
+  "01-149L": {
+    "name": null,
+    "effect": null
+  },
+  "01-150R": {
+    "name": null,
+    "effect": null
+  },
+  "01-151R": {
+    "name": null,
+    "effect": null
+  },
+  "01-152R": {
+    "name": null,
+    "effect": null
+  },
+  "01-153R": {
+    "name": null,
+    "effect": null
+  },
+  "01-154L": {
+    "name": null,
+    "effect": null
+  },
+  "01-155L": {
+    "name": null,
+    "effect": null
+  },
+  "01-156R": {
+    "name": null,
+    "effect": null
+  },
+  "01-157L": {
+    "name": null,
+    "effect": null
+  },
+  "01-158R": {
+    "name": null,
+    "effect": null
+  },
+  "01-159R": {
+    "name": null,
+    "effect": null
+  },
+  "01-160L": {
+    "name": null,
+    "effect": null
+  },
+  "01-161R": {
+    "name": null,
+    "effect": null
+  },
+  "01-162R": {
+    "name": null,
+    "effect": null
+  },
+  "01-163L": {
+    "name": null,
+    "effect": null
+  },
+  "01-164R": {
+    "name": null,
+    "effect": null
+  },
+  "01-165R": {
+    "name": null,
+    "effect": null
+  },
+  "01-166L": {
+    "name": null,
+    "effect": null
+  },
+  "01-167L": {
+    "name": null,
+    "effect": null
+  },
+  "01-168R": {
+    "name": null,
+    "effect": null
+  },
+  "01-169L": {
+    "name": null,
+    "effect": null
+  },
+  "01-170R": {
+    "name": null,
+    "effect": null
+  },
+  "01-171R": {
+    "name": null,
+    "effect": null
+  },
+  "01-172L": {
+    "name": null,
+    "effect": null
+  },
+  "01-173R": {
+    "name": null,
+    "effect": null
+  },
+  "01-174L": {
+    "name": null,
+    "effect": null
+  },
+  "01-175L": {
+    "name": null,
+    "effect": null
+  },
+  "01-176R": {
+    "name": null,
+    "effect": null
+  },
+  "01-177L": {
+    "name": null,
+    "effect": null
+  }
+}

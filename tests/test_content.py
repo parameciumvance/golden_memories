@@ -224,12 +224,103 @@ def test_generic_cards_do_not_name_a_character():
     assert not offenders, f"通用卡不該標角色：{offenders}"
 
 
-# 有文本檔的語言。英文檔要到任務 7.1 才建立——在那之前這些檢查對 en 自動略過，
-# 檔案一出現就自動開始嚴格要求，不必記得回來打開它。
-def _require_text_file(lang: str) -> None:
+# 文本檔的形狀：以 cards.zh-TW.json 為基準，別的語言得長一樣。
+TEXT_SHAPE_REF = "zh-TW"
+
+# 還在翻的檔案自己掛這個旗子。沒翻完不是錯誤，是進度；但「翻完了卻忘了把旗子拿掉」
+# 是錯誤，所以下面有一條測試專門釘它（見 test_an_unfinished_text_file_really_is_unfinished）。
+INCOMPLETE = "_incomplete"
+
+
+def _text_file(lang: str) -> dict | None:
+    import json
     from golden.paths import data_dir
-    if not (data_dir() / f"cards.{lang}.json").is_file():
+    path = data_dir() / f"cards.{lang}.json"
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _untranslated(doc: dict) -> list[str]:
+    """還沒填的欄位（值是 null）。回傳 `鍵.欄位` 形式，方便失敗訊息直接指路。"""
+    out = []
+    for key, value in doc.items():
+        if key.startswith("_") and not isinstance(value, dict):
+            continue
+        if isinstance(value, dict):
+            for field, leaf in value.items():
+                if leaf is None:
+                    out.append(f"{key}.{field}")
+        elif value is None:
+            out.append(key)
+    return out
+
+
+# 有文本檔的語言。英文檔分六批填，填到一半的檔案掛著 _incomplete 旗子，
+# 下面這些「每一張都要有譯文」的檢查對它自動略過；旗子一拿掉就自動開始嚴格要求。
+def _require_text_file(lang: str) -> None:
+    doc = _text_file(lang)
+    if doc is None:
         pytest.skip(f"data/cards.{lang}.json 尚未建立（add-trilingual-ui 任務 7.1）")
+    if doc.get(INCOMPLETE):
+        pytest.skip(f"data/cards.{lang}.json 還在填（剩 {len(_untranslated(doc))} 欄）")
+
+
+@pytest.mark.parametrize("lang", [la for la in TEXT_LANGS if la != TEXT_SHAPE_REF])
+def test_every_text_file_has_the_same_shape(lang: str):
+    """各語言文本檔 SHALL 鍵結構一致（card-content〈各語言檔形狀一致〉）。
+
+    為什麼要釘形狀而不只釘內容：少一張卡的鍵，失敗方式是那張卡悄悄落回日文，
+    畫面看起來正常；多一個鍵（打錯卡號）則是永遠不會被讀到的死譯文。兩種都
+    不會自己冒出來，只能靠對照另一份檔案的形狀才看得見。
+    """
+    doc = _text_file(lang)
+    if doc is None:
+        pytest.skip(f"data/cards.{lang}.json 尚未建立（add-trilingual-ui 任務 7.1）")
+    ref = _text_file(TEXT_SHAPE_REF)
+    assert ref is not None, f"基準檔 data/cards.{TEXT_SHAPE_REF}.json 不見了"
+
+    keys, ref_keys = set(doc) - {INCOMPLETE}, set(ref)
+    assert keys == ref_keys, (
+        f"{lang} 多出 {sorted(keys - ref_keys)}、少了 {sorted(ref_keys - keys)}")
+
+    for key in sorted(ref_keys):
+        want, got = ref[key], doc[key]
+        if not isinstance(want, dict):
+            assert isinstance(got, str) and got.strip(), f"{lang} 的 {key} 應是一段非空文字"
+            continue
+        assert isinstance(got, dict), f"{lang} 的 {key} 應是一張表"
+        assert set(got) == set(want), (
+            f"{lang} 的 {key} 多出 {sorted(set(got) - set(want))}、"
+            f"少了 {sorted(set(want) - set(got))}")
+        for field, leaf in got.items():
+            ref_leaf = want[field]
+            if isinstance(ref_leaf, dict):
+                assert isinstance(leaf, dict) and set(leaf) == set(ref_leaf), (
+                    f"{lang} 的 {key}.{field} 欄位與基準不一致")
+                leaves = leaf.items()
+            else:
+                leaves = [(field, leaf)]
+            for name, v in leaves:
+                assert v is None or (isinstance(v, str) and v.strip()), (
+                    f"{lang} 的 {key}.{name} 既不是 null（還沒翻）也不是一段非空文字")
+
+
+@pytest.mark.parametrize("lang", TEXT_LANGS)
+def test_an_unfinished_text_file_really_is_unfinished(lang: str):
+    """掛著 `_incomplete` 的檔案 SHALL 真的還有空欄。
+
+    這條是上面那個 skip 的對價。旗子讓「每張卡都要有譯文」整組暫時噤聲，
+    所以翻完後忘了拿掉旗子，就等於把一整組檢查永久關掉而沒人會發現。
+    """
+    doc = _text_file(lang)
+    if doc is None:
+        pytest.skip(f"data/cards.{lang}.json 尚未建立")
+    if not doc.get(INCOMPLETE):
+        return
+    assert _untranslated(doc), (
+        f"data/cards.{lang}.json 已經沒有空欄了，把 {INCOMPLETE} 拿掉，"
+        f"那整組逐張檢查才會重新生效")
 
 
 @pytest.mark.parametrize("lang", TEXT_LANGS)
