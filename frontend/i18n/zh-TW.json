@@ -22,7 +22,7 @@
     "editAsBase": "以這副為底編輯",
     "newDeck": "新建牌組",
     "noArt": "（未安裝卡圖，將以卡面文字呈現）",
-    "houseRules": "会心率、倍率與回避率是本專案自訂的數值，不是原作數值——原作已停服，查不到。",
+    "houseRules": "會心率、倍率與迴避率是本專案自訂的數值，不是原作數值——原作已停服，查不到。",
     "cannotVerify": "無法驗證這副牌組（連不上伺服器）",
     "deckNotPlayable": "這副牌組還不能開打：{why}",
     "editThisDeck": "編輯這副牌組"
@@ -250,8 +250,8 @@
     "unlucky": "不幸",
     "luck": "幸運判定：{result}",
     "luckForced": "幸運判定：{result}（常幸運）",
-    "evaded": "{who} 回避了 {attacker} 的攻擊 {atk}",
-    "crit": "{who} 会心！攻擊力放大為 {atk}",
+    "evaded": "{who} 迴避了 {attacker} 的攻擊 {atk}",
+    "crit": "{who} 會心！攻擊力放大為 {atk}",
     "attack": "{who} 攻擊 {atk} → 傷害 {damage}",
     "attackShield": "{who} 攻擊 {atk}（盾擋 {shield}） → 傷害 {damage}",
     "directDamage": "{who} 受到直接傷害 {value}",
@@ -268,8 +268,8 @@
     "setDestroyed": "{who} 的 SET 被破壞",
     "setDestroyedSource": "{who} 的 SET（{source}）被破壞",
     "keepTurnOrder": "下一回合先攻後攻不互換",
-    "critZeroed": "{who} 本回合的会心率被壓成 0",
-    "evasionZeroed": "{who} 本回合的回避率被壓成 0",
+    "critZeroed": "{who} 本回合的會心率被壓成 0",
+    "evasionZeroed": "{who} 本回合的迴避率被壓成 0",
     "scheduleMissed": "{who}：第 {round} 回合已經過去，這個加成沒能發動"
   },
   "block": {
@@ -279,7 +279,7 @@
     "atkChange": "的攻擊力不再變動"
   },
   "float": {
-    "evade": "回避！"
+    "evade": "迴避！"
   },
   "toast": {
     "effect": "{source}　效果發動",
@@ -288,6 +288,6 @@
     "setFired": "{source}　SET 發動！",
     "lucky": "幸運！",
     "unlucky": "不幸…",
-    "crit": "会心！"
+    "crit": "會心！"
   }
 }

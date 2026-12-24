@@ -369,3 +369,79 @@ def test_every_block_kind_the_engine_can_report_has_a_name(lang_each=LANGS):
     for lang in lang_each:
         have = {k[len("block."):] for k in _catalogue_keys(lang) if k.startswith("block.")}
         assert have == kinds, f"{lang} 的 block 文案與程式認得的清單不一致：{have} vs {kinds}"
+
+
+# ---------- 機制名在同一種語言裡只能有一種寫法（任務 8.6） ----------
+#
+# 会心（クリティカル）與回避是**自訂規則**的機制名（`data/house-rules.json`，design 決策 13），
+# 而機制名同時出現在兩處：卡片的效果文，與對戰紀錄、提示氣泡、開始畫面那句自訂數值的說明。
+# 兩處各自翻各自的，結果就是繁中介面上卡片寫「會心率+30%」、紀錄寫「会心！」——同一個機制
+# 在同一個畫面上有兩種寫法。2026-12-25 由使用者拍板統一成卡片那一邊（會心／迴避）。
+#
+# 資料層與程式層不在這條的管轄範圍：`house-rules.json` 的鍵、引擎的識別字、`docs/` 的轉錄
+# 都維持日文寫法，因為玩家看不到它們。這條只問玩家看得到的字。
+MECHANIC_WORDS = {
+    "会心": {"zh-TW": "會心", "ja": "会心", "en": "critical"},
+    "回避": {"zh-TW": "迴避", "ja": "回避", "en": "evasion"},
+}
+
+
+# 玩家看得到的字＝**值**，不是鍵。鍵是英文識別字（`evasionZeroed`、`critZeroed`），
+# 掃原始檔會把它們一起掃進來，於是每一種語言都「出現了 evasion」。
+PLAYER_FACING_CARD_FIELDS = ("name", "effect", "name_ja", "effect_ja", "text_ja")
+
+
+def _strings(node, *, keys: tuple[str, ...] | None = None) -> list[str]:
+    """遞迴收字串值。`keys` 給定時只收那些欄位名下的字串（卡片資料裡還有 `notes`
+    這種開發者註記，那不是玩家看得到的字）；底線開頭的鍵一律跳過（`_note` 同理）。"""
+    if isinstance(node, str):
+        return [node] if keys is None else []
+    if isinstance(node, list):
+        return [s for x in node for s in _strings(x, keys=keys)]
+    if isinstance(node, dict):
+        out = []
+        for k, v in node.items():
+            if k.startswith("_"):
+                continue
+            if keys is not None and isinstance(v, str):
+                if k in keys:
+                    out.append(v)
+                continue
+            out.extend(_strings(v, keys=keys))
+        return out
+    return []
+
+
+def _player_facing_text(lang: str) -> dict[str, str]:
+    """某語言下玩家看得到的字，分成「介面文字」與「卡片文字」兩疊。
+
+    日文的卡片文字不是譯文而是資料本身（`data/cards.json` 的 `effect_ja`），所以那一疊
+    從資料讀——正因為它是權威，它更該是那個被對齊的對象。
+    """
+    cat = json.loads((I18N_DIR / f"{lang}.json").read_text(encoding="utf-8"))
+    out = {"介面文字": "\n".join(_strings(cat))}
+    path = ROOT / ("data/cards.json" if lang == "ja" else f"data/cards.{lang}.json")
+    if path.exists():
+        cards = json.loads(path.read_text(encoding="utf-8"))
+        out["卡片文字"] = "\n".join(_strings(cards, keys=PLAYER_FACING_CARD_FIELDS))
+    return out
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_a_mechanic_is_written_the_same_way_in_the_cards_and_in_the_interface(lang: str):
+    """同一個機制在同一種語言的卡片文字與介面文字裡 SHALL 是同一個寫法。
+
+    失敗方式很安靜：兩邊各自讀起來都通順，只有把卡片與紀錄並排看的人會覺得哪裡怪怪的，
+    而那個人是玩的人，不是寫的人。
+    """
+    for ja_word, words in MECHANIC_WORDS.items():
+        want = words[lang]
+        wrong = {w for la, w in words.items() if la != lang} - {want}
+        for layer, blob in _player_facing_text(lang).items():
+            assert want in blob, (
+                f"{lang} 的{layer}裡找不到「{want}」（{ja_word} 這個機制），"
+                f"是不是改寫法時漏了一處")
+            for other in sorted(wrong):
+                assert other not in blob, (
+                    f"{lang} 的{layer}裡出現了「{other}」——{ja_word} 在 {lang} 要寫成"
+                    f"「{want}」。同一個機制兩種寫法，玩的人會以為是兩件事")
