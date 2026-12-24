@@ -3,40 +3,42 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>金色のガッシュベル!! Golden Memories（復刻）</title>
+  <title data-t="app.title"></title>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
   <header id="topbar">
-    <button type="button" class="brand" id="brand" title="回開始畫面">Golden Memories <small>復刻</small></button>
+    <button type="button" class="brand" id="brand" data-t-title="nav.home">Golden Memories <small data-t="app.remake"></small></button>
     <!-- 對戰進行中點標題會丟掉整局，所以先問一次；不用 confirm()，全專案沒有原生彈窗 -->
     <span class="brand-confirm hidden" id="brand-confirm">
-      <span>離開這局對戰？</span>
-      <button type="button" class="danger" id="brand-yes">離開</button>
-      <button type="button" class="ghost" id="brand-no">取消</button>
+      <span data-t="battle.leaveConfirm"></span>
+      <button type="button" class="danger" id="brand-yes" data-t="common.leave"></button>
+      <button type="button" class="ghost" id="brand-no" data-t="common.cancel"></button>
     </span>
     <span id="version" class="version"></span>
   </header>
 
   <!-- 開始畫面 -->
   <section id="start" class="screen">
-    <h1>金色的回憶 對戰</h1>
-    <p class="sub">選擇你的牌組，向 AI 挑戰一場最多 10 回合的對戰。</p>
+    <h1 data-t="start.title"></h1>
+    <p class="sub" data-t="start.lead"></p>
     <div class="deckpick">
-      <label>你的牌組
+      <label><span data-t="start.yourDeck"></span>
         <select id="your-deck"></select>
       </label>
-      <label>對手牌組
+      <label><span data-t="start.aiDeck"></span>
         <select id="ai-deck"></select>
       </label>
     </div>
     <!-- 選中那副牌組的合法性。單行、過長以 … 截斷（完整理由放 title），高度才不會隨理由長短跳動。 -->
     <p class="hint deck-note" id="deck-note"></p>
     <div class="startbtns">
-      <button id="start-btn" class="primary">開始對戰</button>
-      <button id="edit-btn" class="ghost">編輯牌組</button>
-      <button id="new-deck-btn" class="ghost">新建牌組</button>
-      <button id="decks-btn" class="ghost">牌組管理</button>
+      <button id="start-btn" class="primary" data-t="start.begin"></button>
+      <!-- 這顆的字隨選中的牌組換（自訂／預設），所以初值就寫成預設牌組那一句，
+           免得載入時先閃一下第三種說法；之後由 syncEditBtn 維護 -->
+      <button id="edit-btn" class="ghost" data-t="start.editAsBase"></button>
+      <button id="new-deck-btn" class="ghost" data-t="start.newDeck"></button>
+      <button id="decks-btn" class="ghost" data-t="start.decks"></button>
     </div>
     <p class="hint" id="start-hint"></p>
   </section>
@@ -44,13 +46,13 @@
   <!-- 牌組管理：第四個 .screen。跨牌組的動作（刪除、複製、改名、匯出入）集中在這裡，
        編輯器回歸只編一副。做成整頁而非彈窗的理由見 design 決策 1。 -->
   <section id="decks" class="screen hidden">
-    <h1>牌組管理</h1>
-    <p class="sub">預設牌組不能改，但可以複製一份來改。自訂牌組只存在這台瀏覽器裡。</p>
+    <h1 data-t="decks.title"></h1>
+    <p class="sub" data-t="decks.lead"></p>
     <div id="deck-list" class="deck-list"></div>
     <div class="startbtns">
-      <button id="dk-new" class="primary">新建牌組</button>
-      <button id="dk-io" class="ghost">匯出／匯入</button>
-      <button id="dk-back" class="ghost">回開始畫面</button>
+      <button id="dk-new" class="primary" data-t="decks.new"></button>
+      <button id="dk-io" class="ghost" data-t="decks.io"></button>
+      <button id="dk-back" class="ghost" data-t="decks.back"></button>
     </div>
     <p class="hint" id="dk-msg"></p>
   </section>
@@ -58,15 +60,15 @@
   <!-- 牌組編輯器 -->
   <section id="builder" class="screen hidden">
     <div class="buildhead">
-      <input id="bd-name" class="bd-name" maxlength="24" placeholder="牌組名稱" />
-      <label>角色
+      <input id="bd-name" class="bd-name" maxlength="24" data-t-ph="builder.namePlaceholder" />
+      <label><span data-t="builder.character"></span>
         <select id="bd-char"></select>
       </label>
       <span class="bd-hp" id="bd-hp"></span>
       <span class="bd-actions">
-        <button id="bd-save" class="primary">儲存</button>
+        <button id="bd-save" class="primary" data-t="builder.save"></button>
         <!-- 複製／匯出入／刪除都是跨牌組的動作，已搬到牌組管理畫面；編輯器只編一副 -->
-        <button id="bd-back" class="ghost">返回</button>
+        <button id="bd-back" class="ghost" data-t="builder.back"></button>
       </span>
     </div>
     <!-- 能力挑選：每個選項直接把效果文寫出來。用 <select> 時效果只在 option 的 title 裡，
@@ -81,8 +83,8 @@
     <div class="picker-box">
       <div class="picker-head">
         <span id="picker-title"></span>
-        <input id="picker-q" placeholder="搜尋卡名／卡號／效果" />
-        <label class="picker-only"><input type="checkbox" id="picker-legal" checked /> 只看放得進去的</label>
+        <input id="picker-q" data-t-ph="picker.search" />
+        <label class="picker-only"><input type="checkbox" id="picker-legal" checked /> <span data-t="picker.onlyLegal"></span></label>
         <button class="detail-close" id="picker-close">✕</button>
       </div>
       <p class="picker-why" id="picker-why"></p>
@@ -93,12 +95,12 @@
   <!-- 匯出／匯入 -->
   <div id="deckio" class="overlay hidden">
     <div class="result-box io-box">
-      <h2>匯出／匯入牌組</h2>
-      <p class="sub">自訂牌組只存在這台瀏覽器裡。要帶去別的裝置，把下面這段文字複製走，在那邊貼回來按「匯入」。</p>
+      <h2 data-t="deckio.title"></h2>
+      <p class="sub" data-t="deckio.lead"></p>
       <textarea id="io-text" rows="8" spellcheck="false"></textarea>
       <p class="hint" id="io-msg"></p>
-      <button id="io-import" class="primary">匯入</button>
-      <button id="io-close" class="ghost">關閉</button>
+      <button id="io-import" class="primary" data-t="deckio.import"></button>
+      <button id="io-close" class="ghost" data-t="deckio.close"></button>
     </div>
   </div>
 
@@ -111,7 +113,7 @@
     <div class="field">
       <div class="fieldaux">
         <div class="roundinfo" id="roundinfo"></div>
-        <button id="skip-btn" class="skip invisible">跳過演出 »</button>
+        <button id="skip-btn" class="skip invisible" data-t="battle.skip"></button>
       </div>
       <!-- 合計攻擊力疊在各自見開き兩卡交界的頂端（原作的位置，見教學2／教學3）。
            絕對定位：它的大小不影響 .pages 的高度，固定版面因此不被動到。 -->
@@ -155,7 +157,7 @@
     <div class="result-box">
       <h2 id="result-title"></h2>
       <p id="result-sub"></p>
-      <button id="again-btn" class="primary">再來一局</button>
+      <button id="again-btn" class="primary" data-t="result.again"></button>
     </div>
   </div>
 

@@ -171,7 +171,7 @@ def test_every_catalogue_has_a_note_saying_card_text_lives_elsewhere():
 # 以 code 定址、因此沒有字面呼叫點的命名空間。這些不靠掃程式，改對著**真正會發出的 code**
 # 來驗（見 _emitted_codes）——那比掃字面值更強：它問的是「伺服器可能回報的每一種理由，
 # 三種語言都講得出來嗎」，而不只是「程式裡寫過的那幾個鍵在不在」。
-DYNAMIC_NS = ("reason.", "side.")
+DYNAMIC_NS = ("reason.", "side.", "slot.", "block.")
 
 
 def _used_keys() -> set[str]:
@@ -185,8 +185,15 @@ def _used_keys() -> set[str]:
     for f in (ROOT / "frontend/app.js", ROOT / "frontend/index.html"):
         if not f.exists():
             continue
-        keys |= set(re.findall(r'\bt\(\s*"([a-zA-Z0-9_.]+)"\s*[,)]',
-                               f.read_text(encoding="utf-8")))
+        text = f.read_text(encoding="utf-8")
+        keys |= set(re.findall(r'\bt\(\s*"([a-zA-Z0-9_.]+)"\s*[,)]', text))
+        # 對戰紀錄不經 t()：事件先存起來，呈現時才成句（app.js 的 logLine／renderLog），
+        # 所以鍵是 logLine 的第一個參數。不掃它的話，28 種敘述在缺鍵檢查下全是盲區。
+        keys |= set(re.findall(r'\blogLine\(\s*"([a-zA-Z0-9_.]+)"\s*[,)]', text))
+        # 版面上的靜態文字把鍵寫在 HTML 標籤上（data-t／data-t-title／data-t-ph，
+        # 見 app.js 的 applyStaticText），這些也是「程式用到的鍵」——不一起掃的話，
+        # 缺鍵檢查會對整個版面視而不見，而那正是介面文字最多的地方。
+        keys |= set(re.findall(r'\bdata-t(?:-title|-ph)?="([a-zA-Z0-9_.]+)"', text))
     return keys
 
 
@@ -197,9 +204,11 @@ def _emitted_codes() -> set[str]:
     的字面第一參數。這些是 code 的唯一來源：規則層不組句子，只給種類。
     """
     import re
-    pat = re.compile(r'\b(?:issue|DeckError|IllegalCommand|localIssue)\(\s*"([a-z0-9_]+)"')
+    pat = re.compile(
+        r'\b(?:issue|DeckError|IllegalCommand|localIssue|issueError|badIssue)\(\s*"([a-z0-9_]+)"')
     codes: set[str] = set()
-    for f in [*(ROOT / "src/golden").rglob("*.py"), ROOT / "frontend/app.js"]:
+    for f in [*(ROOT / "src/golden").rglob("*.py"),
+              ROOT / "frontend/app.js", ROOT / "frontend/deck-import.js"]:
         codes |= set(pat.findall(f.read_text(encoding="utf-8")))
     return codes
 
@@ -264,12 +273,9 @@ NOT_UI_TEXT = ("lang.",)
 # 這份清單只能變短：抽到哪裡就從這裡刪到哪裡，歸零之前第 3 組就還沒做完。
 # 為什麼不乾脆先不要寫這些文案：日文那幾條是照 design 決策 5 對著原作截圖的用語定的
 # （`ラウンド`／`見開き`），那是查證的成果，丟掉再寫一次只會重做一遍。
-PENDING_EXTRACTION = {
-    "start.title", "start.lead", "start.begin", "start.decks", "start.noArt",
-    "common.cancel", "common.leave", "common.pages",
-    "battle.roundHead", "battle.roundOf", "battle.roundLine", "battle.reveal",
-    "battle.leaveConfirm",
-}
+# 第 3 組全部抽完之後，這份清單歸零——任何新的「文案先寫好、程式還沒接上」都要
+# 在這裡留名，不是留在某個沒人看得見的角落。
+PENDING_EXTRACTION: set[str] = set()
 
 
 def test_no_language_carries_a_key_nobody_uses():
@@ -346,3 +352,20 @@ def test_an_untranslated_card_is_not_recorded_as_a_missing_key():
       return I18n.missing();
     """)
     assert out == []
+
+
+def test_every_block_kind_the_engine_can_report_has_a_name(lang_each=LANGS):
+    """`block.*` 以 what 動態定址，掃不到字面值——改對著 app.js 認得的那份清單驗。
+
+    兩個方向都要：引擎多一種封鎖而這裡沒文案，玩家會看到原始代號；
+    文案留著而清單裡沒有，譯者在維護一段死掉的字。
+    """
+    import re
+    src = (ROOT / "frontend/app.js").read_text(encoding="utf-8")
+    m = re.search(r'\[("(?:heal|heartDown|atkDown|atkChange)"(?:,\s*"[a-zA-Z]+")*)\]'
+                  r'\.includes\(what\)', src)
+    assert m, "找不到 blockText 認得的封鎖種類清單"
+    kinds = set(re.findall(r'"([a-zA-Z]+)"', m.group(1)))
+    for lang in lang_each:
+        have = {k[len("block."):] for k in _catalogue_keys(lang) if k.startswith("block.")}
+        assert have == kinds, f"{lang} 的 block 文案與程式認得的清單不一致：{have} vs {kinds}"

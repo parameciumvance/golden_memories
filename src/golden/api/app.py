@@ -253,7 +253,10 @@ def api_new(body: NewMatch):
                 status_code=400,
                 detail=issue("deck_illegal", issues=[x.as_dict() for x in errs]).as_dict())
     seed = body.seed if body.seed is not None else secrets.randbelow(2**31)
-    g = new_game(d0, d1, seed=seed, names=("你", "AI"))
+    # 不傳顯示名：引擎的 name 是內部標籤（預設 "you"／"ai"），「你」「AI」怎麼說
+    # 由呈現層決定（design 決策 4）。原本在這裡釘了中文，於是日文與英文介面的
+    # 資訊列照樣寫著「你」。
+    g = new_game(d0, d1, seed=seed)
     match_id = secrets.token_urlsafe(9)
     _matches[match_id] = g
     return {"match_id": match_id, "snapshot": snapshot(g, PLAYER)}

@@ -13,54 +13,58 @@
  */
 
 (function (root) {
-  /* 回傳 {ok: true} 或 {ok: false, reason: "<給人看的理由>"}。
+  /* 回傳 {ok: true} 或 {ok: false, issue: {code, values}}。
+
+     回報的是理由的種類與具名值，不是句子——成句在呈現層（app.js 的 reasonText），
+     和引擎走同一條路（design 決策 4）。這支在 node 下受測，而 node 下沒有介面語言
+     可言；回傳中文等於把語言釘死在一個根本不知道誰要讀它的地方。
      meta 是 /api/meta 的整份回應（要 deck_pages、characters、cards 三個鍵）。 */
   function checkDeckShape(spec, meta) {
-    const bad = (reason) => ({ ok: false, reason });
+    const badIssue = (code, values) => ({ ok: false, issue: { code, values: values || {} } });
 
     if (spec === null || typeof spec !== "object" || Array.isArray(spec)) {
-      return bad("不是一個牌組物件");
+      return badIssue("import_not_a_deck");
     }
     if (typeof spec.character !== "string" || !spec.character) {
-      return bad("缺少角色（character）");
+      return badIssue("import_no_character");
     }
     const chars = meta.characters || [];
     const ch = chars.find((c) => c.id === spec.character);
     if (!ch) {
-      return bad(`角色「${spec.character}」不存在`);
+      return badIssue("import_character_unknown", { character: spec.character });
     }
     if (spec.name !== undefined && typeof spec.name !== "string") {
-      return bad("名稱（name）不是文字");
+      return badIssue("import_name_not_text");
     }
     if (spec.id !== undefined && typeof spec.id !== "string") {
-      return bad("識別碼（id）不是文字");
+      return badIssue("import_id_not_text");
     }
 
     // ---- 對頁 ----
     if (!Array.isArray(spec.pages)) {
-      return bad("對頁（pages）不是陣列");
+      return badIssue("import_pages_not_array");
     }
     const want = meta.deck_pages;
     if (spec.pages.length !== want) {
-      return bad(`牌組須固定 ${want} 對頁，這副有 ${spec.pages.length} 對`);
+      return badIssue("import_wrong_page_count", { expected: want, actual: spec.pages.length });
     }
     const cards = meta.cards || {};
     for (let i = 0; i < spec.pages.length; i++) {
       const pair = spec.pages[i];
       if (!Array.isArray(pair) || pair.length !== 2) {
-        return bad(`第 ${i + 1} 對頁不是「左右兩格」的陣列`);
+        return badIssue("import_page_not_a_pair", { page: i + 1 });
       }
       for (let k = 0; k < 2; k++) {
         const n = pair[k];
-        const side = k === 0 ? "左" : "右";
+        const slot = k === 0 ? "L" : "R";
         if (n === null) continue;        // 空格由伺服器的規則驗證去管，不在結構這一層擋
         if (typeof n !== "string") {
-          return bad(`第 ${i + 1} 對頁${side}格不是卡號也不是空格`);
+          return badIssue("import_slot_not_a_number", { page: i + 1, slot });
         }
         /* 卡號查卡表：放行一個不存在的卡號，編輯器會把它渲染成空格，
            看起來像玩家自己沒填——錯誤就此沉默，正是這個 change 要修的那種坑。 */
         if (!Object.prototype.hasOwnProperty.call(cards, n)) {
-          return bad(`第 ${i + 1} 對頁${side}格的卡號「${n}」不在卡表中`);
+          return badIssue("import_card_unknown", { page: i + 1, slot, number: n });
         }
       }
     }
@@ -68,22 +72,23 @@
     // ---- 能力 ----
     if (spec.skills !== undefined) {
       if (!Array.isArray(spec.skills)) {
-        return bad("能力（skills）不是陣列");
+        return badIssue("import_skills_not_array");
       }
       const seen = {};
       for (const name of spec.skills) {
         if (typeof name !== "string") {
-          return bad("能力（skills）裡有不是文字的項目");
+          return badIssue("import_skill_not_text");
         }
         const sk = (ch.skills || []).find((s) => s.name_ja === name);
         if (!sk) {
-          return bad(`能力「${name}」不是${ch.name || ch.name_ja}的能力`);
+          return badIssue("import_skill_not_on_character",
+                     { skill: name, character: ch.name_ja });
         }
         if (!sk.implemented) {
-          return bad(`能力「${sk.name || name}」尚未實作，掛不上去`);
+          return badIssue("import_skill_unimplemented", { skill: sk.name_ja });
         }
         if (seen[sk.side]) {
-          return bad(`${sk.side === "mamodo" ? "魔物" : "搭檔"}側掛了兩個能力，每側至多一個`);
+          return badIssue("import_two_skills_on_side", { side: sk.side });
         }
         seen[sk.side] = true;
       }

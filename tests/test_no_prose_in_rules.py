@@ -119,3 +119,18 @@ def test_the_player_facing_list_covers_every_ruleerror_subclass():
     assert found <= PLAYER_FACING, (
         f"這些 RuleError 子類不在 PLAYER_FACING 裡：{sorted(found - PLAYER_FACING)}"
     )
+
+
+def test_the_engine_never_receives_a_display_name_for_a_player():
+    """玩家名是內部標籤，不是給人讀的字。
+
+    這條補的是本檔其餘檢查看不到的一個洞：它們掃的是 `raise`，而這句中文是當作
+    *資料* 傳進引擎的（`new_game(..., names=("你", "AI"))`），一路存進 PlayerState、
+    進快照、印在對戰畫面的資訊列上。日文與英文介面因此照樣寫著「你」。
+    """
+    import re
+
+    src = (ENGINE.parent / "api/app.py").read_text(encoding="utf-8")
+    for m in re.finditer(r"names\s*=\s*\(([^)]*)\)", src):
+        assert not re.search(r"[\u4e00-\u9fff\u3040-\u30ff]", m.group(1)), (
+            f"引擎收到了人話當玩家名：{m.group(0)}")

@@ -77,32 +77,33 @@ def test_an_unfinished_deck_is_not_rejected_by_shape(meta):
                          ids=["null", "字串", "數字", "空陣列", "陣列"])
 def test_a_non_object_is_rejected(meta, payload):
     res = check([payload], meta)[0]
-    assert res["ok"] is False and "不是一個牌組物件" in res["reason"], res
+    assert res["ok"] is False and res["issue"]["code"] == "import_not_a_deck", res
 
 
 @pytest.mark.parametrize("mutate, expect", [
-    (lambda s, m: s.pop("character"), "缺少角色"),
-    (lambda s, m: s.update(character="nobody"), "不存在"),
-    (lambda s, m: s.update(name=7), "名稱"),
-    (lambda s, m: s.update(id=7), "識別碼"),
-    (lambda s, m: s.update(pages="不是陣列"), "不是陣列"),
-    (lambda s, m: s["pages"].pop(), "對頁"),
-    (lambda s, m: s["pages"].__setitem__(0, [None]), "左右兩格"),
-    (lambda s, m: s["pages"].__setitem__(0, [None, None, None]), "左右兩格"),
-    (lambda s, m: s["pages"][0].__setitem__(0, 123), "不是卡號"),
-    (lambda s, m: s["pages"][0].__setitem__(1, "99-999"), "不在卡表中"),
-    (lambda s, m: s.update(skills="不是陣列"), "不是陣列"),
-    (lambda s, m: s.update(skills=[123]), "不是文字"),
-    (lambda s, m: s.update(skills=["這不是能力"]), "的能力"),
+    (lambda s, m: s.pop("character"), "import_no_character"),
+    (lambda s, m: s.update(character="nobody"), "import_character_unknown"),
+    (lambda s, m: s.update(name=7), "import_name_not_text"),
+    (lambda s, m: s.update(id=7), "import_id_not_text"),
+    (lambda s, m: s.update(pages="不是陣列"), "import_pages_not_array"),
+    (lambda s, m: s["pages"].pop(), "import_wrong_page_count"),
+    (lambda s, m: s["pages"].__setitem__(0, [None]), "import_page_not_a_pair"),
+    (lambda s, m: s["pages"].__setitem__(0, [None, None, None]), "import_page_not_a_pair"),
+    (lambda s, m: s["pages"][0].__setitem__(0, 123), "import_slot_not_a_number"),
+    (lambda s, m: s["pages"][0].__setitem__(1, "99-999"), "import_card_unknown"),
+    (lambda s, m: s.update(skills="不是陣列"), "import_skills_not_array"),
+    (lambda s, m: s.update(skills=[123]), "import_skill_not_text"),
+    (lambda s, m: s.update(skills=["這不是能力"]), "import_skill_not_on_character"),
 ], ids=["缺角色", "角色不存在", "名稱型別", "id型別", "pages型別",
         "對頁數不符", "對頁只有一格", "對頁三格", "卡號型別", "卡號不存在",
         "skills型別", "skills項目型別", "能力不屬於該角色"])
 def test_bad_shapes_are_rejected_with_a_reason(meta, mutate, expect):
+    """斷言理由的種類，不是它的措辭——措辭在呈現層，而且有三種語言。"""
     spec = good_spec(meta)
     mutate(spec, meta)
     res = check([spec], meta)[0]
     assert res["ok"] is False, f"這種壞法沒有被擋下：{spec!r}"
-    assert expect in res["reason"], f"理由沒說到重點：{res['reason']}"
+    assert res["issue"]["code"] == expect, f"理由種類不對：{res['issue']}"
 
 
 def test_both_skills_on_one_side_is_rejected(meta):
@@ -115,7 +116,9 @@ def test_both_skills_on_one_side_is_rejected(meta):
                 spec["character"] = ch["id"]
                 spec["skills"] = names[:2]
                 res = check([spec], meta)[0]
-                assert res["ok"] is False and "每側至多一個" in res["reason"], res
+                assert res["ok"] is False, res
+                assert res["issue"]["code"] == "import_two_skills_on_side", res
+                assert res["issue"]["values"]["side"] == side, res
                 return
     pytest.skip("沒有任何角色在同一側有兩個已實作的能力")
 
@@ -128,7 +131,8 @@ def test_unimplemented_skill_is_rejected(meta):
                 spec["character"] = ch["id"]
                 spec["skills"] = [sk["name_ja"]]
                 res = check([spec], meta)[0]
-                assert res["ok"] is False and "尚未實作" in res["reason"], res
+                assert res["ok"] is False, res
+                assert res["issue"]["code"] == "import_skill_unimplemented", res
                 return
     pytest.skip("目前所有能力都已實作")
 
@@ -144,7 +148,9 @@ def test_skill_of_another_character_is_rejected(meta):
     spec["character"] = a["id"]
     spec["skills"] = [foreign]
     res = check([spec], meta)[0]
-    assert res["ok"] is False and "的能力" in res["reason"], res
+    assert res["ok"] is False, res
+    assert res["issue"]["code"] == "import_skill_not_on_character", res
+    assert res["issue"]["values"]["skill"] == foreign, res
 
 
 def test_extra_fields_are_ignored(meta):
