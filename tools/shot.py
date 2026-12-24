@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import json
 import os
 import pathlib
@@ -46,17 +47,31 @@ CHROME = pathlib.Path(os.environ.get("GOLDEN_CHROME") or (
     ".cache/ms-playwright/chromium_headless_shell-1254/chrome-headless-shell-linux64/chrome-headless-shell"))
 LIBS = os.environ.get("GOLDEN_CHROME_LIBS", "")
 APP_PORT, CDP_PORT = 8311, 9311
+# 前端記住語言的那個 localStorage 鍵（frontend/app.js 的 LANG_KEY）。
+LANG_KEY = "golden.lang.v1"
 
 
-def wait_http(url: str, timeout: float = 25) -> bool:
+def wait_http(url: str, timeout: float = 25, proc: subprocess.Popen | None = None) -> bool:
+    """等某個本機服務起來。`proc` 一死就不再等——缺系統函式庫的 Chrome 是**立刻**死的，
+    傻等 25 秒只是把「這台機器跑不了瀏覽器」拖成半分鐘（tests/ 會因此略過得很慢）。"""
     end = time.time() + timeout
     while time.time() < end:
         try:
             urllib.request.urlopen(url, timeout=1).read()
             return True
         except Exception:
+            if proc is not None and proc.poll() is not None:
+                return False
             time.sleep(0.25)
     return False
+
+
+class BrowserUnavailable(RuntimeError):
+    """瀏覽器（或它缺的系統函式庫）在這台機器上沒準備好。
+
+    與其他錯誤分開是為了讓 tests/ 分得出「環境沒裝」與「版面壞了」——前者該略過，
+    後者該紅。CLI 那邊照樣印成一行人話，見 main()。
+    """
 
 
 class CDP:
@@ -83,15 +98,17 @@ class CDP:
         return r["result"].get("value")
 
 
-async def main() -> None:
-    if len(sys.argv) < 2:
-        raise SystemExit(__doc__)
-    out = pathlib.Path(sys.argv[1])
-    a = dict(x.split("=", 1) for x in sys.argv[2:] if "=" in x)
-    W, H = int(a.get("w", 1440)), int(a.get("h", 1000))
-    rounds, pick = int(a.get("rounds", 1)), int(a.get("pick", 0))
+@contextlib.asynccontextmanager
+async def open_app(W: int = 1440, H: int = 1000, lang: str | None = None,
+                   seed: int | None = None, before_load: str = ""):
+    """起後端與瀏覽器、把頁面載好，交出一個 CDP。離開時一定收掉兩個行程。
+
+    抽出來是為了讓 tests/ 也用得上同一條路徑（add-trilingual-ui 任務 8.1 的三語版面探測）：
+    測試自己再寫一份啟動流程，量到的就不是這支工具量的那個畫面了。
+    """
     if not CHROME.exists():
-        raise SystemExit(f"找不到瀏覽器：{CHROME}（見本檔開頭的前置說明，或設 GOLDEN_CHROME）")
+        raise BrowserUnavailable(
+            f"找不到瀏覽器：{CHROME}（見本檔開頭的前置說明，或設 GOLDEN_CHROME）")
 
     app = subprocess.Popen([str(ROOT / ".venv/bin/python"), "-m", "uvicorn", "golden.api.app:app",
                             "--port", str(APP_PORT), "--log-level", "error"],
@@ -102,10 +119,11 @@ async def main() -> None:
                                "about:blank"],
                               env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        if not wait_http(f"http://localhost:{APP_PORT}/api/meta"):
-            raise SystemExit("後端沒起來")
-        if not wait_http(f"http://localhost:{CDP_PORT}/json/version"):
-            raise SystemExit("瀏覽器沒起來（多半是缺系統函式庫，見本檔開頭）")
+        if not wait_http(f"http://localhost:{APP_PORT}/api/meta", proc=app):
+            raise BrowserUnavailable("後端沒起來")
+        if not wait_http(f"http://localhost:{CDP_PORT}/json/version", proc=chrome):
+            raise BrowserUnavailable("瀏覽器沒起來（多半是缺系統函式庫，見本檔開頭，"
+                                     "或設 GOLDEN_CHROME_LIBS）")
         tabs = json.load(urllib.request.urlopen(f"http://localhost:{CDP_PORT}/json/list"))
         ws_url = [t for t in tabs if t["type"] == "page"][0]["webSocketDebuggerUrl"]
         async with websockets.connect(ws_url, max_size=64 * 1024 * 1024) as ws:
@@ -117,15 +135,15 @@ async def main() -> None:
             # lang=<code>：把介面語言釘住。不釘的話語言取決於瀏覽器的 navigator.languages
             # （headless 是英文），兩次截圖就會因語言不同而無法比對——
             # 而「換語言不改版面」正是要用截圖來驗的事（add-trilingual-ui 任務 8.1）。
-            if "lang" in a:
+            if lang:
                 await c.send("Page.addScriptToEvaluateOnNewDocument",
-                             source="localStorage.setItem('golden.lang.v1', "
-                                    f"{json.dumps(a['lang'])});")
+                             source=f"localStorage.setItem({json.dumps(LANG_KEY)}, "
+                                    f"{json.dumps(lang)});")
             # seed=<n>：釘住亂數種子，讓兩次截圖拍到同一場對戰。
             # 不釘的話 /api/new 每次都 secrets.randbelow(2**31)，連先後攻都不一樣——
             # 實測同條件兩次就差 6453 個像素，任何「畫面有沒有變」的比對都是假的。
             # 作法是包一層 fetch 而不是讓前端讀某個測試旗標：產品程式不該認得測試。
-            if "seed" in a:
+            if seed is not None:
                 await c.send("Page.addScriptToEvaluateOnNewDocument", source=f"""
                     (() => {{
                       const real = window.fetch;
@@ -134,7 +152,7 @@ async def main() -> None:
                         if (url.includes("/api/new") && init?.body) {{
                           try {{
                             const b = JSON.parse(init.body);
-                            b.seed = {int(a["seed"])};
+                            b.seed = {int(seed)};
                             init = {{ ...init, body: JSON.stringify(b) }};
                           }} catch (e) {{ /* 不是 JSON 就別碰 */ }}
                         }}
@@ -142,42 +160,14 @@ async def main() -> None:
                       }};
                     }})();
                 """)
+            # before_load=<js>：在頁面載入**之前**跑。三份文本目錄在 loadMeta() 裡一次全載，
+            # 所以要動它們（任務 8.1 的過長英文變異）只能趁 app.js 還沒跑的時候包 fetch——
+            # 等到頁面載完再包就太遲了，那時目錄已經在記憶體裡。
+            if before_load:
+                await c.send("Page.addScriptToEvaluateOnNewDocument", source=before_load)
             await c.send("Page.navigate", url=f"http://localhost:{APP_PORT}/")
             await asyncio.sleep(1.6)
-            for key, sel in (("deck", "your-deck"), ("opp", "ai-deck")):
-                if key in a:
-                    await c.js(f"(() => {{ const s = document.getElementById('{sel}');"
-                               f" s.value = {json.dumps(a[key])}; return s.value; }})()")
-            # start=0：不開局，停在開始畫面——拍牌組編輯器之類的非對戰畫面用，
-            # 配 before=<js> 把畫面切過去。
-            start = a.get("start", "1") != "0"
-            if start:
-                await c.js("document.getElementById('start-btn').click(); 0")
-                await asyncio.sleep(1.4)
-            for _ in range(rounds if start else 0):
-                got = await c.js(
-                    "(() => { const c = document.querySelectorAll('#hand .cand');"
-                    f" if (!c.length) return 'no-cand'; c[Math.min({pick}, c.length - 1)].click();"
-                    " return 'ok'; })()")
-                if got != "ok":
-                    print("選牌中止：", got)
-                    break
-                await asyncio.sleep(3.2)      # 等演出跑完
-            # before=<js>：拍照前先執行一段，用來開彈窗／切狀態（probe 是拍完才跑的）
-            if "before" in a:
-                print("before:", await c.js(a["before"]))
-                await asyncio.sleep(0.6)
-            shot = await c.send("Page.captureScreenshot", format="png")
-            out.write_bytes(base64.b64decode(shot["data"]))
-            if start:
-                print(await c.js(
-                    "JSON.stringify({round: document.getElementById('roundinfo').innerText,"
-                    " atkOpp: document.getElementById('atk-opp').innerText,"
-                    " atkYou: document.getElementById('atk-you').innerText})"))
-            # probe=<js>：量版面用。疊出來的東西（星芒／卡圖裁切）用肉眼看截圖容易看走眼，
-            # 直接問瀏覽器要 getBoundingClientRect 才有數字可對。
-            if "probe" in a:
-                print("probe:", await c.js(a["probe"]))
+            yield c
     finally:
         for proc in (chrome, app):
             proc.terminate()
@@ -185,7 +175,56 @@ async def main() -> None:
                 proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 proc.kill()
+
+
+async def main() -> None:
+    if len(sys.argv) < 2:
+        raise SystemExit(__doc__)
+    out = pathlib.Path(sys.argv[1])
+    a = dict(x.split("=", 1) for x in sys.argv[2:] if "=" in x)
+    W, H = int(a.get("w", 1440)), int(a.get("h", 1000))
+    rounds, pick = int(a.get("rounds", 1)), int(a.get("pick", 0))
+    async with open_app(W, H, a.get("lang"),
+                        int(a["seed"]) if "seed" in a else None) as c:
+        for key, sel in (("deck", "your-deck"), ("opp", "ai-deck")):
+            if key in a:
+                await c.js(f"(() => {{ const s = document.getElementById('{sel}');"
+                           f" s.value = {json.dumps(a[key])}; return s.value; }})()")
+        # start=0：不開局，停在開始畫面——拍牌組編輯器之類的非對戰畫面用，
+        # 配 before=<js> 把畫面切過去。
+        start = a.get("start", "1") != "0"
+        if start:
+            await c.js("document.getElementById('start-btn').click(); 0")
+            await asyncio.sleep(1.4)
+        for _ in range(rounds if start else 0):
+            got = await c.js(
+                "(() => { const c = document.querySelectorAll('#hand .cand');"
+                f" if (!c.length) return 'no-cand'; c[Math.min({pick}, c.length - 1)].click();"
+                " return 'ok'; })()")
+            if got != "ok":
+                print("選牌中止：", got)
+                break
+            await asyncio.sleep(3.2)      # 等演出跑完
+        # before=<js>：拍照前先執行一段，用來開彈窗／切狀態（probe 是拍完才跑的）
+        if "before" in a:
+            print("before:", await c.js(a["before"]))
+            await asyncio.sleep(0.6)
+        shot = await c.send("Page.captureScreenshot", format="png")
+        out.write_bytes(base64.b64decode(shot["data"]))
+        if start:
+            print(await c.js(
+                "JSON.stringify({round: document.getElementById('roundinfo').innerText,"
+                " atkOpp: document.getElementById('atk-opp').innerText,"
+                " atkYou: document.getElementById('atk-you').innerText})"))
+        # probe=<js>：量版面用。疊出來的東西（星芒／卡圖裁切）用肉眼看截圖容易看走眼，
+        # 直接問瀏覽器要 getBoundingClientRect 才有數字可對。
+        if "probe" in a:
+            print("probe:", await c.js(a["probe"]))
     print(f"寫出 {out}（{out.stat().st_size} bytes）")
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except BrowserUnavailable as exc:
+        raise SystemExit(str(exc))
