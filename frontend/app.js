@@ -864,8 +864,33 @@ function logLineEl(e) {
   if (e.head) line.classList.add("rhead");
   if (e.cls) line.classList.add(e.cls);
   // 缺模板時 t() 回傳 ⟦key⟧——紀錄少一行、或多一行空白，都比看得見的怪字難查（決策 8）
-  line.textContent = I18n.t(e.key, resolveValues(e.values));
+  const cards = [];
+  const text = I18n.t(e.key, resolveValues(e.values, cards));
+  // 哨兵帶序號，所以切開之後是「文字、序號、文字、序號…」交錯；用序號回頭取卡，
+  // 同一行有兩個卡片插值、或模板把同一個插值用了兩次，都還是指向對的那張。
+  // 模板根本沒用到那個插值時這裡一個切口都沒有，整行就是一段文字，與今天相同。
+  const parts = text.split(CARD_SLOT_RE);
+  line.appendChild(document.createTextNode(parts[0]));
+  for (let i = 1; i < parts.length; i += 2) {
+    const card = cards[Number(parts[i])];
+    if (card) line.appendChild(cardButton(card));
+    line.appendChild(document.createTextNode(parts[i + 1]));
+  }
   return line;
+}
+
+/* 紀錄裡可點開詳情的卡名。
+ *
+ * 用 <button> 而不是加了 click 的 <span>：鍵盤可達、焦點環、朗讀時報成按鈕，三件事
+ * 都是免費的（決策 4）。字一律只經 textContent——卡名是資料，資料不會變成標記。 */
+function cardButton(card) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "logcard";
+  b.textContent = cardName(card);
+  b.title = card.number;          // 卡號不佔行寬，但指上去仍查得到（決策 5）
+  b.addEventListener("click", () => showCardDetail(card));
+  return b;
 }
 
 /* 具名值裡也有要翻的東西（是誰、哪種封鎖、能力叫什麼），所以存的是「指向什麼」
@@ -878,8 +903,20 @@ const ofSide = (i) => ({ $: "side", i });
 const ofBlock = (what) => ({ $: "block", what });
 const ofLuck = (lucky) => ({ $: "luck", lucky });
 const ofSkill = (actor, nameJa) => ({ $: "skill", actor, nameJa });
+const ofCard = (number) => ({ $: "card", number });
 
-function resolveValues(values) {
+/* 哨兵：成句之後要在這裡切開，把可點的卡名放進去（決策 2）。
+ *
+ * 挑的是不會出現在任何語言文本裡的字元。它只在「要元素」的那一側放進去，而放進去的
+ * 那一段必然會被切掉——畫面上看得到哨兵就是哪裡漏切了，測試盯著這件事。 */
+const CARD_SLOT = (i) => `\u0000${i}\u0000`;
+const CARD_SLOT_RE = /\u0000(\d+)\u0000/;
+
+/* sink＝「我要元素」。給了就把卡登記進去、該處填哨兵；沒給就直接解析成卡名文字。
+ *
+ * 兩種呼叫端：紀錄要可點的元素，浮動提示只要字（決策 3）。共用同一條解析，
+ * 所以兩邊永遠顯示同一個名字。卡池查不到就一律退回卡號文字，不留死入口（決策 6）。 */
+function resolveValues(values, sink) {
   if (!values) return values;
   const out = {};
   for (const [k, v] of Object.entries(values)) {
@@ -888,10 +925,19 @@ function resolveValues(values) {
     else if (v.$ === "block") out[k] = blockText(v.what);
     else if (v.$ === "luck") out[k] = v.lucky ? I18n.t("log.lucky") : I18n.t("log.unlucky");
     else if (v.$ === "skill") out[k] = skillLabel(v.actor, v.nameJa);
+    else if (v.$ === "card") {
+      const card = CARDS[v.number];
+      if (!card) out[k] = v.number;
+      else if (!sink) out[k] = cardName(card);
+      else { out[k] = CARD_SLOT(sink.push(card) - 1); }
+    }
     else out[k] = v;
   }
   return out;
 }
+
+/* 卡名，缺譯時回退日文、再缺就卡號——與卡片詳情的標題同一個取法。 */
+const cardName = (c) => tx(c.name, c.name_ja, c.number);
 
 /* 換語言時整段重新成句。條目與順序不動，只有字換掉。 */
 function renderLog() {
@@ -947,8 +993,8 @@ async function step(ev) {
     case "effect_applied":
       updateBoard(ev);
       flashCard(ev.actor, ev.source);
-      toast(I18n.t("toast.effect", { source: ev.source }), "fx");
-      logLine("log.effect", { source: ev.source });
+      toast(I18n.t("toast.effect", resolveValues({ source: ofCard(ev.source) })), "fx");
+      logLine("log.effect", { source: ofCard(ev.source) });
       await d(520);
       hideToast();
       break;
@@ -972,8 +1018,8 @@ async function step(ev) {
       break;
     case "set_registered":
       updateBoard(ev);
-      toast(I18n.t("toast.set", { source: ev.source }), "set");
-      logLine("log.setRegistered", { source: ev.source }, "set");
+      toast(I18n.t("toast.set", resolveValues({ source: ofCard(ev.source) })), "set");
+      logLine("log.setRegistered", { source: ofCard(ev.source) }, "set");
       await d(360);
       hideToast();
       break;
@@ -1035,8 +1081,8 @@ async function step(ev) {
     case "set_fired":
       updateBoard(ev);
       flashCard(ev.actor, ev.source);
-      toast(I18n.t("toast.setFired", { source: ev.source }), "set");
-      logLine("log.setFired", { source: ev.source }, "set");
+      toast(I18n.t("toast.setFired", resolveValues({ source: ofCard(ev.source) })), "set");
+      logLine("log.setFired", { source: ofCard(ev.source) }, "set");
       await d(620);
       hideToast();
       break;
@@ -1079,7 +1125,7 @@ async function step(ev) {
       updateBoard(ev);
       if (ev.source) {
         logLine("log.setDestroyedSource",
-                { who: ofSide(ev.target), source: ev.source }, "set");
+                { who: ofSide(ev.target), source: ofCard(ev.source) }, "set");
       } else {
         logLine("log.setDestroyed", { who: ofSide(ev.target) }, "set");
       }

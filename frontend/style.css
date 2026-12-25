@@ -438,7 +438,10 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   padding: 8px 18px; border-radius: 10px; font-weight: 800; font-size: 18px; z-index: 6;
   opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s;
   background: rgba(14,11,7,.92); border: 2px solid var(--gold2); color: var(--ink);
-  white-space: nowrap; }
+  /* 原本是 nowrap：那時浮層裡只有卡號（7 個字元）。改印卡名之後英文最長有 39 個字元，
+     18px 粗體不折行會把浮層撐得比盤面還寬。不截斷卡名——截了就失去「說得出是哪張卡」
+     這個目的（決策 7）。 */
+  max-width: min(90%, 520px); text-align: center; }
 .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .toast.fx { border-color: var(--gold); color: var(--gold); }
 .toast.set { border-color: var(--gold); color: #ffd76a; }
@@ -452,6 +455,15 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .skip:hover { border-color: var(--gold); color: var(--gold); }
 
 .log .rhead { color: var(--gold); border-top: 1px solid #2a2012; margin-top: 4px; padding-top: 4px; font-weight: 700; }
+
+/* 紀錄裡可點開卡片詳情的卡名。按鈕的預設外觀全部壓掉，字級與顏色繼承該行——
+   它要讀起來像句子的一部分，而不是一顆按鈕。但焦點環必須留著：紀錄欄是深底，
+   那是唯一看得出鍵盤走到哪的東西（決策 4）。 */
+.log .logcard { font: inherit; color: inherit; background: none; border: 0; padding: 0;
+  max-width: 100%; cursor: pointer; text-decoration: underline dotted currentColor;
+  text-underline-offset: 2px; }
+.log .logcard:hover { color: var(--gold); }
+.log .logcard:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; border-radius: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .flip-in, .stat.bump, .float, .shake, .card.flash { animation: none !important; }
