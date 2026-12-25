@@ -22,6 +22,9 @@
   --i-shield: #1BC34C;
   --i-set: #E2B158;
 }
+/* 卡面效果文在原作上是白字（量到 #FAFAFA〜#FBFBFB，見 docs/icons-ja.md）。
+   原作那是白字加深色描邊——描邊是為了從卡面那個灰／紅的效果框裡浮出來，
+   我們的效果區本來就是深底，所以只取白字。 */
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
@@ -307,11 +310,13 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 /* flex: 1 1 auto + min-height：插圖區封頂後多出來的高度由效果區吸收（見上方註解），
    卡片總高不變。下限仍是三行，窄卡上行為與先前相同。 */
 .card .eff { flex: 1 1 auto; min-height: calc(3.75em + 8px); overflow: hidden; padding: 4px 5px;
-  color: #d9c79a; line-height: 1.25; }
+  color: #fff; line-height: 1.25; }
 /* SET 卡：上行效果（最多兩行）、末行發動條件（較暗以示區別，固定一行不被擠掉） */
 .card .eff-do:not(:only-child) { display: -webkit-box; -webkit-box-orient: vertical;
   -webkit-line-clamp: 2; overflow: hidden; }
-.card .eff-cond { color: #a89468; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 發動條件那一行壓暗一階。原作兩行同樣是白的——但原作的卡面不會被截成三行，
+   我們的候選卡會，所以這一階是為了讓「做什麼」與「何時發動」在 9px 下還分得開。 */
+.card .eff-cond { color: #bdb7ac; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card .meta { flex: 0 0 auto; display: flex; justify-content: space-between; padding: 2px 5px; color: #8a7a55; }
 
 /* 手牌（候選）：固定高度，避免在候選/結算提示間切換時跳動 */
@@ -384,7 +389,7 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .detail-info { flex: 1; min-width: 0; }
 .detail-name { font-size: 20px; font-weight: 800; color: var(--gold); margin-bottom: 6px; }
 .detail-meta { font-size: 13px; color: #c9b98f; margin-bottom: 12px; }
-.detail-eff { font-size: 15px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; }
+.detail-eff { font-size: 15px; line-height: 1.5; color: #fff; white-space: pre-wrap; }
 .detail-ja { font-size: 12px; line-height: 1.4; color: #8a7a55; margin-top: 10px; white-space: pre-wrap; }
 .detail-close { position: absolute; top: 8px; right: 10px; background: transparent;
   border: none; color: #c9b98f; font-size: 20px; cursor: pointer; line-height: 1; }
