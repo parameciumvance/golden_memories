@@ -42,8 +42,30 @@ body {
   padding: 8px 16px; border-bottom: 1px solid var(--gold2);
   background: #0e0b07;
 }
-.brand { font-weight: 800; letter-spacing: .5px; color: var(--gold); }
-.brand small { color: var(--gold2); font-weight: 600; }
+/* 字標。名稱三語相同、不經文本目錄，所以它的字寫在版面上——localization 那條
+   「介面文字不寫死在程式裡」為專有名詞開的唯一例外，代價是必須掛 aria-label。 */
+@font-face {
+  font-family: "Oswald Title"; font-weight: 200 700; font-display: swap;
+  src: url("/fonts/oswald-title.woff2") format("woff2");
+}
+.wordmark {
+  display: inline-flex; align-items: center; gap: var(--wm-gap); line-height: 1;
+  font-family: "Oswald Title", "Oswald", sans-serif;
+}
+.wm-badge { width: var(--wm-badge); height: var(--wm-badge); flex-shrink: 0; }
+/* 三行沿同一條中線置中；字距會在字尾多出一段空白，以等量左內距平衡，墨色才對齊中線 */
+.wm-text { display: flex; flex-direction: column; align-items: center; gap: var(--wm-lg); }
+.wm-gash { font-weight: 700; font-size: var(--wm-g); letter-spacing: .03em; color: var(--gold); }
+/* 副標兩行與 REVIVE 同色：金＋米白會讓最長的那一行搶走 GASH 的注意力 */
+.wm-sub { font-weight: 500; font-size: var(--wm-s); letter-spacing: .2em;
+  padding-left: .2em; color: var(--gold2); }
+.wordmark.large { --wm-badge: 104px; --wm-gap: 22px; --wm-g: 76px; --wm-s: 23px; --wm-lg: 6px; }
+/* 小尺寸擠在頂列裡，三段排成一列。19px 不是隨便取的：頂列是固定高度的區域
+   （8 + 19 + 8 + 1 = 36px），而對頁與候選卡寬的兩個常數（312／307）裡都包著這個高度，
+   把頂列撐高，寬螢幕就會重新開始滾動。 */
+.wordmark.small { --wm-badge: 19px; --wm-gap: 8px; --wm-g: 15px; --wm-s: 11px; --wm-lg: 0; }
+.wordmark.small .wm-text { flex-direction: row; align-items: baseline; gap: 8px; }
+.wordmark.small .wm-sub { letter-spacing: .12em; padding-left: 0; }
 .version { font-size: 12px; color: #8a7a55; }
 /* 語言切換與版本號同一組，靠右。#topbar 是 space-between，
    包成一個才不會讓第三個子元素把版本號推到中間去。 */
@@ -68,7 +90,12 @@ body {
 
 /* 開始畫面 */
 #start { text-align: center; padding-top: 6vh; }
-#start h1 { color: var(--gold); margin-bottom: 4px; }
+/* 字標自己帶顏色與字型，h1 只負責在版面裡置中 */
+#start h1 { margin: 0 auto 4px; }
+/* 出處與免責。字級刻意小於 .hint：它是常駐的腳註，不是提示。 */
+.disclaimer { margin: 46px auto 0; padding-top: 18px; max-width: 760px;
+  border-top: 1px solid #2a2014; }
+.disclaimer p { margin: 5px 0; font-size: 11.5px; line-height: 1.6; color: #8a7a55; }
 .sub { color: #c9b98f; }
 .deckpick { display: flex; gap: 20px; justify-content: center; margin: 24px 0; flex-wrap: wrap; }
 .deckpick label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #d9c79a; }
@@ -758,7 +785,10 @@ button.setslot { padding: 0; cursor: pointer; font: inherit; }
 button.setslot:focus-visible { outline: 2px solid var(--gold2); outline-offset: 2px; }
 
 /* 標題是回首頁的入口 */
-button.brand { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+/* inline-flex 而非預設的 inline-block：裡面是字標（自己也是 flex），
+   留著行框就會多出行距，把固定高度的頂列撐高 4px。 */
+button.brand { background: none; border: 0; padding: 0; cursor: pointer; font: inherit;
+  display: inline-flex; }
 button.brand:hover { filter: brightness(1.15); }
 /* 貼在標題旁邊（topbar 是 space-between，不推開就會被擠到正中央，離剛才點的地方太遠）*/
 .brand-confirm { display: inline-flex; gap: 6px; align-items: center; margin: 0 auto 0 12px;

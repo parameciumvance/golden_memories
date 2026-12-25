@@ -26,7 +26,7 @@ const PLAYER = 0, OPP = 1;
 
 /* 對局雙方的稱呼。引擎只有 0 與 1，「你」「AI」是呈現層的字——
    資訊列與對戰紀錄都用它，兩邊分頭寫會在換語言時只改到一半。 */
-const sideName = (i) => (i === PLAYER ? I18n.t("battle.sideYou") : I18n.t("battle.sideAi"));
+const sideName = (i) => (i === PLAYER ? I18n.t("battle.sideYou") : I18n.t("battle.sideNpc"));
 
 /* 卡片文字的回退鏈：當前語言 → 日文原值 → 最後手段。見 i18n.js 的 text()。
    伺服器給的譯文對照裡沒有日文（它是權威資料本身），所以日文介面會自然落回 `ja`。 */

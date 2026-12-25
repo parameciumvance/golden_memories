@@ -5,16 +5,17 @@
     "html": "zh-Hant"
   },
   "app": {
-    "title": "金色のガッシュベル!! Golden Memories（復刻）",
-    "remake": "復刻"
+    "title": "Gash Golden Memories Revive 標誌"
   },
   "nav": {
     "home": "回開始畫面",
     "language": "語言"
   },
   "start": {
-    "title": "金色的回憶 對戰",
-    "lead": "選擇你的牌組，向 AI 挑戰一場最多 10 回合的對戰。",
+    "title": "Gash Golden Memories Revive 標誌",
+    "disclaimerFan": "非官方粉絲復刻專案，與原作者及 BANDAI 無關，亦未經授權；免費且不涉商業行為。",
+    "disclaimerRights": "原作《金色のガッシュベル!!》及卡片相關權利屬於雷句誠、BANDAI 及各權利人。",
+    "lead": "選擇你的牌組，向 NPC 挑戰一場最多 10 回合的對戰。",
     "begin": "開始對戰",
     "decks": "牌組管理",
     "yourDeck": "你的牌組",
@@ -122,7 +123,7 @@
     "draw": "平手",
     "win": "勝利！",
     "lose": "敗北…",
-    "score": "你 HP {you}　/　AI HP {opp}（第 {round} 回合）"
+    "score": "你 HP {you}　/　NPC HP {opp}（第 {round} 回合）"
   },
   "common": {
     "cancel": "取消",
@@ -140,7 +141,7 @@
     "skip": "跳過演出 »",
     "leaveConfirm": "離開這局對戰？",
     "sideYou": "你",
-    "sideAi": "AI",
+    "sideNpc": "NPC",
     "firstTitle": "本回合先攻",
     "secondTitle": "本回合後攻",
     "firstTag": "先",

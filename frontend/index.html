@@ -3,12 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title data-t="app.title"></title>
+  <!-- 名稱是專有名詞，三語相同，所以不經文本目錄；app.title 退成字標的文字替代 -->
+  <title>Gash Golden Memories Revive</title>
+  <link rel="icon" href="/badge.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
   <header id="topbar">
-    <button type="button" class="brand" id="brand" data-t-title="nav.home">Golden Memories <small data-t="app.remake"></small></button>
+    <button type="button" class="brand" id="brand" data-t-title="nav.home"
+            data-t-aria="app.title">
+      <span class="wordmark small"><img class="wm-badge" src="/badge.svg" alt="" /><span class="wm-text"><span class="wm-gash">GASH</span><span class="wm-sub">GOLDEN MEMORIES</span><span class="wm-sub">REVIVE</span></span></span>
+    </button>
     <!-- 對戰進行中點標題會丟掉整局，所以先問一次；不用 confirm()，全專案沒有原生彈窗 -->
     <span class="brand-confirm hidden" id="brand-confirm">
       <span data-t="battle.leaveConfirm"></span>
@@ -25,7 +30,7 @@
 
   <!-- 開始畫面 -->
   <section id="start" class="screen">
-    <h1 data-t="start.title"></h1>
+    <h1 class="wordmark large" role="img" data-t-aria="start.title"><img class="wm-badge" src="/badge.svg" alt="" /><span class="wm-text"><span class="wm-gash">GASH</span><span class="wm-sub">GOLDEN MEMORIES</span><span class="wm-sub">REVIVE</span></span></h1>
     <p class="sub" data-t="start.lead"></p>
     <div class="deckpick">
       <label><span data-t="start.yourDeck"></span>
@@ -49,6 +54,13 @@
     <!-- 会心／回避的數值是本專案編的。玩的人看得到那些數字造成的結果（傷害忽然變大、
          攻擊忽然落空），就該看得到這句話。句子在文本檔裡，不在伺服器的回應裡。 -->
     <p class="hint" id="house-rules"></p>
+    <!-- 出處與免責。原本只有標題裡那兩個字（「復刻」）在說這件事，標題換成字標之後
+         那兩個字沒了，所以改在這裡完整說一次。放在主要操作之後：第一次進站看得到,
+         但不擋著選牌組與開始對戰。 -->
+    <footer class="disclaimer">
+      <p data-t="start.disclaimerFan"></p>
+      <p data-t="start.disclaimerRights"></p>
+    </footer>
   </section>
 
   <!-- 牌組管理：第四個 .screen。跨牌組的動作（刪除、複製、改名、匯出入）集中在這裡，

@@ -5,16 +5,17 @@
     "html": "en"
   },
   "app": {
-    "title": "Konjiki no Gash Bell!! Golden Memories (fan remake)",
-    "remake": "remake"
+    "title": "Gash Golden Memories Revive logo"
   },
   "nav": {
     "home": "Back to start",
     "language": "Language"
   },
   "start": {
-    "title": "Golden Memories Battle",
-    "lead": "Pick your deck and take on the AI over up to 10 rounds.",
+    "title": "Gash Golden Memories Revive logo",
+    "disclaimerFan": "Unofficial fan remake, not affiliated with or authorized by the original author or BANDAI. Free to play, with no commercial activity.",
+    "disclaimerRights": "All rights to the original work Konjiki no Gash Bell!! and the cards belong to Makoto Raiku, BANDAI, and their respective rights holders.",
+    "lead": "Pick your deck and take on the NPC over up to 10 rounds.",
     "begin": "Start battle",
     "decks": "Decks",
     "yourDeck": "Your deck",
@@ -122,7 +123,7 @@
     "draw": "Draw",
     "win": "You win!",
     "lose": "You lose…",
-    "score": "You HP {you} / AI HP {opp} (round {round})"
+    "score": "You HP {you} / NPC HP {opp} (round {round})"
   },
   "common": {
     "cancel": "Cancel",
@@ -140,7 +141,7 @@
     "skip": "Skip animation »",
     "leaveConfirm": "Leave this battle?",
     "sideYou": "You",
-    "sideAi": "AI",
+    "sideNpc": "NPC",
     "firstTitle": "Goes first this round",
     "secondTitle": "Goes second this round",
     "firstTag": "1st",
