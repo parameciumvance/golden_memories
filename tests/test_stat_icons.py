@@ -30,14 +30,19 @@ def rules(lang: str) -> list:
     return json.loads((I18N_DIR / f"{lang}.json").read_text(encoding="utf-8"))["icon"]["rules"]
 
 
-def tokenise(lines: list[str], rule_table) -> list[list[dict]]:
+def delta(lang: str) -> list:
+    return json.loads((I18N_DIR / f"{lang}.json").read_text(encoding="utf-8"))["icon"]["delta"]
+
+
+def tokenise(lines: list[str], rule_table, delta_table=None) -> list[list[dict]]:
     """把每一行餵給 node 執行的 StatIcons.tokenise，回傳片段清單。"""
     script = f"""
       const {{ tokenise }} = require({json.dumps(str(MODULE))});
-      const [lines, rules] = JSON.parse(require("fs").readFileSync(0, "utf8"));
-      console.log(JSON.stringify(lines.map((l) => tokenise(l, rules))));
+      const [lines, rules, delta] = JSON.parse(require("fs").readFileSync(0, "utf8"));
+      console.log(JSON.stringify(lines.map((l) => tokenise(l, rules, delta))));
     """
-    r = subprocess.run(["node", "-e", script], input=json.dumps([lines, rule_table]),
+    r = subprocess.run(["node", "-e", script],
+                       input=json.dumps([lines, rule_table, delta_table]),
                        capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
@@ -210,6 +215,73 @@ def test_a_language_without_a_table_keeps_its_plain_text():
             assert pieces == [{"text": line}], f"沒有對應表卻切開了：{line} → {pieces}"
 
 
+# ---------- 增減數字的顏色 ----------
+
+@pytest.fixture(scope="module")
+def marks_per_card() -> dict[str, dict[str, list[str]]]:
+    """{語言: {卡號: [up／down…]}}，整個卡池掃一次。"""
+    out = {}
+    for lang in LANGS:
+        eff = _effects(lang)
+        numbers = list(eff)
+        got = tokenise([eff[n] for n in numbers], rules(lang), delta(lang))
+        out[lang] = {n: [p["mark"] for p in pieces if p.get("mark")]
+                     for n, pieces in zip(numbers, got)}
+    return out
+
+
+def test_the_three_languages_colour_the_same_numbers(marks_per_card):
+    """增減數字在三種語言下的種類與數量 SHALL 相同，而且 SHALL NOT 是零。
+
+    卡面上 +N 是綠的、-N 是紅的，其餘數字是白的。三種語言寫的是同一張卡，
+    所以該上色的地方必須一樣多——某個語言的表寫錯會讓它對不上。
+    """
+    counts = {}
+    for lang in LANGS:
+        c: dict[str, int] = {}
+        for marks in marks_per_card[lang].values():
+            for m in marks:
+                c[m] = c.get(m, 0) + 1
+        counts[lang] = dict(sorted(c.items()))
+    assert len({json.dumps(c) for c in counts.values()}) == 1, \
+        f"三種語言上色的數字不一樣多：{counts}"
+    assert counts["ja"] == {"down": 32, "up": 120}, f"數出來是 {counts['ja']}"
+    base = marks_per_card["ja"]
+    for lang in ("zh-TW", "en"):
+        bad = {n: (sorted(base[n]), sorted(v)) for n, v in marks_per_card[lang].items()
+               if sorted(v) != sorted(base[n])}
+        assert not bad, f"{lang} 有 {len(bad)} 張卡與日文上色的數字對不起來：{list(bad)[:5]}"
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_only_a_signed_number_is_coloured(lang: str):
+    """門檻、倍率與傷害量這些沒有正負號的數字 SHALL 原樣留白（卡面即如此）。
+
+    也盯著 `%`：卡面上「会心率+30%」只有 `+30` 是綠的，`%` 是白的。
+    """
+    eff = _effects(lang)
+    lines = list(eff.values())
+    for line, pieces in zip(lines, tokenise(lines, rules(lang), delta(lang))):
+        for p in pieces:
+            if not p.get("mark"):
+                continue
+            assert p["text"][0] in "+-", f"{lang}：「{p['text']}」沒有正負號卻上了色 — {line}"
+            assert p["text"][1:].isdigit(), f"{lang}：「{p['text']}」不只是一串數字 — {line}"
+        plain = "".join(p["text"] for p in pieces if not p.get("mark") and not p.get("icon"))
+        if "%" in line:
+            assert "%" in plain, f"{lang}：% 被一起上色了 — {line}"
+
+
+def test_a_language_without_a_delta_table_leaves_every_number_white():
+    """沒有 delta 表 SHALL 一個數字都不上色（與 icon.rules 同一條退路）。"""
+    eff = _effects("ja")
+    lines = list(eff.values())
+    for table in (None, []):
+        marked = [p for pieces in tokenise(lines, rules("ja"), table)
+                  for p in pieces if p.get("mark")]
+        assert not marked, f"沒有 delta 表卻上了 {len(marked)} 處色"
+
+
 def test_the_label_around_the_japanese_original_has_no_tokens_of_its_own():
     """「原文：{text}」這個標籤 SHALL NOT 含任何日文數值 token。
 
@@ -233,6 +305,6 @@ def test_a_rule_table_never_opens_a_capture_group_of_its_own():
     """
     import re
     for lang in LANGS:
-        for pattern, *_ in rules(lang):
+        for pattern, *_ in rules(lang) + delta(lang):
             groups = re.compile(pattern).groups
             assert groups == 0, f"{lang} 的「{pattern}」開了 {groups} 個捕捉群組"

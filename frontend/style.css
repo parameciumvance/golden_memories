@@ -21,6 +21,10 @@
   --i-atk: #E8BA3E;
   --i-shield: #1BC34C;
   --i-set: #E2B158;
+  /* 數值的增減在卡面上是上色的：+N 綠、-N 紅（量到 #4DE03B／#D2151A，
+     87 張與 27 張取中位數）。其餘數字是白的，見 docs/icons-ja.md。 */
+  --n-up: #4DE03B;
+  --n-down: #D2151A;
 }
 /* 卡面效果文在原作上是白字（量到 #FAFAFA〜#FBFBFB，見 docs/icons-ja.md）。
    原作那是白字加深色描邊——描邊是為了從卡面那個灰／紅的效果框裡浮出來，
@@ -180,6 +184,9 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .sp-atk { fill: var(--i-atk); }
 .sp-shield { fill: var(--i-shield); }
 .sp-set { fill: var(--i-set); }
+/* 效果文裡的增減數字。卡面上連正負號一起上色，後面的 % 不上 */
+.num-up { color: var(--n-up); }
+.num-down { color: var(--n-down); }
 
 /* 戰場 */
 .field { margin: 12px 0; }

@@ -67,9 +67,12 @@ PROBE = """
     (s) => ({ key: [...s.classList].find((k) => k.startsWith("sicon-")).slice(6),
               label: s.getAttribute("aria-label"),
               title: s.querySelector("title") && s.querySelector("title").textContent }));
+  const marks = (el) => [...el.querySelectorAll("span[class^='num-']")].map(
+    (s) => ({ mark: s.className.slice(4), text: s.textContent }));
   const cards = [...document.querySelectorAll(".card[data-number]")].map((el) => ({
     number: el.dataset.number,
     icons: read(el.querySelector(".eff")),
+    marks: marks(el.querySelector(".eff")),
     text: el.querySelector(".eff").textContent,
   }));
   const one = cards[0] && CARDS[cards[0].number];
@@ -146,6 +149,30 @@ def test_the_icons_reach_both_places_the_effect_text_is_drawn():
             f"{lang}：卡片詳情的圖示與卡面上的不一致"
         total = sum(len(c["icons"]) for c in seen["cards"])
         assert total, f"{lang}：六張卡加起來一個圖示都沒有，這條測試什麼都沒驗到"
+
+
+def test_a_raised_number_is_green_and_a_lowered_one_is_red():
+    """增減數字 SHALL 上色：+N 綠、-N 紅，與卡面一致。
+
+    顏色從 getComputedStyle 問出來——不是問 class 叫什麼，那只會驗到「我拼對了嗎」。
+    """
+    async def body(c):
+        await c.js("showCardDetail(CARDS['01-178R']); 0")   # 心-2。盾+30。
+        await asyncio.sleep(0.2)
+        return json.loads(await c.js("""
+          JSON.stringify([...document.getElementById("detail-eff")
+            .querySelectorAll("span[class^='num-']")].map((s) => ({
+              mark: s.className.slice(4), text: s.textContent,
+              colour: getComputedStyle(s).color })))
+        """))
+
+    got = _run(body)
+    assert len(got) == 2, f"01-178R 應該有兩處上色（-2 與 +30），量到 {got}"
+    by = {g["text"]: g for g in got}
+    assert by["-2"]["mark"] == "down" and by["+30"]["mark"] == "up", got
+    # rgb(77, 224, 59) = #4DE03B，rgb(210, 21, 26) = #D2151A
+    assert by["+30"]["colour"] == "rgb(77, 224, 59)", by["+30"]
+    assert by["-2"]["colour"] == "rgb(210, 21, 26)", by["-2"]
 
 
 def test_each_icon_carries_its_name_in_the_current_language():

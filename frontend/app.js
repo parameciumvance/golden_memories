@@ -422,9 +422,22 @@ function effectNodes(line, inLang) {
   // inLang 是「這一行是哪個語言寫的」，預設當前語言；卡片詳情下面那行原文是日文，
   // 拿當前語言的表去切它會一個也切不到。沒有表就會是 null，整行原樣出文字。
   const rules = I18n.data("icon.rules", inLang);
+  const delta = I18n.data("icon.delta", inLang);
   const out = [];
-  for (const piece of StatIcons.tokenise(line, rules)) {
-    if (!piece.icon) { out.push(document.createTextNode(piece.text)); continue; }
+  for (const piece of StatIcons.tokenise(line, rules, delta)) {
+    if (!piece.icon) {
+      // mark＝這串數字是某個數值的增減，卡面上是上色的（+N 綠、-N 紅）。
+      // 包一層 span 著色，字仍然只經 textContent。
+      if (piece.mark) {
+        const sp = document.createElement("span");
+        sp.className = `num-${piece.mark}`;
+        sp.textContent = piece.text;
+        out.push(sp);
+      } else {
+        out.push(document.createTextNode(piece.text));
+      }
+      continue;
+    }
     const el = StatIcons.statIcon(piece.icon, I18n.t(`icon.name.${piece.icon}`));
     out.push(el || document.createTextNode(piece.text));
     // keep＝圖示與原文都留。只有行首宣告的 SET 是這樣，卡面上印的就是「[手] SET：」；

@@ -62,10 +62,14 @@ const SHAPES = {
  * _note：[樣式, 圖示代號, "keep"?]，由上往下試、先中者勝，圖示代號空字串＝原樣留著當文字。
  * rules 為空或 null＝這個語言還沒啟用圖示，整行原樣回傳（add-stat-icons 決策 8）。
  *
- * 回傳 [{text}, {icon, text}, …]：有 icon 的片段要畫圖示，text 是卡面上原本那段字；
- * 其中 keep 為真的那種（行首宣告的 SET）圖示與原文都要出。 */
-function tokenise(line, rules) {
-  if (!rules || !rules.length) return [{ text: line }];
+ * delta 是第二張表（icon.delta），同樣來自文本：數值的增減在卡面上是上色的，+N 綠、
+ * -N 紅（含正負號，不含後面的 %），其餘數字——門檻、「每1點」、直接傷害的數量——都是白的。
+ * 它只套在**不是圖示**的那些片段上，因為它要找的就是圖示旁邊那串數字。
+ *
+ * 回傳 [{text}, {icon, text}, {text, mark}, …]：有 icon 的片段要畫圖示，text 是卡面上原本
+ * 那段字；其中 keep 為真的那種（行首宣告的 SET）圖示與原文都要出；有 mark 的片段要上色。 */
+function tokenise(line, rules, delta) {
+  if (!rules || !rules.length) return split(line, delta);
   // 整張表併成一條交替式，每條規則各佔一個捕捉群組——所以規則自己不可以再開捕捉群組
   // （要分組請用 (?:…)）。群組編號就是規則編號，哪一條中了看哪個群組有值。
   const rx = new RegExp(rules.map(([pattern]) => `(${pattern})`).join("|"), "g");
@@ -76,12 +80,30 @@ function tokenise(line, rules) {
     const nth = m.slice(1).findIndex((g) => g !== undefined);
     const [, icon, keep] = rules[nth];
     if (!icon) continue;                          // 排除清單：這個詞原樣留著當文字
-    if (m.index > last) out.push({ text: line.slice(last, m.index) });
+    if (m.index > last) out.push(...split(line.slice(last, m.index), delta));
     out.push({ icon, text: m[0], keep: !!keep });
     last = m.index + m[0].length;
   }
-  if (last < line.length) out.push({ text: line.slice(last) });
-  return out.length ? out : [{ text: line }];
+  if (last < line.length) out.push(...split(line.slice(last), delta));
+  return out.length ? out : split(line, delta);
+}
+
+/* 把一段純文字再依 delta 表切成 [{text}, {text, mark}, …]。沒有表就原樣一片。 */
+function split(text, delta) {
+  if (!text) return [];
+  if (!delta || !delta.length) return [{ text }];
+  const rx = new RegExp(delta.map(([pattern]) => `(${pattern})`).join("|"), "g");
+  const out = [];
+  let last = 0;
+  for (let m; (m = rx.exec(text)); ) {
+    if (!m[0]) { rx.lastIndex += 1; continue; }
+    const nth = m.slice(1).findIndex((g) => g !== undefined);
+    if (m.index > last) out.push({ text: text.slice(last, m.index) });
+    out.push({ text: m[0], mark: delta[nth][1] });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last) });
+  return out.length ? out : [{ text }];
 }
 
 /* 回傳一個 <svg> 節點。name 是該數值在當前語言的名稱，供指標提示與朗讀使用；
