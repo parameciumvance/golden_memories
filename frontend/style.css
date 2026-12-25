@@ -251,8 +251,8 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 @keyframes flipin { from { transform: rotateY(90deg) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* 卡片：外框尺寸由 --cw（卡寬）推導——高 1.45×（近實卡 300:420），各區改 --cw 即等比縮放。
-   內部則是「名稱列／效果三行／卡號列」高度固定，插圖吸收剩餘空間：
-   卡愈大插圖佔比愈高，而效果永遠保證看得到三行 */
+   內部則是「名稱列／效果四行／卡號列」高度固定，插圖吸收剩餘空間：
+   卡愈大插圖佔比愈高，而效果永遠保證看得到四行 */
 .card {
   width: var(--cw); height: calc(var(--cw) * 1.45);
   background: #0d0a06; border-radius: 8px; overflow: hidden;
@@ -315,18 +315,44 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .card .atk { position: absolute; top: 2px; left: 4px; font-weight: 900;
   font-size: clamp(14px, calc(var(--cw) * 0.16), 26px);
   color: #fff; text-shadow: 0 0 4px #000, 1px 1px 0 #000; z-index: 1; }
-/* 效果區固定「三行」高（3.75em＝line-height 1.25 的三行），插圖吸收剩餘空間。
-   先前是效果區吃剩餘空間，小視窗下會被壓到只剩兩行多 */
+/* 效果區固定「四行」高（5em＝line-height 1.25 的四行），插圖吸收剩餘空間。
+   先前是效果區吃剩餘空間，小視窗下會被壓到只剩兩行多。
+   三行是量過之後加到四行的：190px 的場上卡在三行下仍有 16 張 SET 卡的條件句放不下，
+   四行剩 2 張，而插圖只少 7px（寬螢幕下插圖本來就封頂，一個像素都沒少）。
+   候選卡那一格則是連同卡寬一起放大，見 .handrow 的 --cw。 */
 /* flex: 1 1 auto + min-height：插圖區封頂後多出來的高度由效果區吸收（見上方註解），
-   卡片總高不變。下限仍是三行，窄卡上行為與先前相同。 */
-.card .eff { flex: 1 1 auto; min-height: calc(3.75em + 8px); overflow: hidden; padding: 4px 5px;
-  color: #fff; line-height: 1.25; }
-/* SET 卡：上行效果（最多兩行）、末行發動條件（較暗以示區別，固定一行不被擠掉） */
-.card .eff-do:not(:only-child) { display: -webkit-box; -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2; overflow: hidden; }
-/* 發動條件那一行壓暗一階。原作兩行同樣是白的——但原作的卡面不會被截成三行，
-   我們的候選卡會，所以這一階是為了讓「做什麼」與「何時發動」在 9px 下還分得開。 */
-.card .eff-cond { color: #bdb7ac; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+   卡片總高不變。下限是四行，窄卡上行為與先前相同。 */
+.card .eff { flex: 1 1 auto; min-height: calc(5em + 8px); overflow: hidden; padding: 4px 5px;
+  color: #fff; line-height: 1.25;
+  /* 縱向彈性容器：SET 卡的兩段要分配這一格的高度，而「剩下幾行」排版完才知道——
+     常數行數表達不出它（wrap-set-condition 決策 1）。 */
+  display: flex; flex-direction: column; }
+/* SET 卡：上行效果（最多兩行，讓得出位置給下一段）、末行發動條件 */
+/* flex: 0 0 auto——不跟著縮。給 0 1 auto 的話兩段會「按比例一起縮」，空間夠的時候
+   也照縮：190px 下 01-036R 兩段的自然高合計 4 行、格子 3.63 行，結果兩段各被縮成
+   1.81 行，連「做什麼」的第二行都被切掉。短少的部分一律由條件句吸收。
+   這不會把條件句擠光：效果區的下限是三行，而這一段最多兩行。 */
+.card .eff-do:not(:only-child) { flex: 0 0 auto; display: -webkit-box;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* 發動條件：拿剩下的高度（原本的 white-space: nowrap 想保的是「至少看得到一行」，
+   但它不看還剩多少高度，差一點寬度就打點——效果區還空著一行半也照切）。
+   「至少一行」不靠 min-height 保：格子下限是四行、「做什麼」上限兩行，剩下的必然
+   還有兩行。寫一條 min-height: 1.25em 看起來像保險，實際上是碰不到的死碼——
+   試著拿掉它跑測試，一條都不會紅。
+   顏色壓暗一階。原作兩行同樣是白的——但原作的卡面不會被截，我們的會，所以這一階是
+   為了讓「做什麼」與「何時發動」在 9px 下還分得開。 */
+.card .eff-cond { flex: 1 1 auto; overflow: hidden; color: #bdb7ac; }
+/* 放不下的效果文：下緣淡出＝「下面還有」。本專案已經在用這個語彙（卡圖攻擊力遮罩的
+ * 下緣就是淡出）。不能常駐——沒溢出時它會把最後一行的下緣一起壓暗，所以掛不掛由
+ * markClipped() 量出來的 .clipped 決定。
+ *
+ * 0.75em ≒ 一行的六成：切在半行上時露出來的就是這麼一截，淡出剛好蓋住它而碰不到
+ * 上一行（1.1em 的版本會把上一行的下緣也壓暗一點）。尾端留 .15 而不是全透明——
+ * 留一點殘影比整截消失更像「還有」。四種濃淡的對照截圖見 design.md 未決項。 */
+.card .eff.clipped, .card .eff-cond.clipped {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - .75em), rgba(0, 0, 0, .15));
+          mask-image: linear-gradient(to bottom, #000 calc(100% - .75em), rgba(0, 0, 0, .15));
+}
 .card .meta { flex: 0 0 auto; display: flex; justify-content: space-between; padding: 2px 5px; color: #8a7a55; }
 
 /* 手牌（候選）：固定高度，避免在候選/結算提示間切換時跳動 */
@@ -353,8 +379,8 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .hand.busy .handlabel { color: #a08a5a; }
 
 /* .card.mini 不再自帶尺寸：候選卡大小由 .handrow 的 --cw 決定。
-   三行效果與插圖吸收剩餘空間已是 .card 共通行為，這裡只收緊行高與內距 */
-.card.mini .eff { height: calc(3.6em + 6px); line-height: 1.2; padding: 3px 4px; }
+   四行效果與插圖吸收剩餘空間已是 .card 共通行為，這裡只收緊行高與內距 */
+.card.mini .eff { height: calc(4.8em + 6px); line-height: 1.2; padding: 3px 4px; }
 
 /* log */
 .log { max-width: 560px; margin: 0 auto; height: 150px; overflow-y: auto;
@@ -464,12 +490,16 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 @media (max-width: 620px) {
   /* 卡片填滿視窗寬度（原作是直式手機、見開き佔滿整個寬度），上限 190 避免平板上過大 */
   .field { --cw: min(calc((100vw - 44px) / 2), 190px); }
-  .pages { gap: 20px; } .handrow { --cw: 76px; }
+  /* 候選卡 110px：效果區加到四行之後，76px 的卡只剩 19px 的插圖（一條縫）。
+     卡片是由 --cw 等比推導的，放大就插圖與字級一起長回來（插圖 30→66px）。
+     代價是一列排不下三組、改成兩組一列，選牌區因此長高——見下方 .hand。 */
+  .pages { gap: 20px; } .handrow { --cw: 110px; }
   #atk-you { top: calc(var(--cw) * 1.45 + 8px + 20px + 6px + (var(--cw) - 4px) * 0.1121); }
   .fieldaux { gap: 10px; }
   .deckpick { gap: 10px; }
-  /* 手機候選頁會換成多列，讓選牌區可以長高而非被切掉 */
-  .hand { height: auto; min-height: 236px; }
+  /* 手機候選頁會換成多列，讓選牌區可以長高而非被切掉。
+     384px＝兩列（候選卡 110px）；同樣是為了候選收起時不塌 */
+  .hand { height: auto; min-height: 384px; }
 }
 
 /* ---------- 寬螢幕雙欄：對戰場置左，選牌區＋記錄移到右側欄（免整頁滾動） ---------- */
@@ -510,17 +540,20 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   #battle > .field {
     --cw: clamp(96px, min((100vh - 312px) / 2.9, (min(1104px, 100vw - 36px) - 608px) / 2), 230px);
   }
-  #battle > .sidebar .handrow { --cw: 106px; }
+  #battle > .sidebar .handrow { --cw: 132px; }
   #battle > .sidebar {
     grid-area: side; align-self: stretch;
     display: flex; flex-direction: column; gap: 12px; min-height: 0;
   }
-  /* 選牌區固定高度：選牌↔演出切換時內容變了高度也不變，側欄尺寸恆定、血條不位移 */
-  #battle > .sidebar > .hand { margin: 0; height: auto; min-height: 415px; flex: 0 0 auto; }
+  /* 選牌區固定高度：選牌↔演出切換時內容變了高度也不變，側欄尺寸恆定、血條不位移。
+     657px＝一列一組 × 三組（候選卡 132px）；對局結束候選收起時靠它撐住不塌 */
+  #battle > .sidebar > .hand { margin: 0; height: auto; min-height: 657px; flex: 0 0 auto; }
   /* flex-basis 必須是 0：用 auto 會讓 log 被累積的訊息撐高，進而撐開 grid 列、把左欄整路往下推 */
   #battle > .sidebar > .log { margin: 0; flex: 1 1 0; height: auto; min-height: 120px; overflow-y: auto; }
 
-  /* 候選頁 2 欄排列：2×(2×106 卡寬 + 間距與內距 18) + 列距 8 = 468px，收在 480px 側欄內 */
+  /* 候選頁改一列一組：2×132 卡寬 + 間距與內距 18 = 282px，收在 480px 側欄內。
+     先前是一列兩組（--cw 106），效果區加到四行後插圖被壓掉 15%；放大到 132 之後
+     插圖反而比先前大 15%（73.9 → 85.3px）、效果字級 9 → 11.2px。 */
   #battle > .sidebar .handrow { gap: 8px; }
 }
 

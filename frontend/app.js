@@ -343,6 +343,9 @@ function cardEl(c, { mini = false } = {}) {
       art.classList.add("hasimg");
       art.appendChild(wrap);
       atkBadge.remove();
+      // 卡圖是後到的，而它一到就換一種插圖區高度（.art.hasimg），效果區跟著改變高度，
+      // 於是溢不溢出也跟著變——圖到了要重新量這張卡。
+      if (el.isConnected) markClipped(el);
     });
   }
   el.appendChild(art);
@@ -457,6 +460,25 @@ function fillEffect(el, line) {
   return el;
 }
 
+/* 效果文放不下時在下緣淡出，讓人看得出是「下面還有」而不是寫完了（wrap-set-condition 決策 2）。
+ * 只能在卡片進了版面之後量：`.eff` 的高度來自卡片的縱向彈性分配，離屏量到的是內容高，
+ * 怎麼量都不溢出。量的是一個布林，不回寫任何尺寸。
+ * 只對戰鬥畫面上的卡（一次最多十張）呼叫；牌組編輯器一次畫幾十張，不在這裡量。 */
+const isClipped = (el) => el.scrollHeight > el.clientHeight + 1;  // +1：次像素的高度差不算溢出
+
+function markClipped(root) {
+  for (const eff of root.querySelectorAll(".eff")) {
+    // 被切的可能是整格（非 SET 卡只有一段，溢出的是 .eff 本身），也可能是末段
+    // （SET 卡的兩段各自 overflow: hidden，.eff 自己不會溢出）。淡出要加在真的被切的
+    // 那一個上面，否則「下面還有」會指錯地方——續寫處在中間而不是底下。
+    // 「做什麼」不在此列：它夾在固定的兩行上，-webkit-line-clamp 已經替它打了 `…`，
+    // 再加一層淡出只是把同一件事說兩遍。
+    const cond = eff.querySelector(".eff-cond");
+    if (cond) cond.classList.toggle("clipped", isClipped(cond));
+    eff.classList.toggle("clipped", isClipped(eff));
+  }
+}
+
 function pageInner(page, opts) {
   const row = document.createElement("div");
   row.className = "cardrow";
@@ -512,6 +534,7 @@ function renderPageSlot(slotId, page, { flip = false } = {}) {
   wrap.className = "page" + (flip ? " flip-in" : "");
   wrap.appendChild(pageInner(page));
   slot.appendChild(wrap);
+  markClipped(wrap);
 }
 
 // ---------- 玩家資訊列 ----------
@@ -829,6 +852,7 @@ function renderHand(snap) {
     row.appendChild(c);
   });
   hand.appendChild(row);
+  markClipped(row);
 }
 
 /* 演出期間不清空選牌區：候選卡留在原地變暗停用、你選的那組高亮，只換標題文字 */
