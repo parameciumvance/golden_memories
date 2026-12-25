@@ -80,8 +80,10 @@ SET 卡的效果文由 `effectLines()` 切成兩段：「做什麼」與「什�
   量測，再於 design 決定，但那會引入版面量測，是要避免的。
 - `frontend/style.css`（效果區四行與候選卡放大）：`.card .eff` 的下限 3.75em → 5em、
   `.card.mini .eff` 3.6em → 4.8em；側欄候選卡 `--cw` 106 → 132px（候選頁由一列兩組
-  改為一列一組）、窄視窗 76 → 110px；選牌區的 `min-height` 隨之由 415 → 657px、
-  236 → 384px。
+  改為一列一組）、窄視窗 76 → 110px；620〜960px 這一段改用算式
+  `clamp(110px, calc((100vw - 114px) / 6), 132px)`，並把 `.hand` 的 `height: 236px`
+  改成 `height: auto` ＋ `min-height`（換列時不得把第二列切掉）；
+  選牌區的 `min-height` 隨之由 415 → 657px、236 → 384px。
 - 測試：新增 `tests/test_effect_text_wrap.py`——在真版面裡逐卡量過卡池，驗證
   「還有空行就不截斷」「不得橫向切掉」「條件句保得住一行」「只有被截斷才有標記」
   「非 SET 卡不受影響」「文字長短不改變卡片高度」「全文仍在卡片詳情」。
