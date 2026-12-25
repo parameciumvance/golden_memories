@@ -12,6 +12,15 @@
   --c: #9a9a9a;
   --panel: #1d150d;
   --cw: 116px;  /* 卡寬預設值；.field（對戰場）／.handrow（候選列）各自覆寫 */
+  /* 五個數值圖示的顏色，取自卡面量測（量法與驗算見 docs/icons-ja.md）。
+     一組值、一處定義：效果文裡的圖示與資訊列上的是同一個 SVG、同一個顏色，
+     否則同一個數值在同一個畫面上會有兩種長相。 */
+  --i-hp: #F668C4;
+  --i-heart: #73D5F0;
+  --i-heart-ray: #BFEEFF;
+  --i-atk: #E8BA3E;
+  --i-shield: #1BC34C;
+  --i-set: #E2B158;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -83,7 +92,10 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .hprow { display: flex; align-items: center; gap: 8px; }
 .inforow { display: flex; align-items: center; gap: 10px; min-height: 34px; }
 .pname { font-weight: 700; color: #c9b98f; font-size: 13px; }
-.hpheart { color: #ff6aa8; font-size: 15px; line-height: 1; }
+/* HP 的心。原本是個 ♥ 字元——長相由平台的字型決定、顏色也控制不了，
+   所以換成與效果文同一個 SVG（add-stat-icons 決策 1、2） */
+.hpheart { display: inline-flex; line-height: 1; }
+.hpheart .sicon { width: 17px; height: 17px; vertical-align: 0; }
 /* 血條與合計攻擊力都不以顏色分敵我：靠位置（對手在上、我方在下）區分即可 */
 .hpbar { flex: 1; height: 16px; background: #0b0805; border-radius: 4px; overflow: hidden;
   border: 1px solid #000; box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
@@ -95,7 +107,7 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .stat { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 2px 8px;
   background: #0e0b07; border-radius: 20px; border: 1px solid #4a3a1a; }
 .stat.heart { color: #7fd3ff; }
-.stat.shield { color: #9ad36b; }
+.stat.shield { color: var(--i-shield); }
 .stat.off { opacity: .28; }
 /* 角色頭像：魔物＋搭檔各一，點擊看該側能力（原作教學2 的做法）。
  * 頭像是卡圖上星框那一塊，以 background-position 裁切，故不需要獨立素材。 */
@@ -137,9 +149,10 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   padding: 2px 9px 2px 5px; border-radius: 7px; background: #0b1420;
   border: 1px solid #2d5c7d; font-weight: 900; font-size: 15px; color: #fff;
   text-shadow: 0 1px 0 #000; line-height: 1; min-height: 24px; }
-.gem i { width: 11px; height: 11px; transform: rotate(45deg); border-radius: 2px;
-  background: linear-gradient(135deg,#bdf0ff,#3aa9e6 55%,#1b6fa8);
-  box-shadow: 0 0 6px rgba(90,200,255,.75); }
+/* 心之力原本畫成一枚旋轉 45 度的方塊（「青寶石」）。放大原檔量測才發現卡面上畫的是
+   一顆帶放射光芒的心——心の力，本來就是心。換成與效果文同一個 SVG，見 docs/icons-ja.md */
+.gem .sicon { width: 16px; height: 16px; vertical-align: 0;
+  filter: drop-shadow(0 0 4px rgba(90,200,255,.65)); }
 
 /* set格：原作資訊列最外側那個圓形凹槽（教學2 右欄的圖示）。空著是壓暗的鐵灰凹槽，
    保存中才亮起來。原作此處沒有山札剩餘數，畫面上任何地方都沒有。 */
@@ -150,8 +163,20 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .setslot.empty { color: #5d5444; border: 2px solid #3b362c;
   background: radial-gradient(circle at 38% 32%, #46413a, #22201c); }
 .setslot.held { color: #1d1304; border: 2px solid var(--gold);
-  background: radial-gradient(circle at 38% 32%, #ffe59a, #e0a52c 70%, #a9741a);
+  background: radial-gradient(circle at 38% 32%, #ffe59a, var(--i-set) 55%, #a9741a);
   box-shadow: inset 0 1px 2px rgba(255,255,255,.5), 0 0 8px rgba(240,180,60,.55); }
+
+/* 行內數值圖示。以 em 定尺寸，所以字多大它就多大；
+   vertical-align 取 -.17em 是讓圖示的視覺重心落在字的重心上（圖示沒有基線）。
+   明確給 line-height: 1，圖示才不會自己帶一份行高把固定高度區域撐開。 */
+.sicon { width: 1.12em; height: 1.12em; vertical-align: -.17em; line-height: 1;
+  flex: 0 0 auto; }
+.sp-hp { fill: var(--i-hp); }
+.sp-heart { fill: var(--i-heart); }
+.sp-heartRay { fill: var(--i-heart-ray); }
+.sp-atk { fill: var(--i-atk); }
+.sp-shield { fill: var(--i-shield); }
+.sp-set { fill: var(--i-set); }
 
 /* 戰場 */
 .field { margin: 12px 0; }

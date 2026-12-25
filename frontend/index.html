@@ -169,8 +169,10 @@
     </div>
   </div>
 
-  <!-- 匯入的結構檢查：純資料進出、不碰 DOM，所以也能在 node 下跑測試（見 tests/test_deck_import.py） -->
+  <!-- 前三支都不碰 DOM 事件、node 也載得動，所以測得到（見 tests/test_i18n.py、
+       test_stat_icons.py、test_deck_import.py）。app.js 綁事件，必須最後載 -->
   <script src="/i18n.js"></script>
+  <script src="/icons.js"></script>
   <script src="/deck-import.js"></script>
   <script src="/app.js"></script>
 </body>

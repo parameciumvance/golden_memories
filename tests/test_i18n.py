@@ -171,7 +171,7 @@ def test_every_catalogue_has_a_note_saying_card_text_lives_elsewhere():
 # 以 code 定址、因此沒有字面呼叫點的命名空間。這些不靠掃程式，改對著**真正會發出的 code**
 # 來驗（見 _emitted_codes）——那比掃字面值更強：它問的是「伺服器可能回報的每一種理由，
 # 三種語言都講得出來嗎」，而不只是「程式裡寫過的那幾個鍵在不在」。
-DYNAMIC_NS = ("reason.", "side.", "slot.", "block.")
+DYNAMIC_NS = ("reason.", "side.", "slot.", "block.", "icon.name.")
 
 
 def _used_keys() -> set[str]:
@@ -187,6 +187,8 @@ def _used_keys() -> set[str]:
             continue
         text = f.read_text(encoding="utf-8")
         keys |= set(re.findall(r'\bt\(\s*"([a-zA-Z0-9_.]+)"\s*[,)]', text))
+        # 不是字串的文本（目前只有數值圖示的對應表）走 I18n.data()，不走 t()
+        keys |= set(re.findall(r'\bdata\(\s*"([a-zA-Z0-9_.]+)"\s*[,)]', text))
         # 對戰紀錄不經 t()：事件先存起來，呈現時才成句（app.js 的 logLine／renderLog），
         # 所以鍵是 logLine 的第一個參數。不掃它的話，28 種敘述在缺鍵檢查下全是盲區。
         keys |= set(re.findall(r'\blogLine\(\s*"([a-zA-Z0-9_.]+)"\s*[,)]', text))
@@ -195,6 +197,22 @@ def _used_keys() -> set[str]:
         # 缺鍵檢查會對整個版面視而不見，而那正是介面文字最多的地方。
         keys |= set(re.findall(r'\bdata-t(?:-title|-ph|-aria)?="([a-zA-Z0-9_.]+)"', text))
     return keys
+
+
+def _drawable_icons() -> set[str]:
+    """`frontend/icons.js` 畫得出來的數值圖示。
+
+    與 `_emitted_codes` 同一條路：`icon.name.*` 是以圖示代號定址的，程式裡沒有字面呼叫點
+    （`I18n.t(`icon.name.${icon}`)`），所以不掃程式、改對著**真正畫得出來的那幾個**驗。
+    圖示沒有名稱，對讀螢幕的人來說就是一段空白——而空白正是 localization 明文禁止的。
+    """
+    import json as _json
+    import subprocess
+    out = subprocess.run(
+        ["node", "-e",
+         f"console.log(JSON.stringify(require({str(ROOT / 'frontend/icons.js')!r}).KEYS))"],
+        capture_output=True, text=True, check=True)
+    return set(_json.loads(out.stdout))
 
 
 def _emitted_codes() -> set[str]:
@@ -246,6 +264,27 @@ def test_every_reason_the_server_can_report_has_a_template(lang: str):
     have = _catalogue_keys(lang)
     missing = sorted(c for c in _emitted_codes() if f"reason.{c}" not in have)
     assert not missing, f"{lang} 缺少這些理由的文案：{missing}"
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_every_stat_icon_has_a_readable_name_in_every_language(lang: str):
+    """畫得出來的每個數值圖示 SHALL 在每種語言都有名稱（`localization`）。
+
+    缺一個的後果：那個位置對讀螢幕的人就是一段空白，而且滑鼠指上去也問不出是什麼。
+    以圖示取代文字不可以讓那段內容變得讀不到——看不見的字與缺字是同一件事。
+    """
+    have = _catalogue_keys(lang)
+    missing = sorted(k for k in _drawable_icons() if f"icon.name.{k}" not in have)
+    assert not missing, f"{lang} 缺少這些數值圖示的名稱：{missing}"
+
+
+def test_no_language_names_an_icon_that_cannot_be_drawn():
+    """反方向：名稱留著而圖示已經不存在，代表譯者在維護一段死掉的文字。"""
+    drawable = _drawable_icons()
+    for lang in LANGS:
+        stale = sorted(k[len("icon.name."):] for k in _catalogue_keys(lang)
+                       if k.startswith("icon.name.") and k[len("icon.name."):] not in drawable)
+        assert not stale, f"{lang} 有畫不出來的圖示名稱：{stale}"
 
 
 @pytest.mark.parametrize("lang", LANGS)

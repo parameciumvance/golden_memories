@@ -106,6 +106,17 @@
   }
 
 
+  /* 取一段不是字串的文本——目前只有數值圖示的對應表（`icon.rules`）。
+   *
+   * 為什麼不走 t()：t() 的回退鏈在這裡是錯的。某個語言沒有對應表，意思是「這個語言還沒
+   * 啟用圖示」，那它就該照原樣出純文字（add-stat-icons 決策 8）；退到繁體中文的表去套在
+   * 英文句子上，會錯得非常安靜。所以這裡查不到就回 null，不回退、也不記進 misses。 */
+  function data(key, inLang) {
+    const c = catalogues[inLang ?? current];
+    const v = c ? c[key] : undefined;
+    return v === undefined || typeof v === "string" ? null : v;
+  }
+
   /* 卡片文字的回退鏈：當前語言 → 日文原值 → 最後手段（通常是卡號）。
    *
    * `field` 是伺服器給的「語言 → 文字」對照（見 api/views.py 的 `_langs`），日文**不在裡面**
@@ -122,7 +133,7 @@
 
   root.I18n = {
     FALLBACK, setCatalogue, setLang, lang, languages,
-    has, keys, missing, clearMissing, t, text,
+    has, keys, missing, clearMissing, t, text, data,
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);
 

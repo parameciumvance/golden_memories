@@ -136,6 +136,11 @@ def _measure(before_load: str = "") -> dict[str, dict[str, int]]:
 # 把英文文本撐長：玩家名 180 字、每一行戰鬥紀錄 300 字。這段必須在頁面載入**之前**
 # 安裝——三份目錄是 loadMeta() 一次全載的，等 app.js 跑完再包 fetch 就太遲了
 # （第一版就是這樣，補丁從來沒生效，而測試「通過」了）。
+#
+# 玩家名刻意是「You 」重複而不是「You」重複：中間要有空格才斷得了行，資訊列才會被撐高。
+# 2026-12-25 數值圖示上線前，這裡是不帶空格的——那時撐高資訊列的其實是旁邊那顆「Shield 0」
+# 藥丸被擠到換行，玩家名自己從頭到尾只是橫向溢出。盾改成圖示加數字之後就擠不出第二行了，
+# 這條變異於是什麼都量不到。改成會斷行的字串，量的才是這條測試自以為在量的東西。
 OVERLONG = """
 (() => {
   const real = window.fetch;
@@ -144,7 +149,7 @@ OVERLONG = """
     const url = typeof input === "string" ? input : input?.url || "";
     if (!url.includes("en.json")) return r;
     const d = await r.clone().json();
-    d.battle.sideYou = "You".repeat(60);
+    d.battle.sideYou = "You ".repeat(45);
     d.log.attack = "x".repeat(300) + " {who} {atk} {damage}";
     return new Response(JSON.stringify(d), { headers: r.headers });
   };

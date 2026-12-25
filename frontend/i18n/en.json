@@ -240,6 +240,25 @@
     "original": "Japanese: {text}",
     "rightClickHint": "Right-click for the full card and its effect"
   },
+  "icon": {
+    "_note": "Which spellings in the effect text stand for which stat icon. The rules are tried top to bottom and the first match wins, so a longer spelling goes above a shorter one. An empty second column means the word stays as text — that is the exclusion list. A third column of keep means the icon AND the matched text are both shown; only the SET that opens a declaration is like that, because that is how the card prints it. In English the exclusion that matters most is case: SET in capitals is the mechanic, a lowercase set is the verb (set the opponent's critical rate to 0), and these rules are case-sensitive, so the verb is never touched. The exclusion list is language-specific: English only needs to exclude attack damage; critical needs no rule because nothing else would match inside it (Japanese does need one, because its 心 rule would match inside 会心). Dead rules are not kept here — tests/test_stat_icons.py finds them.",
+    "name": {
+      "hp": "HP",
+      "heart": "Heart power",
+      "atk": "Attack",
+      "shield": "Shield",
+      "set": "SET"
+    },
+    "rules": [
+      ["attack damage", ""],
+      ["\u2661|HP", "hp"],
+      ["[Hh]eart power", "heart"],
+      ["[Aa]ttack", "atk"],
+      ["[Ss]hield", "shield"],
+      ["SET(?=:)", "set", "keep"],
+      ["SET", "set"]
+    ]
+  },
   "log": {
     "round": "── Round {round} ({who} first)",
     "reveal": "Both sides reveal",

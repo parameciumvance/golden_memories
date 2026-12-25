@@ -355,7 +355,7 @@ function cardEl(c, { mini = false } = {}) {
   for (const [i, line] of effectLines(c).entries()) {
     const ln = document.createElement("div");
     ln.className = i === 0 ? "eff-do" : "eff-cond";
-    ln.textContent = line;
+    fillEffect(ln, line);
     eff.appendChild(ln);
   }
   el.appendChild(eff);
@@ -407,6 +407,38 @@ function effectLines(c) {
   const m = new RegExp(I18n.t("card.setTail")).exec(text);
   if (!m || !m.index) return [text];
   return [text.slice(0, m.index).trim(), m[0].trim()];
+}
+
+/* 效果文的 token 化：把一行文字切成「文字節點」與「圖示節點」交錯的串。
+ *
+ * 哪一段寫法是哪個圖示，是各語言文本裡的一張表（icon.rules），不是寫死在這裡——同一個
+ * 數值三種語言寫法不同（心／心之力／heart power）、語序也不同（日文「攻+15」、英文
+ * 「+15 attack」），這些差異由文本承擔，新增一種語言只要補一張表。切法本身在
+ * StatIcons.tokenise（不碰 DOM，所以 node 下測得到逐張卡的結果）。
+ *
+ * 產出是節點不是 HTML 字串：卡片文字目前一路到 textContent，完全不可能變成標記，
+ * 這個性質要保住（add-stat-icons 決策 6）。 */
+function effectNodes(line, inLang) {
+  // inLang 是「這一行是哪個語言寫的」，預設當前語言；卡片詳情下面那行原文是日文，
+  // 拿當前語言的表去切它會一個也切不到。沒有表就會是 null，整行原樣出文字。
+  const rules = I18n.data("icon.rules", inLang);
+  const out = [];
+  for (const piece of StatIcons.tokenise(line, rules)) {
+    if (!piece.icon) { out.push(document.createTextNode(piece.text)); continue; }
+    const el = StatIcons.statIcon(piece.icon, I18n.t(`icon.name.${piece.icon}`));
+    out.push(el || document.createTextNode(piece.text));
+    // keep＝圖示與原文都留。只有行首宣告的 SET 是這樣，卡面上印的就是「[手] SET：」；
+    // 當名詞用的那幾處（01-133L／01-145R／01-174L）卡面只印圖示、沒有 SET 字樣。
+    if (piece.keep) out.push(document.createTextNode(piece.text));
+  }
+  return out;
+}
+
+/* 把一行效果文填進某個元素。取代 el.textContent = line。 */
+function fillEffect(el, line) {
+  el.textContent = "";
+  for (const node of effectNodes(line)) el.appendChild(node);
+  return el;
 }
 
 function pageInner(page, opts) {
@@ -469,7 +501,7 @@ function barHtml(side, b, idx) {
   const name = sideName(idx);
   const isFirst = b.first === idx;
   return `<div class="hprow">
-      <span class="hpheart">♥</span>
+      <span class="hpheart">${StatIcons.statIconHtml("hp", I18n.t("icon.name.hp"))}</span>
       <span class="hpnum"><span id="hpnum-${side}">${hp}</span><small>/${mhp}</small></span>
       <div class="hpbar"><div class="hpfill" id="hpfill-${side}" style="width:${pct}%"></div></div>
     </div>
@@ -479,9 +511,11 @@ function barHtml(side, b, idx) {
         >${esc(isFirst ? I18n.t("battle.firstTag") : I18n.t("battle.secondTag"))}</span>
       ${avatarsHtml(idx)}
       <span class="pname">${esc(name)}</span>
-      <span class="gem heart" id="heart-${side}" title="${esc(I18n.t("battle.heart"))}"><i></i>${b.hearts[idx]}</span>
+      <span class="gem heart" id="heart-${side}" title="${esc(I18n.t("battle.heart"))}"
+        >${StatIcons.statIconHtml("heart", I18n.t("icon.name.heart"))}${b.hearts[idx]}</span>
       <span class="stat shield ${b.shields[idx] ? "" : "off"}" id="shield-${side}"
-        >${esc(I18n.t("battle.shield", { n: b.shields[idx] }))}</span>
+        title="${esc(I18n.t("battle.shield", { n: b.shields[idx] }))}"
+        >${StatIcons.statIconHtml("shield", I18n.t("icon.name.shield"))}${b.shields[idx]}</span>
       <button type="button" class="setslot ${b.sets[idx] ? "held" : "empty"}" id="set-${side}"
         data-setowner="${idx}"
         title="${esc(b.sets[idx]
@@ -1130,10 +1164,28 @@ function showCardDetail(c, note) {
   $("detail-meta").textContent = bits.join(I18n.t("card.metaSep"));
   $("detail-note").textContent = note || "";
   $("detail-note").classList.toggle("hidden", !note);
-  // .detail-eff 為 pre-wrap
-  $("detail-eff").textContent = effectLines(c).join("\n") || I18n.t("card.noEffect");
-  $("detail-ja").textContent = (c.effect_ja && c.effect_ja !== c.effect)
-    ? I18n.t("card.original", { text: c.effect_ja }) : "";
+  // .detail-eff 為 pre-wrap，所以行與行之間補一個換行的文字節點就是換行
+  const de = $("detail-eff");
+  de.textContent = "";
+  const lines = effectLines(c);
+  if (!lines.length) {
+    de.textContent = I18n.t("card.noEffect");
+  } else {
+    lines.forEach((line, i) => {
+      if (i) de.appendChild(document.createTextNode("\n"));
+      for (const node of effectNodes(line)) de.appendChild(node);
+    });
+  }
+  /* 原文那一行也要有圖示：卡圖就在旁邊，兩邊對不起來會比沒有圖示更奇怪。
+     切的時候用日文的表（那一行是日文），名稱則仍取當前語言——名稱是給讀的人看的。
+     「原文：」這個標籤與效果文一起切：標籤本身不含任何日文數值 token，
+     tests/test_stat_icons.py 盯著這件事，哪天改成含的會紅。 */
+  const dja = $("detail-ja");
+  dja.textContent = "";
+  if (c.effect_ja && c.effect_ja !== c.effect) {
+    const line = I18n.t("card.original", { text: c.effect_ja });
+    for (const node of effectNodes(line, "ja")) dja.appendChild(node);
+  }
   $("card-detail").classList.remove("hidden");
 }
 function hideCardDetail() { $("card-detail").classList.add("hidden"); }
