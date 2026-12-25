@@ -34,6 +34,15 @@ def delta(lang: str) -> list:
     return json.loads((I18N_DIR / f"{lang}.json").read_text(encoding="utf-8"))["icon"]["delta"]
 
 
+def keyword(lang: str) -> list:
+    return json.loads((I18N_DIR / f"{lang}.json").read_text(encoding="utf-8"))["icon"]["keyword"]
+
+
+def marks(lang: str) -> list:
+    """app.js 餵給 tokenise 的就是這張接起來的表，所以測也要測接起來的。"""
+    return keyword(lang) + delta(lang)
+
+
 def tokenise(lines: list[str], rule_table, delta_table=None) -> list[list[dict]]:
     """把每一行餵給 node 執行的 StatIcons.tokenise，回傳片段清單。"""
     script = f"""
@@ -219,15 +228,24 @@ def test_a_language_without_a_table_keeps_its_plain_text():
 
 @pytest.fixture(scope="module")
 def marks_per_card() -> dict[str, dict[str, list[str]]]:
-    """{語言: {卡號: [up／down…]}}，整個卡池掃一次。"""
+    """{語言: {卡號: [記號…]}}，整個卡池掃一次，用的是 app.js 接起來的那張表。"""
     out = {}
     for lang in LANGS:
         eff = _effects(lang)
         numbers = list(eff)
-        got = tokenise([eff[n] for n in numbers], rules(lang), delta(lang))
+        got = tokenise([eff[n] for n in numbers], rules(lang), marks(lang))
         out[lang] = {n: [p["mark"] for p in pieces if p.get("mark")]
                      for n, pieces in zip(numbers, got)}
     return out
+
+
+def _tally(per_card: dict[str, list[str]], prefix: str) -> dict[str, int]:
+    c: dict[str, int] = {}
+    for got in per_card.values():
+        for m in got:
+            if m.startswith(prefix):
+                c[m] = c.get(m, 0) + 1
+    return dict(sorted(c.items()))
 
 
 def test_the_three_languages_colour_the_same_numbers(marks_per_card):
@@ -236,16 +254,10 @@ def test_the_three_languages_colour_the_same_numbers(marks_per_card):
     卡面上 +N 是綠的、-N 是紅的，其餘數字是白的。三種語言寫的是同一張卡，
     所以該上色的地方必須一樣多——某個語言的表寫錯會讓它對不上。
     """
-    counts = {}
-    for lang in LANGS:
-        c: dict[str, int] = {}
-        for marks in marks_per_card[lang].values():
-            for m in marks:
-                c[m] = c.get(m, 0) + 1
-        counts[lang] = dict(sorted(c.items()))
+    counts = {lang: _tally(marks_per_card[lang], "num-") for lang in LANGS}
     assert len({json.dumps(c) for c in counts.values()}) == 1, \
         f"三種語言上色的數字不一樣多：{counts}"
-    assert counts["ja"] == {"down": 32, "up": 120}, f"數出來是 {counts['ja']}"
+    assert counts["ja"] == {"num-down": 32, "num-up": 120}, f"數出來是 {counts['ja']}"
     base = marks_per_card["ja"]
     for lang in ("zh-TW", "en"):
         bad = {n: (sorted(base[n]), sorted(v)) for n, v in marks_per_card[lang].items()
@@ -305,6 +317,138 @@ def test_a_rule_table_never_opens_a_capture_group_of_its_own():
     """
     import re
     for lang in LANGS:
-        for pattern, *_ in rules(lang) + delta(lang):
+        for pattern, *_ in rules(lang) + marks(lang):
             groups = re.compile(pattern).groups
             assert groups == 0, f"{lang} 的「{pattern}」開了 {groups} 個捕捉群組"
+
+
+# ---------- 關鍵詞的顏色 ----------
+
+def _attribute_names(lang: str) -> list[str]:
+    """該語言怎麼寫那 12 個屬性。日文是權威，其餘語言是 _attributes 的值。"""
+    table = json.loads((ROOT / "data/cards.en.json").read_text(encoding="utf-8"))["_attributes"]
+    if lang == "ja":
+        return list(table)
+    if lang == "en":
+        return list(table.values())
+    other = json.loads((ROOT / f"data/cards.{lang}.json").read_text(encoding="utf-8"))["_attributes"]
+    return [other[ja] for ja in table]
+
+
+def test_the_three_languages_colour_the_same_keywords(marks_per_card):
+    """關鍵詞在三種語言下的種類與數量 SHALL 相同，而且 SHALL NOT 是零。
+
+    卡面上「金色メモリー」是綠的、屬性名是水藍的。三種語言寫的是同一張卡，所以上色的
+    地方必須一樣多。日文寫「格闘」、繁中寫「格鬥」、英文寫 Combat——任何一語漏譯或拼錯，
+    那一語就會少掉一處，這條就紅。
+    """
+    counts = {lang: _tally(marks_per_card[lang], "kw-") for lang in LANGS}
+    assert len({json.dumps(c) for c in counts.values()}) == 1, \
+        f"三種語言上色的關鍵詞不一樣多：{counts}"
+    assert counts["ja"] == {"kw-attr": 23, "kw-gold": 5}, f"數出來是 {counts['ja']}"
+    base = marks_per_card["ja"]
+    for lang in ("zh-TW", "en"):
+        bad = {n: (sorted(base[n]), sorted(v)) for n, v in marks_per_card[lang].items()
+               if sorted(v) != sorted(base[n])}
+        assert not bad, f"{lang} 有 {len(bad)} 張卡與日文上色的詞對不起來：{list(bad)[:5]}"
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_keyword_table_lists_every_attribute_the_way_the_card_data_spells_it(lang: str):
+    """屬性名 SHALL 與卡片資料的 _attributes 一字不差地對上，12 種一個不少。
+
+    屬性的名單是封閉的，而且譯名已經在 data/cards.*.json 裡了；這張表只是把它再寫一次，
+    所以要跟那邊對帳。目前只有 5 種真的出現在效果文裡（雷／重力／格闘／幻惑／守護），
+    其餘 7 種現在是空轉的規則——這裡刻意留著，因為名單封閉，不是猜的。
+    """
+    import re
+    names = _attribute_names(lang)
+    patterns = [p for p, mark in keyword(lang) if mark == "kw-attr"]
+    assert len(patterns) == len(names) == 12, f"{lang}：表裡有 {len(patterns)} 條、資料有 {len(names)} 個"
+    for name in names:
+        hit = [p for p in patterns if re.fullmatch(p, name)]
+        assert len(hit) == 1, f"{lang}：「{name}」對到 {len(hit)} 條規則"
+    for p in patterns:
+        hit = [n for n in names if re.fullmatch(p, n)]
+        assert len(hit) == 1, f"{lang}：「{p}」對到 {len(hit)} 個屬性名"
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_a_keyword_is_coloured_whole_and_nothing_else_with_it(lang: str):
+    """上色的 SHALL 剛好是那個詞本身，不多不少。
+
+    繁中寫的是「雷屬性頁面」，卡面上只有「雷」是水藍的，「屬性頁面」是白的；英文的
+    Golden Memories 要整個進去、不能只進 Golden。規則寫寬了就會把半句話染色。
+    """
+    allowed = {k: None for k, m in keyword(lang) if m == "kw-gold"}
+    words = set(_attribute_names(lang))
+    eff = _effects(lang)
+    lines = list(eff.values())
+    for line, pieces in zip(lines, tokenise(lines, rules(lang), marks(lang))):
+        for p in pieces:
+            mark = p.get("mark") or ""
+            if mark == "kw-attr":
+                assert p["text"] in words, f"{lang}：水藍上在「{p['text']}」 — {line}"
+            elif mark == "kw-gold":
+                assert p["text"] in {"金色メモリー", "金色回憶", "Golden Memory", "Golden Memories"}, \
+                    f"{lang}：綠色上在「{p['text']}」 — {line}"
+    assert allowed, f"{lang} 沒有 kw-gold 規則"
+
+
+def test_a_language_without_a_keyword_table_leaves_its_keywords_plain():
+    """關鍵詞表缺席 SHALL 只少掉顏色，字一個不差（與 icon.rules 同一條退路）。"""
+    eff = _effects("ja")
+    lines = list(eff.values())
+    plain = tokenise(lines, rules("ja"), delta("ja"))
+    both = tokenise(lines, rules("ja"), marks("ja"))
+    for line, a, b in zip(lines, plain, both):
+        assert not [p for p in a if (p.get("mark") or "").startswith("kw-")], \
+            f"沒有 keyword 表卻上了色 — {line}"
+        assert "".join(p["text"] for p in a) == "".join(p["text"] for p in b), \
+            f"加了 keyword 表之後字變了 — {line}"
+
+
+def test_colouring_the_keywords_does_not_move_a_single_icon(icons_per_card):
+    """加上色表 SHALL NOT 改變任何一個圖示。
+
+    圖示先切、顏色後上，被圖示吃掉的字不會再被規則咬到。這條是那個順序的保險：
+    英文的 Thunder 若排到 attack 前面、或規則橫跨圖示邊界，圖示數就會動。
+    """
+    for lang in LANGS:
+        eff = _effects(lang)
+        numbers = list(eff)
+        got = tokenise([eff[n] for n in numbers], rules(lang), marks(lang))
+        with_marks = {n: [p["icon"] for p in pieces if p.get("icon")]
+                      for n, pieces in zip(numbers, got)}
+        assert with_marks == icons_per_card[lang], f"{lang} 的圖示被上色表動到了"
+
+
+# ---------- 記號與樣式的對帳 ----------
+
+def _drawable_marks() -> list[str]:
+    script = f'console.log(JSON.stringify(require({json.dumps(str(MODULE))}).MARKS));'
+    r = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def test_no_language_asks_for_a_mark_that_cannot_be_drawn():
+    """文本用到的每個記號 SHALL 是畫得出來的那幾個之一。
+
+    記號就是 CSS 類別名，寫錯一個字的後果是那段字沒有顏色——而且安靜地沒有。
+    """
+    drawable = set(_drawable_marks())
+    for lang in LANGS:
+        used = {mark for _, mark in marks(lang)}
+        assert used <= drawable, f"{lang} 用了畫不出來的記號：{sorted(used - drawable)}"
+
+
+def test_every_drawable_mark_has_a_colour_in_the_stylesheet():
+    """MARKS 列出的每個記號 SHALL 在 style.css 裡真的有顏色。
+
+    反過來對帳：列了卻沒有樣式，一樣是安靜地沒有顏色。
+    """
+    import re
+    css = (ROOT / "frontend/style.css").read_text(encoding="utf-8")
+    for mark in _drawable_marks():
+        assert re.search(rf"\.{re.escape(mark)}\s*\{{", css), f"style.css 沒有 .{mark} 的顏色"

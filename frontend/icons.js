@@ -62,14 +62,15 @@ const SHAPES = {
  * _note：[樣式, 圖示代號, "keep"?]，由上往下試、先中者勝，圖示代號空字串＝原樣留著當文字。
  * rules 為空或 null＝這個語言還沒啟用圖示，整行原樣回傳（add-stat-icons 決策 8）。
  *
- * delta 是第二張表（icon.delta），同樣來自文本：數值的增減在卡面上是上色的，+N 綠、
- * -N 紅（含正負號，不含後面的 %），其餘數字——門檻、「每1點」、直接傷害的數量——都是白的。
- * 它只套在**不是圖示**的那些片段上，因為它要找的就是圖示旁邊那串數字。
+ * marks 是上色表，由文本的 icon.delta 與 icon.keyword 兩張表接起來（接的人是 app.js）：
+ * [樣式, 記號]，記號就是樣式名稱（MARKS 列出畫得出來的那幾個）。卡面上 +N 是綠的、-N 是
+ * 紅的（含正負號，不含後面的 %），「金色メモリー」是綠的，屬性名是水藍的，其餘字白。
+ * 它只套在**不是圖示**的那些片段上：圖示已經把那段字吃掉了，不會再被上色。
  *
  * 回傳 [{text}, {icon, text}, {text, mark}, …]：有 icon 的片段要畫圖示，text 是卡面上原本
  * 那段字；其中 keep 為真的那種（行首宣告的 SET）圖示與原文都要出；有 mark 的片段要上色。 */
-function tokenise(line, rules, delta) {
-  if (!rules || !rules.length) return split(line, delta);
+function tokenise(line, rules, marks) {
+  if (!rules || !rules.length) return split(line, marks);
   // 整張表併成一條交替式，每條規則各佔一個捕捉群組——所以規則自己不可以再開捕捉群組
   // （要分組請用 (?:…)）。群組編號就是規則編號，哪一條中了看哪個群組有值。
   const rx = new RegExp(rules.map(([pattern]) => `(${pattern})`).join("|"), "g");
@@ -80,26 +81,26 @@ function tokenise(line, rules, delta) {
     const nth = m.slice(1).findIndex((g) => g !== undefined);
     const [, icon, keep] = rules[nth];
     if (!icon) continue;                          // 排除清單：這個詞原樣留著當文字
-    if (m.index > last) out.push(...split(line.slice(last, m.index), delta));
+    if (m.index > last) out.push(...split(line.slice(last, m.index), marks));
     out.push({ icon, text: m[0], keep: !!keep });
     last = m.index + m[0].length;
   }
-  if (last < line.length) out.push(...split(line.slice(last), delta));
-  return out.length ? out : split(line, delta);
+  if (last < line.length) out.push(...split(line.slice(last), marks));
+  return out.length ? out : split(line, marks);
 }
 
-/* 把一段純文字再依 delta 表切成 [{text}, {text, mark}, …]。沒有表就原樣一片。 */
-function split(text, delta) {
+/* 把一段純文字再依上色表切成 [{text}, {text, mark}, …]。沒有表就原樣一片。 */
+function split(text, marks) {
   if (!text) return [];
-  if (!delta || !delta.length) return [{ text }];
-  const rx = new RegExp(delta.map(([pattern]) => `(${pattern})`).join("|"), "g");
+  if (!marks || !marks.length) return [{ text }];
+  const rx = new RegExp(marks.map(([pattern]) => `(${pattern})`).join("|"), "g");
   const out = [];
   let last = 0;
   for (let m; (m = rx.exec(text)); ) {
     if (!m[0]) { rx.lastIndex += 1; continue; }
     const nth = m.slice(1).findIndex((g) => g !== undefined);
     if (m.index > last) out.push({ text: text.slice(last, m.index) });
-    out.push({ text: m[0], mark: delta[nth][1] });
+    out.push({ text: m[0], mark: marks[nth][1] });
     last = m.index + m[0].length;
   }
   if (last < text.length) out.push({ text: text.slice(last) });
@@ -138,7 +139,13 @@ function statIconHtml(key, name) {
   return el ? el.outerHTML : "";
 }
 
-root.StatIcons = { statIcon, statIconHtml, tokenise, KEYS: Object.keys(SHAPES) };
+/* 上色表能用的記號。記號就是 CSS 類別名——文本（icon.delta／icon.keyword）指名哪個
+ * 記號，呈現層就掛哪個類別，中間不轉譯。表裡寫了這裡沒有的記號＝那段字會沒有顏色而且
+ * 安靜地沒有，所以 tests/test_stat_icons.py 兩頭對帳：文本用到的都在這裡、這裡有的
+ * style.css 都畫得出來。 */
+const MARKS = ["num-up", "num-down", "kw-gold", "kw-attr"];
+
+root.StatIcons = { statIcon, statIconHtml, tokenise, KEYS: Object.keys(SHAPES), MARKS };
 })(typeof globalThis !== "undefined" ? globalThis : this);
 
 if (typeof module !== "undefined" && module.exports) {

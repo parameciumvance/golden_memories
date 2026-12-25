@@ -241,7 +241,7 @@
     "rightClickHint": "Right-click for the full card and its effect"
   },
   "icon": {
-    "_note": "Which spellings in the effect text stand for which stat icon. The rules are tried top to bottom and the first match wins, so a longer spelling goes above a shorter one. An empty second column means the word stays as text — that is the exclusion list. A third column of keep means the icon AND the matched text are both shown; only the SET that opens a declaration is like that, because that is how the card prints it. In English the exclusion that matters most is case: SET in capitals is the mechanic, a lowercase set is the verb (set the opponent's critical rate to 0), and these rules are case-sensitive, so the verb is never touched. The exclusion list is language-specific: English only needs to exclude attack damage; critical needs no rule because nothing else would match inside it (Japanese does need one, because its 心 rule would match inside 会心). Dead rules are not kept here — tests/test_stat_icons.py finds them. delta covers the increase or decrease of a stat: the cards print +N in green and -N in red, sign included and a trailing % excluded. Every other number — thresholds, per-point multipliers, direct damage amounts — stays white. This is text too: how a language writes a signed number is that language's business. Any language without these tables keeps showing plain text.",
+    "_note": "Which spellings in the effect text stand for which stat icon. The rules are tried top to bottom and the first match wins, so a longer spelling goes above a shorter one. An empty second column means the word stays as text — that is the exclusion list. A third column of keep means the icon AND the matched text are both shown; only the SET that opens a declaration is like that, because that is how the card prints it. In English the exclusion that matters most is case: SET in capitals is the mechanic, a lowercase set is the verb (set the opponent's critical rate to 0), and these rules are case-sensitive, so the verb is never touched. The exclusion list is language-specific: English only needs to exclude attack damage; critical needs no rule because nothing else would match inside it (Japanese does need one, because its 心 rule would match inside 会心). Dead rules are not kept here — tests/test_stat_icons.py finds them. keyword is the table that colours a word for what it is: the cards print Golden Memory in green and an attribute name (Thunder, Gravity, Combat, Illusion, Protection...) in cyan. All twelve attributes are listed even though only five appear in the effect text today, because the list of attributes is closed - it lives in _attributes in data/cards.*.json, and the spellings are checked against it (tests/test_stat_icons.py). The mark in the second column IS the CSS class name; the ones that can be drawn are listed as MARKS in frontend/icons.js.delta covers the increase or decrease of a stat: the cards print +N in green and -N in red, sign included and a trailing % excluded. Every other number — thresholds, per-point multipliers, direct damage amounts — stays white. This is text too: how a language writes a signed number is that language's business. Any language without these tables keeps showing plain text.",
     "name": {
       "hp": "HP",
       "heart": "Heart power",
@@ -250,8 +250,23 @@
       "set": "SET"
     },
     "delta": [
-      ["\\+\\d+", "up"],
-      ["-\\d+", "down"]
+      ["\\+\\d+", "num-up"],
+      ["-\\d+", "num-down"]
+    ],
+    "keyword": [
+      ["Golden Memories|Golden Memory", "kw-gold"],
+      ["\\bThunder\\b", "kw-attr"],
+      ["\\bGravity\\b", "kw-attr"],
+      ["\\bProtection\\b", "kw-attr"],
+      ["\\bPlant\\b", "kw-attr"],
+      ["\\bCombat\\b", "kw-attr"],
+      ["\\bDevotion\\b", "kw-attr"],
+      ["\\bSlash\\b", "kw-attr"],
+      ["\\bIllusion\\b", "kw-attr"],
+      ["\\bIce\\b", "kw-attr"],
+      ["\\bEarth\\b", "kw-attr"],
+      ["\\bSteel\\b", "kw-attr"],
+      ["\\bBlaze\\b", "kw-attr"]
     ],
     "rules": [
       ["attack damage", ""],

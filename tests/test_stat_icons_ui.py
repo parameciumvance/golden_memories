@@ -67,8 +67,8 @@ PROBE = """
     (s) => ({ key: [...s.classList].find((k) => k.startsWith("sicon-")).slice(6),
               label: s.getAttribute("aria-label"),
               title: s.querySelector("title") && s.querySelector("title").textContent }));
-  const marks = (el) => [...el.querySelectorAll("span[class^='num-']")].map(
-    (s) => ({ mark: s.className.slice(4), text: s.textContent }));
+  const marks = (el) => [...el.querySelectorAll("span[class^='num-'],span[class^='kw-']")].map(
+    (s) => ({ mark: s.className, text: s.textContent }));
   const cards = [...document.querySelectorAll(".card[data-number]")].map((el) => ({
     number: el.dataset.number,
     icons: read(el.querySelector(".eff")),
@@ -161,18 +161,51 @@ def test_a_raised_number_is_green_and_a_lowered_one_is_red():
         await asyncio.sleep(0.2)
         return json.loads(await c.js("""
           JSON.stringify([...document.getElementById("detail-eff")
-            .querySelectorAll("span[class^='num-']")].map((s) => ({
-              mark: s.className.slice(4), text: s.textContent,
+            .querySelectorAll("span[class^='num-'],span[class^='kw-']")].map((s) => ({
+              mark: s.className, text: s.textContent,
               colour: getComputedStyle(s).color })))
         """))
 
     got = _run(body)
     assert len(got) == 2, f"01-178R 應該有兩處上色（-2 與 +30），量到 {got}"
     by = {g["text"]: g for g in got}
-    assert by["-2"]["mark"] == "down" and by["+30"]["mark"] == "up", got
+    assert by["-2"]["mark"] == "num-down" and by["+30"]["mark"] == "num-up", got
     # rgb(77, 224, 59) = #4DE03B，rgb(210, 21, 26) = #D2151A
     assert by["+30"]["colour"] == "rgb(77, 224, 59)", by["+30"]
     assert by["-2"]["colour"] == "rgb(210, 21, 26)", by["-2"]
+
+
+def test_a_keyword_is_green_and_an_attribute_name_is_cyan():
+    """關鍵詞 SHALL 上色：金色回憶綠、屬性名水藍，與卡面一致。
+
+    同樣從 getComputedStyle 問顏色。兩張卡一起看，是因為這兩種顏色必須分得開——
+    量卡面時「金色メモリー」的綠（色相 113°）與盾圖示的綠（137°）就差在這裡。
+    """
+    async def body(c):
+        out = {}
+        for number in ("01-166L", "01-031L"):
+            await c.js(f"showCardDetail(CARDS[{json.dumps(number)}]); 0")
+            await asyncio.sleep(0.2)
+            out[number] = json.loads(await c.js("""
+              JSON.stringify([...document.getElementById("detail-eff")
+                .querySelectorAll("span[class^='num-'],span[class^='kw-']")].map((s) => ({
+                  mark: s.className, text: s.textContent,
+                  colour: getComputedStyle(s).color })))
+            """))
+        return out
+
+    got = _run(body)
+    gold = [g for g in got["01-166L"] if g["mark"] == "kw-gold"]
+    attr = [g for g in got["01-031L"] if g["mark"] == "kw-attr"]
+    assert len(gold) == 1, f"01-166L 的金色回憶沒上色或上了不只一處：{got['01-166L']}"
+    assert len(attr) == 1, f"01-031L 的重力沒上色或上了不只一處：{got['01-031L']}"
+    # rgb(77, 224, 59) = #4DE03B（與 +N 同一個綠）、rgb(115, 213, 240) = #73D5F0（心之力的水藍）
+    assert gold[0]["colour"] == "rgb(77, 224, 59)", gold[0]
+    assert attr[0]["colour"] == "rgb(115, 213, 240)", attr[0]
+    assert gold[0]["colour"] != attr[0]["colour"], "兩種關鍵詞的顏色變成同一個了"
+    # 顏色只上在那個詞上，句子其餘部分還是原來的字
+    assert gold[0]["text"] in ("金色回憶", "金色メモリー", "Golden Memory"), gold[0]
+    assert attr[0]["text"] in ("重力", "Gravity"), attr[0]
 
 
 def test_each_icon_carries_its_name_in_the_current_language():

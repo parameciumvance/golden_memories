@@ -187,6 +187,11 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 /* 效果文裡的增減數字。卡面上連正負號一起上色，後面的 % 不上 */
 .num-up { color: var(--n-up); }
 .num-down { color: var(--n-down); }
+/* 關鍵詞自己的顏色。「金色回憶」用的就是 +N 那個綠——量到的 #3AD036 與 #4EE03B 差在
+ * 字的粗細（長詞的筆畫與深底混得多），同一個綠不必分兩個。屬性名量到 #70C7E1，與心之力
+ * 圖示的 #73D5F0 同色相、只是暗一點，同樣是筆畫混底造成的，所以沿用心之力那個水藍。 */
+.kw-gold { color: var(--n-up); }
+.kw-attr { color: var(--i-heart); }
 
 /* 戰場 */
 .field { margin: 12px 0; }
