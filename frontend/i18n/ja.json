@@ -158,9 +158,8 @@
     "yourSetEmpty": "あなたのsetスロットは空です。",
     "setSource": "SET：{source}",
     "setNote": "ラウンド{round}で登録したSET　·　条件が満たされたラウンドの終了時に発動",
-    "pickPrompt": "このラウンドの見開きを選ぶ",
+    "pickPrompt": "このラウンドの見開きを選ぶ（1〜3 キーでも選べます）",
     "matchOver": "バトル終了",
-    "combo": "連番+2",
     "oppThinking": "相手が選んでいます…"
   },
   "side": {

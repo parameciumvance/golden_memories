@@ -469,6 +469,19 @@ function pageInner(page, opts) {
  * 不加「對手／你」標籤：位置已經說明了是誰的。
  * 也不掛「連号+2」：那是選牌時才需要判斷的事，候選那一組上已經標了（見 renderHand）；
  * 打出來之後只剩這個合計要讀，旁邊掛標籤反而把它從正中心推歪。 */
+/* 合計攻擊力那一顆（放射星芒＋數字）。場上與候選共用這一個產生器——
+ * 兩邊各寫一份長得像的 HTML，就會各自漂移，而那正是「同一個數字兩種長相」的來源
+ * （tidy-candidate-overlays 決策 1）。字一律只經 textContent。 */
+function atkBurst(val) {
+  const burst = document.createElement("span");
+  burst.className = "atk-burst";
+  const num = document.createElement("span");
+  num.className = "atk-num";
+  num.textContent = String(val);
+  burst.appendChild(num);
+  return burst;
+}
+
 function renderAtkTotal(side) {
   const idx = side === "opp" ? OPP : PLAYER;
   const b = state.board;
@@ -478,7 +491,8 @@ function renderAtkTotal(side) {
   const changed = el.dataset.val !== undefined && el.dataset.val !== val && shown;
   el.dataset.val = val;
   el.classList.toggle("empty", !shown);
-  el.innerHTML = `<span class="atk-burst"><span class="atk-num">${val}</span></span>`;
+  el.textContent = "";
+  el.appendChild(atkBurst(val));
   if (changed) pulse(el.querySelector(".atk-num"), "bump");
 }
 
@@ -802,18 +816,13 @@ function renderHand(snap) {
     c.dataset.slot = i;
     c.tabIndex = 0;
     const p = cand.page;
-    // 合計攻擊力擺在該組的右上角（原作教學2 的候選列就是這樣標），不再是卡片下方的一行字
-    const atk = document.createElement("span");
-    atk.className = "cand-atk";
-    atk.textContent = p ? p.atk : 0;
+    // 合計攻擊力與場上同一種呈現：同一顆星芒，壓在該組兩張卡的交界、遮罩帶中央。
+    // 不另掛「連号+2」——那 +2 早就算進這個數字裡了，徽章只是在解釋數字怎麼來的。
+    const atk = document.createElement("div");
+    atk.className = "atk-total cand-atk";
+    atk.appendChild(atkBurst(p ? p.atk : 0));
     c.appendChild(atk);
     c.appendChild(pageInner(p, { mini: true }));
-    const info = document.createElement("div");
-    info.className = "cand-info";
-    info.innerHTML = (p && p.consecutive
-      ? `<span class="combo">${esc(I18n.t("battle.combo"))}</span>` : "")
-      + ` <span class="kbd">${i + 1}</span>`;
-    c.appendChild(info);
     const go = () => pick(cand.index, p, c);
     c.onclick = go;
     c.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };

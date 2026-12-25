@@ -158,9 +158,8 @@
     "yourSetEmpty": "你的 SET 格是空的。",
     "setSource": "SET：{source}",
     "setNote": "第 {round} 回合登錄的 SET　·　條件成立的回合結束時發動",
-    "pickPrompt": "選擇本回合的頁面",
+    "pickPrompt": "選擇本回合的頁面（也可按 1〜3）",
     "matchOver": "本局結束",
-    "combo": "連号+2",
     "oppThinking": "對手出牌中…"
   },
   "side": {

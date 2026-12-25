@@ -247,8 +247,6 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .atk-total.empty .atk-burst::before { display: none; }
 .atk-total.empty .atk-num { color: #6a5a3a; text-shadow: none; }
 .atk-num.bump { display: inline-block; animation: bump .32s ease-out; }
-.combo { font-size: 11px; color: #ffcf6a; background: rgba(12,8,4,.86);
-  border: 1px solid var(--gold2); border-radius: 6px; padding: 0 4px; }
 .flip-in { animation: flipin .28s ease-out; }
 @keyframes flipin { from { transform: rotateY(90deg) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -339,12 +337,11 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .cand { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
   padding: 6px; border: 1px dashed #4a3a1a; border-radius: 10px; cursor: pointer; background: #140f08;
   transition: transform .1s, border-color .1s, box-shadow .1s; }
-/* 該組的合計攻擊力：原作標在候選那一組的右上角（教學2 的候選列） */
-.cand-atk { position: absolute; top: -9px; right: -7px; z-index: 2; min-width: 28px; height: 24px;
-  padding: 0 6px; display: grid; place-items: center; border-radius: 12px;
-  font-size: 15px; font-weight: 900; color: #fff; letter-spacing: -.5px;
-  background: linear-gradient(180deg,#ffd76a,#d88f1c); border: 1px solid #6b3c06;
-  text-shadow: 0 1px 0 rgba(0,0,0,.45); box-shadow: 0 2px 5px rgba(0,0,0,.55); }
+/* 該組的合計攻擊力：與場上同一顆星芒（.atk-total 的共通樣式），同樣壓在兩卡交界、
+   遮罩帶的正中央。縱向的起點是 .cand 的 6px 內距＋卡片上邊框 2px＝8px，再加遮罩高的
+   一半 (--cw − 4) × 0.1121——算式與場上同一條，只有「上方空隙」那一項不同。
+   常數不照抄 #atk-you：那串是我方那一側的縱向位移，與候選無關（決策 2）。 */
+.cand-atk { top: calc(8px + (var(--cw) - 4px) * 0.1121); }
 .cand .cardrow { gap: 4px; }
 .cand:hover, .cand:focus { transform: translateY(-4px); border-color: var(--gold);
   box-shadow: 0 6px 16px rgba(0,0,0,.5); outline: none; }
@@ -354,10 +351,6 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .hand.busy .cand.picked { opacity: 1; border-style: solid; border-color: var(--gold);
   box-shadow: 0 0 12px rgba(232,184,75,.45); }
 .hand.busy .handlabel { color: #a08a5a; }
-.cand-info { font-size: 12px; color: #d9c79a; }
-.cand-info b { color: var(--gold); }
-.kbd { display: inline-block; min-width: 14px; text-align: center; font-size: 11px;
-  color: #c9b98f; border: 1px solid #4a3a1a; border-radius: 4px; padding: 0 4px; margin-left: 2px; }
 
 /* .card.mini 不再自帶尺寸：候選卡大小由 .handrow 的 --cw 決定。
    三行效果與插圖吸收剩餘空間已是 .card 共通行為，這裡只收緊行高與內距 */

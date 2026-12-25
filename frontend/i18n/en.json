@@ -158,9 +158,8 @@
     "yourSetEmpty": "Your SET slot is empty.",
     "setSource": "SET: {source}",
     "setNote": "SET registered in round {round} · fires at the end of the round its condition holds",
-    "pickPrompt": "Choose this round's page",
+    "pickPrompt": "Choose this round's page — or press 1-3",
     "matchOver": "Battle over",
-    "combo": "Run +2",
     "oppThinking": "The opponent is choosing…"
   },
   "side": {
