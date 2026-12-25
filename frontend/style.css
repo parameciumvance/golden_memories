@@ -361,7 +361,11 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
    min-height 只負責對局結束候選收起時不塌。 */
 .hand { margin: 14px 0; height: auto; min-height: 236px; display: flex; flex-direction: column;
   justify-content: center; align-items: center; }
-.handlabel { text-align: center; color: var(--gold); font-size: 13px; margin-bottom: 8px; }
+/* 行高釘死：預設行高下，中日文的行框比拉丁文高 2px，而選牌區的高度現在由內容決定
+   （卡寬隨視窗走，不能寫死），那 2px 就會變成「選牌區高度隨語言變」。
+   釘成 20px 之後三語一致；某語言若長到折成兩行，高度仍會變——那時該紅，不該吸收。 */
+.handlabel { text-align: center; color: var(--gold); font-size: 13px; line-height: 20px;
+  margin-bottom: 8px; }
 /* 候選卡寬：跟著視窗走，讓三組盡量維持一列。一組佔 2×--cw + 18（卡間距與內距），
    三組再加兩個 12px 列距，所以一列排得下的上限是 (視窗寬 − 114) / 6。
    下限 110px 與窄視窗同值、上限 132px 與側欄同值——再窄就換列，交給 .hand 長高。 */
@@ -546,14 +550,22 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   #battle > .field {
     --cw: clamp(96px, min((100vh - 312px) / 2.9, (min(1104px, 100vw - 36px) - 608px) / 2), 230px);
   }
-  #battle > .sidebar .handrow { --cw: 132px; }
+  /* 候選卡寬跟著視窗**高度**走——側欄的寬度夠，不夠的是高度，而寬螢幕這一版的
+     前提是整頁不滾動。三組直排的高度 ≒ 4.35×--cw + 83（每組 1.45×--cw 的卡 ＋ 內距
+     邊框 14 ＋ 兩個 8px 列距 ＋ 標題 25），側欄還要留給紀錄欄的下限 120px 與列距 12，
+     視窗扣掉頂欄與頁面留白 92——於是上限是 (視窗高 − 307) / 4.35。
+     132px 是排得下時的上限（與 1000px 高的視窗同值）；106px 是下限，到了那裡一列就
+     改放兩組（4×106+44 ≤ 480），三組變兩列，高度自然降下來。 */
+  #battle > .sidebar .handrow { --cw: clamp(106px, calc((100vh - 307px) / 4.35), 132px); }
   #battle > .sidebar {
     grid-area: side; align-self: stretch;
     display: flex; flex-direction: column; gap: 12px; min-height: 0;
   }
   /* 選牌區固定高度：選牌↔演出切換時內容變了高度也不變，側欄尺寸恆定、血條不位移。
-     657px＝一列一組 × 三組（候選卡 132px）；對局結束候選收起時靠它撐住不塌 */
-  #battle > .sidebar > .hand { margin: 0; height: auto; min-height: 657px; flex: 0 0 auto; }
+     高度由內容決定（候選卡寬隨視窗高度變，寫死會在矮視窗上把側欄撐出畫面）；
+     一場之內三組的卡寬與列數都不變，所以仍然不跳。min-height 只負責對局結束候選
+     收起時不塌，取 415px——矮視窗下也還有餘裕（415 + 12 + 120 ≤ 視窗高 − 92）。 */
+  #battle > .sidebar > .hand { margin: 0; height: auto; min-height: 415px; flex: 0 0 auto; }
   /* flex-basis 必須是 0：用 auto 會讓 log 被累積的訊息撐高，進而撐開 grid 列、把左欄整路往下推 */
   #battle > .sidebar > .log { margin: 0; flex: 1 1 0; height: auto; min-height: 120px; overflow-y: auto; }
 
