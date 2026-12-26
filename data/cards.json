@@ -1825,7 +1825,7 @@
     "page_lock": null, "notes": "通用卡（圓框）。"
   },
   {
-    "number": "01-180R", "name_ja": "カカカカカ", "color": "red", "atk": 5,
+    "number": "01-180R", "name_ja": "カカカカカカカカカカカカカ", "color": "red", "atk": 5,
     "rarity": "r", "exclusive": false, "character": null, "attribute": null,
     "effect_ja": "SET：次のラウンド中 攻+15。40以上の攻撃ダメージを受けたとき発動。",
     "effect_icon": "set",
