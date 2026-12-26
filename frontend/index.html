@@ -21,6 +21,10 @@
       <button type="button" class="ghost" id="brand-no" data-t="common.cancel"></button>
     </span>
     <span class="topright">
+      <!-- 規則入口。跟語言切換同一組而不是貼在字標旁：頂列是 space-between，
+           貼在字標旁會被擠到正中央（.brand-confirm 的註解已經記過這個坑）。
+           尺寸沿用 .langpick .lang——頂列是固定高度區域，長高會讓寬螢幕重新開始滾動。 -->
+      <button type="button" class="topbtn" id="rules-top" data-t="start.rules"></button>
       <!-- 語言切換。放頂列是因為頂列在四個畫面都在，一個入口就到得了每一個。
            按鈕由 /api/meta 的 languages 生出來：新增一種語言只要多一份文本目錄。 -->
       <span class="langpick" id="langpick" role="group" data-t-aria="nav.language"></span>
@@ -49,6 +53,7 @@
       <button id="edit-btn" class="ghost" data-t="start.editAsBase"></button>
       <button id="new-deck-btn" class="ghost" data-t="start.newDeck"></button>
       <button id="decks-btn" class="ghost" data-t="start.decks"></button>
+      <button id="rules-btn" class="ghost" data-t="start.rules"></button>
     </div>
     <p class="hint" id="start-hint"></p>
     <!-- 会心／回避的數值是本專案編的。玩的人看得到那些數字造成的結果（傷害忽然變大、
@@ -169,6 +174,22 @@
         <div class="detail-ja" id="detail-ja"></div>
       </div>
       <button class="detail-close" id="detail-close">✕</button>
+    </div>
+  </div>
+
+  <!-- 規則說明。第四個 .overlay（picker、deckio、card-detail 之後）；蓋在當前畫面上，
+       對戰進行中也能開——開關都不碰對局，關掉就回到原樣。
+       內容來自 i18n/rules.<lang>.json，首次開啟才抓（見 design 的「規則文延後載入」）。 -->
+  <div id="rules" class="overlay hidden">
+    <div class="rules-box">
+      <div class="rules-head">
+        <h2 id="rules-title"></h2>
+        <button class="rules-close" id="rules-close">✕</button>
+      </div>
+      <div class="rules-main">
+        <nav class="rules-toc" id="rules-toc" aria-label=""></nav>
+        <div class="rules-body" id="rules-body"></div>
+      </div>
     </div>
   </div>
 

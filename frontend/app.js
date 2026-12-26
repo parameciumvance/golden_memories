@@ -142,6 +142,8 @@ function switchLang(code) {
   }
   hideSkillPop();
   hideCardDetail();
+  // 規則頁不跟著關：它是讀物，切語言是為了換一種語言讀同一段，不是為了離開它
+  if (rulesOpen()) openRules();
   if (state.board) {
     renderBars();
     $("roundinfo").innerHTML = roundInfoHtml(state.board.round,
@@ -1285,6 +1287,144 @@ function showCardDetail(c, note) {
 }
 function hideCardDetail() { $("card-detail").classList.add("hidden"); }
 
+/* 規則說明。
+ *
+ * 內容不在介面文本目錄裡，而是 i18n/rules/<lang>.json 各一份。那兩種東西性質不同：
+ * 介面文本是幾百個短句、靠 test_i18n.py 掃鍵的完備性；規則文是十來段長文章，
+ * 結構是「章節 → 段落」。混在一起，zh-TW.json 會同時是字典和文章。
+ *
+ * 放進子目錄而不是叫 rules.<lang>.json：/api/meta 的 _languages() 掃 i18n/*.json 當語言清單，
+ * 平放會讓「rules.ja」變成一種可選語言出現在頂列（第一版就是這樣）。glob 不遞迴，
+ * 子目錄天然掃不到——讓目錄結構說話，比在掃描處加一條字串規則牢靠。
+ *
+ * 延後載入：開場就多抓三份長文，而大多數人不會打開規則頁。第一次開啟才抓當前語言那份，
+ * 抓過的留著（rulesCache）。
+ */
+const rulesCache = Object.create(null);
+
+/* 規則文裡的數字一律寫成佔位符，由 /api/meta 的 rule_numbers 填。
+   三份譯文不各自打一次數字——十個回合變成十二個的那天，沒有人會記得去改三篇文章。
+   填不出來要吵：一個沒被換掉的 {maxRounds} 漏到畫面上是無聲失敗，跟缺鍵同一類。 */
+function fillRuleNumbers(text) {
+  const nums = META.rule_numbers || {};
+  return String(text).replace(/\{(\w+)\}/g, (whole, name) => {
+    if (Object.prototype.hasOwnProperty.call(nums, name)) return String(nums[name]);
+    // i18n-exempt: 主控台訊息，玩家看不到；這是程式／內容錯誤的回報，不是介面文字
+    console.error(`[rules] 規則文用了沒有值的佔位符 {${name}}`);
+    return whole;
+  });
+}
+
+async function loadRules(lang) {
+  if (!rulesCache[lang]) rulesCache[lang] = await api(`/i18n/rules/${lang}.json`);
+  return rulesCache[lang];
+}
+
+/* 圖例逐一走過 StatIcons.KEYS，用的是效果文裡那些圖示的同一條路徑——
+   所以必然同形同色，而且介面哪天多一個圖示，圖例自己就會有。
+   規則文裡只寫一個 {"icons": true} 說「圖例放這裡」，不列清單。 */
+function ruleIconsEl() {
+  const box = document.createElement("div");
+  box.className = "rules-icons";
+  for (const key of StatIcons.KEYS) {
+    const name = I18n.t(`icon.name.${key}`);
+    const item = document.createElement("span");
+    item.className = "rules-icon";
+    const svg = StatIcons.statIcon(key, name);
+    // 圖例裡名稱就印在旁邊，圖示自己那個 aria-label 會讓朗讀把名稱唸兩遍（HP HP）。
+    // 卡面上沒有這個問題——那裡只有圖示，名稱只存在於 aria-label。
+    svg.setAttribute("aria-hidden", "true");
+    svg.removeAttribute("role");
+    svg.removeAttribute("aria-label");
+    svg.querySelector("title")?.remove();
+    item.appendChild(svg);
+    item.appendChild(document.createTextNode(name));
+    box.appendChild(item);
+  }
+  return box;
+}
+
+function buildRules(doc) {
+  $("rules-title").textContent = doc.title;
+  const toc = $("rules-toc"), body = $("rules-body");
+  toc.setAttribute("aria-label", doc.toc);
+  $("rules-close").title = doc.close;
+  toc.textContent = "";
+  body.textContent = "";
+  for (const sec of doc.sections) {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.dataset.section = sec.id;
+    item.textContent = sec.title;
+    item.onclick = () => scrollToRule(sec.id);
+    toc.appendChild(item);
+
+    const el = document.createElement("section");
+    el.id = `rules-sec-${sec.id}`;
+    const h = document.createElement("h3");
+    h.textContent = sec.title;
+    el.appendChild(h);
+    for (const block of sec.blocks) {
+      if (block.p) {
+        const para = document.createElement("p");
+        para.textContent = fillRuleNumbers(block.p);
+        el.appendChild(para);
+      } else if (block.ol) {
+        const ol = document.createElement("ol");
+        for (const line of block.ol) {
+          const li = document.createElement("li");
+          li.textContent = fillRuleNumbers(line);
+          ol.appendChild(li);
+        }
+        el.appendChild(ol);
+      } else if (block.icons) {
+        el.appendChild(ruleIconsEl());
+      }
+    }
+    body.appendChild(el);
+  }
+  markRulesToc();
+}
+
+/* 目錄標示內文頂端所在的章節。+50 是讓「剛捲到標題上緣」就算進入該章，
+   否則標題貼齊頂端的那一瞬間目錄還停在上一章。 */
+function markRulesToc() {
+  const body = $("rules-body");
+  const top = body.getBoundingClientRect().top + 50;
+  let current = null;
+  for (const item of $("rules-toc").children) {
+    const sec = $(`rules-sec-${item.dataset.section}`);
+    if (sec && sec.getBoundingClientRect().top <= top) current = item.dataset.section;
+  }
+  if (!current && $("rules-toc").firstChild) current = $("rules-toc").firstChild.dataset.section;
+  for (const item of $("rules-toc").children) {
+    item.classList.toggle("current", item.dataset.section === current);
+  }
+}
+
+function scrollToRule(id) {
+  const sec = $(`rules-sec-${id}`), body = $("rules-body");
+  if (sec) body.scrollTop += sec.getBoundingClientRect().top - body.getBoundingClientRect().top;
+  markRulesToc();
+}
+
+function rulesOpen() { return !$("rules").classList.contains("hidden"); }
+
+async function openRules() {
+  $("rules").classList.remove("hidden");
+  const lang = I18n.lang();
+  if (!rulesCache[lang]) $("rules-body").innerHTML =
+    `<div class="rules-loading">${I18n.t("common.loading")}</div>`;
+  try {
+    const doc = await loadRules(lang);
+    if (rulesOpen() && I18n.lang() === lang) buildRules(doc);
+  } catch (e) {
+    $("rules-body").textContent = errText(e);
+  }
+}
+
+function closeRules() { $("rules").classList.add("hidden"); }
+
 function showResult(snap) {
   const box = $("result").querySelector(".result-box");
   box.className = "result-box " + (snap.draw ? "draw" : snap.you_won ? "win" : "lose");
@@ -2251,9 +2391,15 @@ function copyPreset(deckId) {
   return copyDeck(id, true, "start");
 }
 $("card-detail").onclick = (e) => { if (e.target === $("card-detail")) hideCardDetail(); };
+$("rules-btn").onclick = openRules;
+$("rules-top").onclick = openRules;
+$("rules-close").onclick = closeRules;
+$("rules").onclick = (e) => { if (e.target === $("rules")) closeRules(); };
+$("rules-body").addEventListener("scroll", markRulesToc);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     hideCardDetail();
+    closeRules();
     $("picker").classList.add("hidden");
     $("deckio").classList.add("hidden");
     return;

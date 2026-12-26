@@ -15,12 +15,14 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from ..engine.deck import (CANDIDATES_PER_ROUND, DECK_PAGES, DeckError, deck_from_pairs,
-                          draw_round_of, load_deck, required_index_for, validate_deck)
+from ..engine.cards import GOLDEN_ATK_BONUS, GOLDEN_HP_BONUS
+from ..engine.deck import (CANDIDATES_PER_ROUND, CONSECUTIVE_BONUS, DECK_PAGES, MAX_ROUNDS,
+                          DeckError, deck_from_pairs, draw_round_of, load_deck,
+                          required_index_for, validate_deck)
 from ..engine.characters import CharacterDataError
 from ..engine.engine import IllegalCommand, legal_picks, new_game, submit_pick
 from ..engine.issues import RuleError, issue
-from ..engine.state import GAME_OVER
+from ..engine.state import GAME_OVER, HEART_PER_ROUND
 from .. import npc
 from ..paths import frontend_dir, resolve_assets
 from ..version import app_version
@@ -137,9 +139,25 @@ def meta():
         # 自訂規則數值一併送出：会心率／倍率／回避率是本專案編的，不是原作數值，
         # 介面要能把這件事講給人看，而不是只有翻 repo 的人才知道（見 design 決策 13）。
         "house_rules": _house_rules(),
+        # 規則說明會引用到的數字。一律轉述引擎既有的常數，這裡不自己定義任何一個——
+        # 否則說明文、介面與引擎會各自漂移，而最先被發現的是說明文寫錯（最晚被發現的也是）。
+        "rule_numbers": _rule_numbers(),
         # 可用語言：介面不自己寫死一份清單（localization〈可用語言由伺服器回報〉）。
         "languages": _languages(),
         "default_language": DEFAULT_LANGUAGE,
+    }
+
+
+def _rule_numbers() -> dict:
+    """規則說明引用的數字。鍵名是前端佔位符的名字（小駝峰），值來自引擎常數。"""
+    return {
+        "maxRounds": MAX_ROUNDS,
+        "candidatesPerRound": CANDIDATES_PER_ROUND,
+        "deckPages": DECK_PAGES,
+        "consecutiveBonus": CONSECUTIVE_BONUS,
+        "goldenAtkBonus": GOLDEN_ATK_BONUS,
+        "goldenHpBonus": GOLDEN_HP_BONUS,
+        "heartPerRound": HEART_PER_ROUND,
     }
 
 

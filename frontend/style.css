@@ -71,6 +71,13 @@ body {
    包成一個才不會讓第三個子元素把版本號推到中間去。 */
 .topright { display: flex; align-items: center; gap: 12px; }
 .langpick { display: inline-flex; gap: 4px; }
+/* 頂列上的按鈕。尺寸與 .langpick .lang 一致（量過的 18px），因為頂列是固定高度區域。 */
+.topbtn {
+  font: inherit; font-size: 12px; line-height: 14px; padding: 1px 9px;
+  background: none; color: var(--gold2); border: 1px solid #3a2f1c;
+  border-radius: 6px; cursor: pointer;
+}
+.topbtn:hover { color: var(--gold); border-color: var(--gold2); }
 /* 高度刻意不超過品牌字（頂列是固定高度的區域之一，見 design 決策 7）：
    14px 行高 + 上下各 1px padding + 1px 邊框 = 18px，低於品牌字那一行，頂列高度不變。 */
 .langpick .lang {
@@ -443,6 +450,54 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .result-box.win h2 { color: #7fd36b; }
 .result-box.lose h2 { color: #e0634c; }
 .result-box.draw h2 { color: var(--gold); }
+
+/* 規則說明。可捲動的長文，不是固定高度區域——三語長度不同不構成版面問題。 */
+.rules-box {
+  background: var(--panel); border: 2px solid var(--gold2); border-radius: 14px;
+  width: min(980px, calc(100vw - 48px)); height: min(760px, calc(100vh - 64px));
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.rules-head { display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px; border-bottom: 1px solid #2a2014; flex: 0 0 auto; }
+.rules-head h2 { margin: 0; font-size: 20px; color: var(--gold); }
+.rules-close { background: none; border: 0; color: var(--gold2); font-size: 20px;
+  line-height: 1; cursor: pointer; padding: 0 4px; }
+.rules-close:hover { color: var(--gold); }
+/* 目錄固定、內文捲動；min-height: 0 是必要的——flex 子項預設不會縮到內容以下，
+   少了它內文不會自己長捲軸，整個盒子被撐爆。 */
+.rules-main { display: flex; flex: 1 1 auto; min-height: 0; }
+.rules-toc { flex: 0 0 196px; overflow-y: auto; padding: 14px 10px 14px 16px;
+  border-right: 1px solid #2a2014; }
+.rules-toc button {
+  display: block; width: 100%; text-align: left; font: inherit; font-size: 13px;
+  padding: 5px 8px; margin-bottom: 2px; border: 0; border-radius: 6px;
+  background: none; color: #8a7a55; cursor: pointer;
+}
+.rules-toc button:hover { color: var(--ink); }
+.rules-toc button.current { background: #2a2014; color: var(--gold); }
+.rules-body { flex: 1 1 auto; overflow-y: auto; padding: 14px 24px 40px; }
+.rules-body h3 { color: var(--gold); font-size: 17px; margin: 22px 0 8px; }
+.rules-body section:first-child h3 { margin-top: 2px; }
+.rules-body p { margin: 0 0 10px; font-size: 14px; line-height: 1.75; color: var(--ink); }
+.rules-body ol { margin: 0 0 10px; padding-left: 22px; }
+.rules-body li { font-size: 14px; line-height: 1.75; color: var(--ink); margin-bottom: 4px; }
+/* 圖例：圖示與名稱成對。圖示由 StatIcons 畫，跟效果文裡的是同一個 SVG。 */
+.rules-icons { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 4px 0 14px; }
+.rules-icon { display: inline-flex; align-items: center; gap: 7px; font-size: 14px;
+  color: var(--ink); background: #241a10; border-radius: 8px; padding: 6px 12px; }
+.rules-loading { color: #8a7a55; font-size: 14px; padding: 8px 0; }
+@media (max-width: 620px) {
+  /* 窄視窗只留徽章：頂列放不下「字標＋規則＋三個語言＋版本」，會折成兩列把頂列推高
+     （430px 量到 77px）。名稱在開始畫面的大字標上，頂列這份本來就是重複的；
+     姊妹專案對同一個問題也是這樣取捨。 */
+  .wordmark.small .wm-text { display: none; }
+  /* 窄視窗：目錄收到內文之上，橫排可捲 */
+  .rules-main { flex-direction: column; }
+  .rules-toc { flex: 0 0 auto; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden;
+    border-right: 0; border-bottom: 1px solid #2a2014; padding: 10px 12px; }
+  .rules-toc button { width: auto; white-space: nowrap; margin-bottom: 0; }
+  .rules-body { padding: 12px 16px 32px; }
+}
 
 /* 卡片詳情（右鍵） */
 .detail-box { position: relative; display: flex; gap: 18px; align-items: flex-start;

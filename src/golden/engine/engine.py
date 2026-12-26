@@ -16,7 +16,7 @@ from .deck import CANDIDATES_PER_ROUND, MAX_ROUNDS, Deck
 from .effects import apply_action, resolve_set, run_skills, run_use_effect
 from .issues import RuleError
 from .rules import HouseRules, house_rules
-from .state import GAME_OVER, Game, PlayerState
+from .state import GAME_OVER, HEART_PER_ROUND, Game, PlayerState
 
 
 class IllegalCommand(RuleError):
@@ -78,7 +78,7 @@ def _start_round(game: Game) -> None:
         p.prev_dmg_taken_attack = p.dmg_taken_attack  # 收尾上一回合的受擊量，供「前のラウンド」條件用
         p.prev_crit_landed = p.crit_landed            # 同理，供「会心が発生した次のラウンド」條件用
         p.reset_round_transient()
-        p.heart += 1
+        p.heart += HEART_PER_ROUND
         # 下一回合開始時執行的延遲效果（如「次のラウンド開始時 心を0にする」），在心之力+1 之後
         pend, p.pending_start = p.pending_start, []
         for act in pend:

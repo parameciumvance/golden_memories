@@ -10,6 +10,10 @@ from .rules import HouseRules, house_rules
 
 GAME_OVER = "over"
 
+# 心之力每回合的增量。抽成常數不是為了讓它可調——它就是 1——而是為了讓規則說明
+# 有一個具名的來源可引用，不必在三種語言的說明文裡各打一次數字。
+HEART_PER_ROUND = 1
+
 
 @dataclass
 class SetSlot:

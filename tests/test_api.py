@@ -218,6 +218,30 @@ def test_meta_reports_the_available_languages_and_a_default():
     assert names["en"] == "English" and names["ja"] == "日本語"
 
 
+def test_meta_reports_the_rule_numbers_the_rules_page_quotes():
+    """規則說明引用的數字 SHALL 與引擎實際採用的值相同（`battle-api`）。
+
+    規則說明是三種語言各一份長文。把「10 回合」「連號 +2」這類數字直接打進譯文，
+    就是同一個數字寫三次；改了引擎那天，沒有人會記得去改三篇文章。所以數字從這裡來，
+    而這裡一律轉述引擎常數——這條測試守的就是「轉述」兩個字：端點不得自己寫數字。
+    """
+    from golden.engine.cards import GOLDEN_ATK_BONUS, GOLDEN_HP_BONUS
+    from golden.engine.deck import (CANDIDATES_PER_ROUND, CONSECUTIVE_BONUS, DECK_PAGES,
+                                    MAX_ROUNDS)
+    from golden.engine.state import HEART_PER_ROUND
+
+    want = {
+        "maxRounds": MAX_ROUNDS,
+        "candidatesPerRound": CANDIDATES_PER_ROUND,
+        "deckPages": DECK_PAGES,
+        "consecutiveBonus": CONSECUTIVE_BONUS,
+        "goldenAtkBonus": GOLDEN_ATK_BONUS,
+        "goldenHpBonus": GOLDEN_HP_BONUS,
+        "heartPerRound": HEART_PER_ROUND,
+    }
+    assert client.get("/api/meta").json()["rule_numbers"] == want
+
+
 def test_an_unknown_character_id_is_rejected_as_illegal_not_as_a_crash():
     """`character` 填不存在的 id 曾經是 500（`CharacterDataError` 逃過了呼叫端的 except）。
 
