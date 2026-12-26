@@ -326,6 +326,60 @@ def test_the_frontend_asks_the_browser_to_revalidate_too():
         "api() 不再強制重新驗證了——伺服器的標頭擋不住頁面載入後才發出的 fetch")
 
 
+def _play_out(body: dict) -> tuple[list, dict]:
+    """開一局、每回合都選第一組候選，回傳（整串事件, 最終快照）。
+
+    每回合固定選 `candidates[0]`，是為了讓「同一串操作」這件事在兩局之間可比。
+    """
+    data = client.post("/api/new", json=body)
+    assert data.status_code == 200, data.text
+    data = data.json()
+    mid, snap, events = data["match_id"], data["snapshot"], []
+    for _ in range(60):
+        if snap["over"]:
+            break
+        if snap["awaiting_you"]:
+            idx = snap["candidates"][0]["index"] if snap["candidates"] else None
+            body2 = client.post(f"/api/pick/{mid}", json={"page": idx}).json()
+            events += body2["events"]
+            snap = body2["snapshot"]
+        else:
+            snap = client.get(f"/api/state/{mid}").json()["snapshot"]
+    return events, snap
+
+
+def test_same_decks_and_seed_and_picks_give_the_same_match():
+    """同牌組、同種子、同操作序列 SHALL 得到同一局（`battle-api`〈建立與推進對局〉）。
+
+    教學對局的每一句講解都是照著一局已知的對局寫的——它說「這 33 點裡有 8 點是上一回合
+    埋的」，是因為那一局就是會打 33。種子要是只是「現在剛好這樣」而不是契約，那些句子
+    會在某次無關的改動後開始說謊，而且沒有人會發現：畫面照常跑完，只是文字對不上數字。
+    """
+    body = {"deck": "gash", "opponent_deck": "brago", "seed": 3}
+    a_events, a_snap = _play_out(body)
+    b_events, b_snap = _play_out(body)
+
+    assert a_events == b_events, "同牌組同種子同操作，事件序列卻不同——重放保證破了"
+    for key in ("round", "over", "winner", "draw"):
+        assert a_snap[key] == b_snap[key], key
+    assert a_snap["you"]["hp"] == b_snap["you"]["hp"]
+    assert a_snap["opponent"]["hp"] == b_snap["opponent"]["hp"]
+
+
+def test_a_different_seed_is_allowed_to_differ():
+    """種子真的有在管事——不然上一條測試拿任何兩局來比都會過。"""
+    base = {"deck": "gash", "opponent_deck": "brago"}
+    runs = [_play_out({**base, "seed": s})[0] for s in (3, 4, 5, 6, 7, 8)]
+    assert any(r != runs[0] for r in runs[1:]), "換了種子，六局的事件序列全都一樣"
+
+
+def test_a_match_starts_without_a_seed():
+    """不指定種子 SHALL 仍能正常開局（伺服器自己取一個）。"""
+    r = client.post("/api/new", json={"deck": "gash", "opponent_deck": "brago"})
+    assert r.status_code == 200, r.text
+    assert r.json()["snapshot"]["round"] == 1
+
+
 def test_the_total_on_a_candidate_is_what_it_will_actually_hit_for():
     """候選上的合計 SHALL 與打出來的相同（`battle-ui`〈版面編排比照原作對戰畫面〉）。
 
