@@ -444,11 +444,16 @@ def _our_terms(doc: dict) -> dict[str, set[str]]:
 
     收全部而不是最後一張：同一個日文名可能對到多張卡，只要有一張寫錯，後面一張
     正確的就會把它蓋掉，錯的那張永遠不會被看見。
+
+    角色能力名也算在內。姊妹專案是另一款作品，它沒有這一套能力，所以 18 個名字
+    必然都是本專案另訂的——但「必然查無」和「沒去查」在檔案裡長得一樣，仍然要有帳。
     """
     terms: dict[str, set[str]] = {}
     for table in ("_characters", "_attributes"):
         for ja, got in (doc.get(table) or {}).items():
             terms.setdefault(ja, set()).add(got)
+    for ja, skill in (doc.get("_skills") or {}).items():
+        terms.setdefault(ja, set()).add(skill["name"])
     for card in card_db().values():
         terms.setdefault(card.name_ja, set()).add(doc[card.number]["name"])
     return terms
@@ -464,10 +469,30 @@ def test_every_english_name_is_either_looked_up_or_declared_as_ours():
     `_sourced_as` 是「查得到但日文寫法不同」的那一類（片假名對漢字、全形數字對半形）：
     它要指出對方的日文寫法，而且英文必須真的等於對方那一筆，否則就只是另一種編造。
     """
-    doc = _text_file("en")
+    _assert_names_are_accounted_for("en")
+
+
+def test_every_chinese_name_is_either_looked_up_or_declared_as_ours():
+    """每個中文專有名詞 SHALL 要嘛對得上姊妹專案，要嘛在 `_coined`／`_sourced_as` 有交代。
+
+    為什麼中文也要一條：英文有這條檢查、中文沒有的那段期間，英文的咒語名一個不差地
+    從姊妹專案查了過來，中文的 `ラシルド` 卻被當場音譯成「拉西爾多」——姊妹專案寫的是
+    「啦噓魯多」。同一份卡、同一條〈譯名一致〉，有檢查的那一半是對的，沒檢查的那一半
+    不是。`ジケルド`／`ポルク`／`コポルク` 也都這樣漂走過，而音譯看起來永遠沒問題。
+    """
+    _assert_names_are_accounted_for("zh-TW")
+
+
+def _assert_names_are_accounted_for(lang: str) -> None:
+    """一份文本檔的查帳：每個名字要嘛照抄姊妹專案，要嘛在帳上說清楚為什麼沒照抄。
+
+    兩種語言共用同一套判斷，而不是各寫一份：中文那半當初就是因為「只有英文有檢查」
+    才漂走的，分成兩份實作只會讓同樣的事再發生一次。
+    """
+    doc = _text_file(lang)
     if doc is None:
-        pytest.skip("data/cards.en.json 尚未建立")
-    idx = _sister_index()
+        pytest.skip(f"data/cards.{lang}.json 尚未建立")
+    idx = _sister_index(lang)
     if idx is None:
         pytest.skip(f"找不到姊妹專案卡表（{SISTER}）")
 
@@ -491,41 +516,44 @@ def test_every_english_name_is_either_looked_up_or_declared_as_ours():
             undeclared.append(ja)
         elif idx[ja] != got:
             wrong.append(f"{ja}：我們寫 {got!r}，對方是 {idx[ja]!r}")
-    assert not undeclared, f"查無出處又沒列進 _coined：{sorted(undeclared)}"
-    assert not wrong, f"與姊妹專案不一致又沒交代：{wrong}"
-    assert not stale, f"_coined／_sourced_as 的帳過期了：{stale}"
+    assert not undeclared, f"{lang} 查無出處又沒列進 _coined：{sorted(undeclared)}"
+    assert not wrong, f"{lang} 與姊妹專案不一致又沒交代：{wrong}"
+    assert not stale, f"{lang} 的 _coined／_sourced_as 帳過期了：{stale}"
 
 
-def test_every_chinese_name_the_sister_project_also_has_is_copied_from_it():
-    """姊妹專案中文卡表有的名字，本專案 SHALL 照抄，不同就 SHALL 在 `_coined` 交代。
+@pytest.mark.parametrize("lang", ["zh-TW", "en"])
+def test_every_reason_in_the_account_cites_the_sister_project_correctly(lang: str):
+    """`_coined` 寫的依據若引用姊妹專案的某一筆（``\u0060X\u0060→Y``），那一筆 SHALL 真的是 Y。
 
-    為什麼補這一條：英文有對照檢查、中文沒有的那段期間，英文的咒語名一個不差地從
-    姊妹專案查了過來，中文的 `ラシルド` 卻被當場音譯成「拉西爾多」——姊妹專案寫的是
-    「啦噓魯多」。同一份卡、同一條〈譯名一致〉，有檢查的那一半是對的，沒檢查的那一半
-    不是，而音譯看起來永遠沒問題。`ジケルド`／`ポルク`／`コポルク` 也都這樣漂走過。
-
-    這一條只管「對方也有的名字」。對方查無的那一半（`_coined` 要寫出依據）目前只有
-    英文檔記著帳，中文檔還沒補齊——所以這裡不假裝那一半已經被看過，寧可少管一半。
+    很多筆依據不是「查無，另訂」而是「人名部分用其 `ティオ`→蒂歐」——依據的價值全在
+    那個引用上。引錯的依據比沒有依據更糟：它看起來像查證過的。姊妹專案改掉一個譯名
+    時，會過期的也正是這些引用，而不是譯名本身。
     """
-    doc = _text_file("zh-TW")
+    doc = _text_file(lang)
     if doc is None:
-        pytest.skip("data/cards.zh-TW.json 尚未建立")
-    idx = _sister_index("zh-TW")
+        pytest.skip(f"data/cards.{lang}.json 尚未建立")
+    idx = _sister_index(lang)
     if idx is None:
         pytest.skip(f"找不到姊妹專案卡表（{SISTER}）")
 
-    coined = doc.get("_coined") or {}
-    wrong, stale = [], []
-    for ja, got in sorted((ja, g) for ja, gs in _our_terms(doc).items() for g in gs):
-        if ja not in idx:
-            continue
-        if ja in coined:
-            if idx[ja] == got:
-                stale.append(f"{ja}（標成另訂，其實對方就是 {got!r}）")
-        elif idx[ja] != got:
-            wrong.append(f"{ja}：我們寫 {got!r}，對方是 {idx[ja]!r}")
-    assert not wrong, f"姊妹專案有這個名字，我們卻另譯又沒交代：{wrong}"
-    assert not stale, f"_coined 的帳過期了：{stale}"
+    bad = []
+    for ja, reason in (doc.get("_coined") or {}).items():
+        for m in re.finditer(r"`([^`]+)`", reason):
+            src, after = m.group(1), reason[m.end():]
+            # 檔案路徑不是引用；重提自己的日文主詞（「`氷結` 另訂為…」）也不是，
+            # 但 ``\u0060主詞\u0060→Y`` 就是在宣稱對方那一筆怎麼寫，照查。
+            if "/" in src or (src == ja and not after.startswith("→")):
+                continue
+            if not after.startswith("→"):
+                # 沒有宣稱對方怎麼寫，那就只能是「查無」那一類
+                if src not in idx and "查無" not in reason:
+                    bad.append(f"{lang} {ja}：引 `{src}` 卻沒說對方怎麼寫，對方也查無這一筆")
+                continue
+            if idx.get(src) is None:
+                bad.append(f"{lang} {ja}：引 `{src}`→…，但對方根本沒有這一筆")
+            elif not after[1:].startswith(idx[src]):
+                bad.append(f"{lang} {ja}：引 `{src}`→…，對方實際寫的是 {idx[src]!r}")
+    assert not bad, "依據引錯了：" + "；".join(bad)
 
 
 
