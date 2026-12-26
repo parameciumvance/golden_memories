@@ -484,3 +484,41 @@ def test_a_mechanic_is_written_the_same_way_in_the_cards_and_in_the_interface(la
                 assert other not in blob, (
                     f"{lang} 的{layer}裡出現了「{other}」——{ja_word} 在 {lang} 要寫成"
                     f"「{want}」。同一個機制兩種寫法，玩的人會以為是兩件事")
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_engine_numbers_are_not_typed_into_the_interface_text(lang: str):
+    """引擎說了算的數字 SHALL NOT 寫進介面文字（`rules-reference` 的同一條，推廣到文本目錄）。
+
+    `start.lead` 原本三種語言各自寫著「10 回合」「最大10ラウンド」「up to 10 rounds」。
+    那是同一個數字寫三次，而 `/api/meta` 的 `rule_numbers` 已經在報它——
+    `applyStaticText()` 會把那組值餵給每一個 `data-t`，所以寫成佔位符就好。
+
+    界線與 `tests/test_rules_page.py` 裡那條相同：只查值 >= 5 的數字。
+    小數值在散文裡分不開（「兩張卡」的 2 和連號加成的 +2 是同一個字元）。
+    底線開頭的鍵是寫給維護者的註解，不是玩家文字，略過。
+    """
+    import re
+
+    from fastapi.testclient import TestClient
+
+    from golden.api.app import app
+
+    nums = TestClient(app).get("/api/meta").json()["rule_numbers"]
+    watched = {k: v for k, v in nums.items() if v >= 5}
+    data = json.loads((I18N_DIR / f"{lang}.json").read_text(encoding="utf-8"))
+
+    def walk(obj, prefix=""):
+        for k, v in obj.items():
+            if k.startswith("_"):
+                continue
+            key = f"{prefix}.{k}" if prefix else k
+            if isinstance(v, dict):
+                walk(v, key)
+            elif isinstance(v, str):
+                bare = re.sub(r"\{\w+\}", "", v)
+                for name, value in watched.items():
+                    assert not re.search(rf"(?<!\d){value}(?!\d)", bare), (
+                        f"{lang} 的 {key} 把 {name} 的值 {value} 直接寫進了文字：{v[:60]}")
+
+    walk(data)

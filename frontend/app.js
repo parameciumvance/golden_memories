@@ -162,7 +162,12 @@ function switchLang(code) {
  * HTML 裡刻意不留一份中文當備援：留了就是第二份文案。目錄真的載不到時 t() 回傳
  * ⟦key⟧，看得出是哪個鍵壞了，而不是靜靜變成一片空白（決策 8）。 */
 function applyStaticText(root = document) {
-  for (const el of root.querySelectorAll("[data-t]")) el.textContent = I18n.t(el.dataset.t);
+  // 靜態文字也拿得到規則數字：「最多 10 回合」這種句子裡的 10 是引擎說了算的，
+  // 打進三種語言就是同一個數字寫三次。規則說明早就這樣做了，介面文字沒有理由例外。
+  const nums = META.rule_numbers || {};
+  for (const el of root.querySelectorAll("[data-t]")) {
+    el.textContent = I18n.t(el.dataset.t, nums);
+  }
   for (const el of root.querySelectorAll("[data-t-title]")) el.title = I18n.t(el.dataset.tTitle);
   for (const el of root.querySelectorAll("[data-t-ph]")) el.placeholder = I18n.t(el.dataset.tPh);
   for (const el of root.querySelectorAll("[data-t-aria]")) {
