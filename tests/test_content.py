@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import collections
 import json
 import re
@@ -483,6 +484,36 @@ def test_every_chinese_name_is_either_looked_up_or_declared_as_ours():
     _assert_names_are_accounted_for("zh-TW")
 
 
+def test_every_text_language_has_a_name_accounting_test():
+    """`TEXT_LANGS` 的每一種語言 SHALL 都有人呼叫 `_assert_names_are_accounted_for`。
+
+    上面兩條查帳是各自硬寫語言的具名測試，而不是一條 parametrize：它們的 docstring
+    記著各自的來歷（音譯為什麼永遠看起來沒問題、`ラシルド` 是怎麼漂走的），併成一條
+    就會把那兩段理由沖掉。硬寫的代價是漏接——卡名、效果文、屬性那些檢查都吃
+    `TEXT_LANGS`，放進第三個文本檔就自動跟上，查帳卻要有人記得再寫一個函式。
+    而「沒人記得」正是中文當初漂走的那個形狀：有檢查的那半是對的，沒檢查的那半
+    沒人知道它不是。
+
+    這條讀原始碼而不是在執行時記錄誰被呼叫過：只跑這一條測試時，記錄式的作法會
+    看到空集合然後通過——那是最需要它說話的時候。
+    """
+    calls = ast.walk(ast.parse(Path(__file__).read_text(encoding="utf-8")))
+    checked = {
+        node.args[0].value
+        for node in calls
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "_assert_names_are_accounted_for"
+        and node.args
+        and isinstance(node.args[0], ast.Constant)
+    }
+    missing = sorted(set(TEXT_LANGS) - checked)
+    assert not missing, (
+        f"這些語言沒有查帳測試：{missing}；已有的是 {sorted(checked)}。"
+        "照那兩條的樣子各加一條具名測試，連同『為什麼這一條存在』。"
+    )
+
+
 def _assert_names_are_accounted_for(lang: str) -> None:
     """一份文本檔的查帳：每個名字要嘛照抄姊妹專案，要嘛在帳上說清楚為什麼沒照抄。
 
@@ -521,7 +552,7 @@ def _assert_names_are_accounted_for(lang: str) -> None:
     assert not stale, f"{lang} 的 _coined／_sourced_as 帳過期了：{stale}"
 
 
-@pytest.mark.parametrize("lang", ["zh-TW", "en"])
+@pytest.mark.parametrize("lang", TEXT_LANGS)
 def test_every_reason_in_the_account_cites_the_sister_project_correctly(lang: str):
     """`_coined` 寫的依據若引用姊妹專案的某一筆（``\u0060X\u0060→Y``），那一筆 SHALL 真的是 Y。
 
