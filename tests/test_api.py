@@ -264,7 +264,7 @@ def test_an_unknown_character_id_is_rejected_as_illegal_not_as_a_crash():
 
 
 def test_static_files_are_served_with_a_revalidation_instruction():
-    """靜態檔 SHALL 指示瀏覽器每次使用前重新驗證。
+    """靜態檔 SHALL 指示瀏覽器每次使用前重新驗證（`battle-api`〈資源的新舊不由瀏覽器猜〉）。
 
     沒有 `Cache-Control` 不等於不快取——瀏覽器會自己猜一個期限。改完 i18n 目錄重新整理，
     首頁印出 ⟦start.rules⟧ 就是這麼來的：HTML 與 app.js 是新的，目錄是上一版，
@@ -303,7 +303,7 @@ def test_card_art_carries_the_same_revalidation_instruction():
 
 
 def test_api_responses_are_not_stored_at_all():
-    """`/api/*` SHALL NOT 被存起來重用（靜態檔是 no-cache，這裡是 no-store）。
+    """`/api/*` SHALL NOT 被存起來重用（`battle-api`；靜態檔是 no-cache，這裡是 no-store）。
 
     盤面快照、合法選項、版本中繼都不是「過一陣子再說也行」的東西。沒有標頭不等於不快取——
     瀏覽器會自己猜一個期限，猜中 /api/meta 的話 rule_numbers 會停在上一版。
@@ -315,7 +315,7 @@ def test_api_responses_are_not_stored_at_all():
 
 
 def test_the_frontend_asks_the_browser_to_revalidate_too():
-    """前端的 fetch SHALL 自己也要求重新驗證，不只依賴伺服器的標頭。
+    """前端的 fetch SHALL 自己也要求重新驗證，不只依賴伺服器的標頭（`battle-api`）。
 
     瀏覽器的硬重新整理只對導覽本身與載入期間的子資源繞過快取；頁面載好之後才由腳本
     發出的 fetch 不吃那個旗標——而 i18n 目錄正是這樣抓的。症狀是 index.html 與
