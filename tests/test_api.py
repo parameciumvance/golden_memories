@@ -324,3 +324,24 @@ def test_the_frontend_asks_the_browser_to_revalidate_too():
     src = (FRONTEND / "app.js").read_text(encoding="utf-8")
     assert 'fetch(path, { cache: "no-cache", ...opts })' in src, (
         "api() 不再強制重新驗證了——伺服器的標頭擋不住頁面載入後才發出的 fetch")
+
+
+def test_the_total_on_a_candidate_is_what_it_will_actually_hit_for():
+    """候選上的合計 SHALL 與打出來的相同（`battle-ui`〈版面編排比照原作對戰畫面〉）。
+
+    角色能力可以在開打之前就改掉還沒打出的見開き——布拉葛的「異なる強さ」是
+    「バトル開始時、相手の手札・山札の⚡-1」。那個修正記在 page_atk_mod 裡，
+    `Page.base_atk` 看不到它，於是候選上寫 12、按下去打 11，而且沒有任何提示。
+
+    合計只有 `page_atk_for` 這一份——開牌時用它，AI 評估候選時用它，視角也要用它。
+    """
+    data = client.post("/api/new", json={
+        "deck": "gash", "opponent_deck": "brago", "seed": 3}).json()
+    mid, snap = data["match_id"], data["snapshot"]
+    cand = snap["candidates"][0]
+    shown = cand["page"]["atk"]
+
+    body = client.post(f"/api/pick/{mid}", json={"page": cand["index"]}).json()
+    reveal = next(e for e in body["events"] if e["kind"] == "reveal")
+    assert reveal["atks"][0] == shown, (
+        f"候選上寫 {shown}，開出來是 {reveal['atks'][0]}——手上看到的不是按下去會得到的")

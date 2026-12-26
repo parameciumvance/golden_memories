@@ -10,7 +10,7 @@ from functools import lru_cache
 
 from ..engine.deck import Page
 from ..engine.effects import heart_gain, heart_gate
-from ..engine.engine import legal_picks
+from ..engine.engine import legal_picks, page_atk_for
 from ..engine.state import GAME_OVER, Game
 from ..paths import data_dir
 
@@ -240,7 +240,13 @@ def candidates_view(game: Game, viewer: int) -> list[dict]:
         return []
     out = []
     for idx in legal_picks(game, viewer):
-        out.append({"index": idx, "page": page_view(game.players[viewer].deck.pages[idx])})
+        page = page_view(game.players[viewer].deck.pages[idx])
+        # 候選上的合計 SHALL 與按下去真的打出來的相同。`page.base_atk` 少算了角色能力
+        # 對「還沒打出的見開き」的長期修正（「バトル開始時、相手の手札・山札の⚡-1」
+        # 這類），於是賈修對布拉葛時手上每一組都比實際多 1、雷屬性那幾組又少 1。
+        # 合計只有 page_atk_for 這一份：開牌時用它，AI 評估候選時用它，這裡也用它。
+        page["atk"] = page_atk_for(game, viewer, idx)
+        out.append({"index": idx, "page": page})
     return out
 
 
