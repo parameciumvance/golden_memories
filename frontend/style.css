@@ -486,6 +486,47 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .rules-icon { display: inline-flex; align-items: center; gap: 7px; font-size: 14px;
   color: var(--ink); background: #241a10; border-radius: 8px; padding: 6px 12px; }
 .rules-loading { color: #8a7a55; font-size: 14px; padding: 8px 0; }
+
+/* 規則說明裡的圖。卡是 cardEl() 畫的真卡，所以這裡只給尺寸（--cw）與標號，不重畫卡面。 */
+.rules-fig { margin: 2px 0 18px; }
+.rules-fig .fig-cards { display: flex; gap: 6px; justify-content: center; --cw: 168px; }
+.rules-fig figcaption { margin-top: 8px; font-size: 13px; line-height: 1.7; color: #8a7a55;
+  text-align: center; }
+.rules-fig .fig-parts { margin: 10px 0 0; padding-left: 22px; }
+.rules-fig .fig-parts li { font-size: 13.5px; line-height: 1.7; color: var(--ink);
+  margin-bottom: 3px; }
+
+/* 標號。內芯夠深、外圈夠亮，才壓得住底下的卡圖——卡圖的亮度從夜景到爆炸都有。 */
+.fig-mark {
+  position: absolute; z-index: 3; width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; line-height: 1;
+  color: #ffe9a8; background: rgba(12, 9, 5, .88); border: 1.5px solid var(--gold);
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .55);
+}
+
+/* 卡面圖：卡在左、編號清單在右，說明與它指的部位同一條水平線上。 */
+.rules-fig.fig-cardface { display: grid; grid-template-columns: auto 1fr;
+  gap: 8px 24px; align-items: center; }
+.rules-fig.fig-cardface .fig-cards { --cw: 196px; grid-row: 1; }
+.rules-fig.fig-cardface .fig-parts { grid-row: 1; margin: 0; }
+.rules-fig.fig-cardface figcaption { grid-column: 1 / -1; text-align: left; }
+
+/* 標號掛在 cardEl 的部位元素上，所以那些元素要成為定位基準。只在這個圖裡加
+   position: relative——.art.hasimg 本來就是，其餘三格沒有絕對定位的子代。
+   三格各讓出左邊一塊：標號壓在字上會吃掉卡名、效果文與卡號的第一個字，
+   而被吃掉的正好是要指給人看的那個東西。 */
+.fig-cardface .card .banner,
+.fig-cardface .card .eff,
+.fig-cardface .card .meta { position: relative; padding-left: 27px; }
+.fig-cardface .fig-mark { top: 4px; left: 4px; }
+.fig-cardface .card .banner > .fig-mark,
+.fig-cardface .card .meta > .fig-mark { top: 50%; transform: translateY(-50%); }
+
+/* 對戰畫面：標號用百分比釘在截圖上，所以容器必須與截圖等大（inline-block + 圖片 block）。 */
+.fig-shot { position: relative; display: block; margin: 0 auto; max-width: 720px; }
+.fig-shot img { display: block; width: 100%; border-radius: 8px; border: 1px solid #2a2014; }
+.fig-shot .fig-mark { transform: translate(-50%, -50%); }
 @media (max-width: 620px) {
   /* 窄視窗只留徽章：頂列放不下「字標＋規則＋三個語言＋版本」，會折成兩列把頂列推高
      （430px 量到 77px）。名稱在開始畫面的大字標上，頂列這份本來就是重複的；
@@ -497,6 +538,12 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
     border-right: 0; border-bottom: 1px solid #2a2014; padding: 10px 12px; }
   .rules-toc button { width: auto; white-space: nowrap; margin-bottom: 0; }
   .rules-body { padding: 12px 16px 32px; }
+  /* 窄視窗：卡縮一號才排得下一對頁（兩張 168 + 間距 = 342，比內文可用寬還寬）。 */
+  .rules-fig .fig-cards { --cw: 132px; }
+  /* 卡面圖改成上下排：左右並排時清單只剩不到 200px，每條說明都會折成三四行。 */
+  .rules-fig.fig-cardface { grid-template-columns: 1fr; justify-items: center; }
+  .rules-fig.fig-cardface .fig-cards { --cw: 164px; }
+  .rules-fig.fig-cardface .fig-parts { grid-row: auto; padding-left: 22px; }
 }
 
 /* 卡片詳情（右鍵） */

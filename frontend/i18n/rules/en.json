@@ -26,6 +26,12 @@
           "p": "Cards are called memories here. Two memories side by side make a page (見開き), and the page — not the single card — is what you actually play."
         },
         {
+          "figure": {
+            "kind": "spread",
+            "caption": "One page: 01-001L on the left, 01-002R on the right. They are played together, and their attack adds up."
+          }
+        },
+        {
           "p": "The two cards on a page must share a colour: red with red, blue with blue. Never red with blue."
         },
         {
@@ -58,6 +64,18 @@
       "id": "icons",
       "title": "The icons on a card",
       "blocks": [
+        {
+          "figure": {
+            "kind": "cardface",
+            "parts": [
+              "Artwork",
+              "Card name",
+              "Effect text",
+              "Card number and rarity"
+            ],
+            "caption": "A single card's attack is not printed on the field — what you see there is the page's total. For the individual numbers, right-click a card."
+          }
+        },
         {
           "p": "Values in effect text and on the info bars are shown as icons. Hovering an icon also shows its name."
         },
@@ -92,6 +110,20 @@
         },
         {
           "p": "If any step takes a side to 0 HP, the battle ends there and the remaining steps do not happen."
+        },
+        {
+          "figure": {
+            "kind": "screen",
+            "parts": [
+              "The field: the pages both sides played this round. The opponent's above, yours below.",
+              "The number inside the star is that page's total attack.",
+              "Your info bar: HP, heart, shield, and whether you go first. The opponent's is at the top of the screen.",
+              "The round you are on.",
+              "The {candidatesPerRound} pages you can pick from this round: click one, or press 1-{candidatesPerRound}.",
+              "The battle log: what actually happened this round. Click a card name to open its details."
+            ],
+            "caption": "The battle screen: the field and both info bars on the left, this round's candidates and the battle log on the right."
+          }
         }
       ]
     },

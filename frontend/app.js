@@ -1355,6 +1355,113 @@ function ruleIconsEl() {
   return box;
 }
 
+
+/* ---------- 規則說明裡的圖 ----------
+ *
+ * 分工：這裡決定「指向哪裡」，i18n/rules/<lang>.json 決定「叫什麼」。位置是版面不是文案，
+ * 翻譯檔裡放座標等於要翻譯的人去維護版面。
+ *
+ * 卡的圖不是另外畫的，是 cardEl() 畫的真卡——跟場上、候選區、牌組編輯器同一個函式、
+ * 同一份卡池資料。圖例由 StatIcons.KEYS 生成也是同一個理由：圖跟著實作走，
+ * 不會變成「以前長這樣」的考古資料。
+ *
+ * 對戰畫面沒有這個待遇，它是截圖（見 tools/make_rules_figures.py），會過期。
+ * 換來的是它就是玩家等一下會看到的那個畫面，不必自己把方框對應回去。 */
+
+/* 卡面標號掛在 cardEl 的這幾個部位上，順序就是說明文字的順序。
+ * 用選擇器而不是座標：cardEl 改了版面標號跟著走，改掉了結構這裡是落空而不是指錯地方。
+ *
+ * 插圖那一格是 null（＝掛在卡片本身）而不是 ".art"：卡圖是後到的，一到就把 .art 清空
+ * （見 artWithOverlay），掛在裡面的標號會跟著被清掉。.art 是卡片裡第一個在流中的元素，
+ * 卡片的左上角就是插圖的左上角，掛在外層結果一樣而且不會被洗掉。 */
+const RULE_CARD_PARTS = [null, ".banner", ".eff", ".meta"];
+
+// 示範用的那一對頁：第 1 彈第 1 頁，兩張都有效果文，左右成對正是「一頁」的意思。
+const RULE_SPREAD = ["01-001L", "01-002R"];
+// 卡面示範用 SET 卡：效果文短、兩行（做什麼／何時發動）都看得到，
+// 而且同時帶 SET 圖示、心之力圖示與綠色的 +1——正是這一節在講的東西。
+const RULE_FACE = "01-018R";
+
+/* 對戰畫面截圖上的標號位置（百分比，相對截圖本身）。
+ * 截圖由 tools/make_rules_figures.py 以固定的種子與回合數產生，三種語言拍的是同一場——
+ * 「換語言不改版面」是這個專案的不變式，所以一組座標三張圖通用。
+ * 改種子或回合數就要重新量這一組數字。 */
+const RULE_SCREEN_MARKS = [
+  [11.6, 27.5],   // 場上雙方開出的頁面（左緣空白處）
+  [26.5, 20.0],   // 星芒裡的合計攻擊力
+  [2.9, 82.5],    // 你的資訊列（放在資訊列上方的空白處：列上左起就是先攻/後攻徽章）
+  [9.5, 46.5],    // 回合數
+  [89.5, 25.0],   // 候選的三頁
+  [53.5, 85.0],   // 對戰紀錄
+];
+
+function ruleMark(n) {
+  const mark = document.createElement("span");
+  mark.className = "fig-mark";
+  mark.textContent = n;
+  // 標號是給眼睛的索引，內容在下面的編號清單裡；朗讀唸一串孤立的數字只是噪音。
+  mark.setAttribute("aria-hidden", "true");
+  return mark;
+}
+
+/* 編號清單：圖上的 n 對應這裡的第 n 條。沒有 parts 的圖（對頁）就不畫。 */
+function ruleFigPartsEl(parts) {
+  const ol = document.createElement("ol");
+  ol.className = "fig-parts";
+  for (const text of parts) {
+    const li = document.createElement("li");
+    li.textContent = fillRuleNumbers(text);
+    ol.appendChild(li);
+  }
+  return ol;
+}
+
+function ruleFigureEl(fig) {
+  const el = document.createElement("figure");
+  el.className = `rules-fig fig-${fig.kind}`;
+  const parts = fig.parts || [];
+
+  if (fig.kind === "spread") {
+    const row = document.createElement("div");
+    row.className = "fig-cards";
+    for (const number of RULE_SPREAD) row.appendChild(cardEl(CARDS[number] || null));
+    el.appendChild(row);
+  } else if (fig.kind === "cardface") {
+    const row = document.createElement("div");
+    row.className = "fig-cards";
+    const card = cardEl(CARDS[RULE_FACE] || null);
+    for (const [i, sel] of RULE_CARD_PARTS.entries()) {
+      (sel ? card.querySelector(sel) : card)?.appendChild(ruleMark(i + 1));
+    }
+    row.appendChild(card);
+    el.appendChild(row);
+  } else if (fig.kind === "screen") {
+    const shot = document.createElement("div");
+    shot.className = "fig-shot";
+    const img = document.createElement("img");
+    img.src = `/img/battle-${I18n.lang()}.webp`;
+    img.alt = fig.caption || "";
+    img.loading = "lazy";
+    shot.appendChild(img);
+    for (const [i, [x, y]] of RULE_SCREEN_MARKS.entries()) {
+      if (i >= parts.length) break;        // 說明少於標號時寧可不標，不要標一個沒有說明的號
+      const mark = ruleMark(i + 1);
+      mark.style.left = `${x}%`;
+      mark.style.top = `${y}%`;
+      shot.appendChild(mark);
+    }
+    el.appendChild(shot);
+  }
+
+  if (parts.length) el.appendChild(ruleFigPartsEl(parts));
+  if (fig.caption) {
+    const cap = document.createElement("figcaption");
+    cap.textContent = fillRuleNumbers(fig.caption);
+    el.appendChild(cap);
+  }
+  return el;
+}
+
 function buildRules(doc) {
   $("rules-title").textContent = doc.title;
   const toc = $("rules-toc"), body = $("rules-body");
@@ -1390,6 +1497,8 @@ function buildRules(doc) {
         el.appendChild(ol);
       } else if (block.icons) {
         el.appendChild(ruleIconsEl());
+      } else if (block.figure) {
+        el.appendChild(ruleFigureEl(block.figure));
       }
     }
     body.appendChild(el);
