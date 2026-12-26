@@ -50,6 +50,8 @@ def _texts(doc) -> list[str]:
                 out.append(block["p"])
             elif "ol" in block:
                 out.extend(block["ol"])
+            elif "callout" in block:
+                out.extend(block["callout"])
             elif "figure" in block:
                 fig = block["figure"]
                 if fig.get("caption"):
@@ -97,7 +99,8 @@ def test_only_the_known_block_kinds_are_used(lang: str):
     """區塊種類刻意少：每多一種就多一種三語之間可能對不齊的東西。"""
     for sec in DOCS[lang]["sections"]:
         for block in sec["blocks"]:
-            assert set(block) <= {"p", "ol", "icons", "figure"}, f"{lang}/{sec['id']}：{set(block)}"
+            assert set(block) <= {"p", "ol", "icons", "figure", "callout"}, (
+                f"{lang}/{sec['id']}：{set(block)}")
             if "figure" in block:
                 assert block["figure"].get("kind") in FIGURE_KINDS, block["figure"]
 
@@ -149,14 +152,29 @@ def test_the_engine_numbers_are_not_typed_into_the_prose(lang: str):
 
 @pytest.mark.parametrize("lang", LANGS)
 def test_the_invented_numbers_are_declared_as_invented(lang: str):
-    """自訂數值 SHALL 明白標示為本專案自訂（`rules-reference`）。"""
+    """自訂數值 SHALL 明白標示為本專案自訂，且 SHALL 標示得與其餘說明不同（`rules-reference`）。
+
+    這句話只說一次，就說在玩家會去查那些數字的地方。原本開始畫面也印一份，但那裡是
+    「選牌組、開始對戰」的地方：一句免責擠在操作中間，既擋路又沒人讀，而且同一件事
+    兩處各寫一份，遲早會變成兩種說法。
+    """
     house = next(s for s in DOCS[lang]["sections"] if s["id"] == "house")
-    text = " ".join(b.get("p", "") for b in house["blocks"])
-    catalogue = json.loads((ROOT / f"frontend/i18n/{lang}.json").read_text("utf-8"))
-    # 與開始畫面那句同一個說法：同一件事在兩處用兩種講法，讀的人會以為是兩件事
+    callouts = [b["callout"] for b in house["blocks"] if "callout" in b]
+    assert len(callouts) == 1, f"{lang} 的自訂數值章節該有且只有一塊框起來的聲明"
+    text = " ".join(callouts[0])
     mark = {"zh-TW": "本專案自訂", "ja": "独自数値", "en": "this project's own"}[lang]
-    assert mark in text, f"{lang} 的自訂數值章節沒有聲明那是自訂的"
-    assert mark in catalogue["start"]["houseRules"], f"{lang} 的開始畫面用了另一種說法"
+    assert mark in text, f"{lang} 的聲明沒說那是自訂的"
+    # 徵集：這些數字是編的，所以真的數值永遠歡迎有人補上
+    want = {"zh-TW": "歡迎提供", "ja": "お知らせください", "en": "welcome"}[lang]
+    assert want in text, f"{lang} 的聲明沒說歡迎提供資訊"
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_home_screen_no_longer_repeats_the_declaration(lang: str):
+    """自訂數值的聲明 SHALL NOT 同時留在開始畫面（`rules-reference`）。"""
+    catalogue = json.loads((ROOT / f"frontend/i18n/{lang}.json").read_text("utf-8"))
+    assert "houseRules" not in catalogue["start"], (
+        f"{lang} 的開始畫面還留著一份——同一件事兩處各寫一份，遲早變成兩種說法")
 
 
 # ---------------------------------------------------------------- 畫面

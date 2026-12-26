@@ -24,7 +24,6 @@
     "editAsBase": "Edit a copy of this",
     "newDeck": "New deck",
     "noArt": "(Card art not installed — cards shown as text)",
-    "houseRules": "The critical rate, critical multiplier and evasion rate are this project's own numbers, not the original game's — it shut down, and the real values cannot be looked up.",
     "cannotVerify": "Cannot verify this deck (no connection to the server)",
     "deckNotPlayable": "This deck is not ready to play: {why}",
     "editThisDeck": "Edit this deck"

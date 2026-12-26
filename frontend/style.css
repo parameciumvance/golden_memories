@@ -487,6 +487,16 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   color: var(--ink); background: #241a10; border-radius: 8px; padding: 6px 12px; }
 .rules-loading { color: #8a7a55; font-size: 14px; padding: 8px 0; }
 
+/* 框起來的提醒。整篇只有一處用它——自訂數值那段——所以它一出現就代表「這段跟其他段不同」；
+   到處都在強調就等於沒有強調。 */
+.rules-callout {
+  margin: 2px 0 14px; padding: 12px 16px; border-radius: 8px;
+  background: #2a2014; border-left: 3px solid var(--gold);
+}
+.rules-callout p { margin: 0; font-size: 14px; line-height: 1.75; color: var(--gold2); }
+.rules-callout p:first-child { color: var(--gold); font-weight: 700; }
+.rules-callout p + p { margin-top: 8px; }
+
 /* 規則說明裡的圖。卡是 cardEl() 畫的真卡，所以這裡只給尺寸（--cw）與標號，不重畫卡面。 */
 .rules-fig { margin: 2px 0 18px; }
 .rules-fig .fig-cards { display: flex; gap: 6px; justify-content: center; --cw: 168px; }

@@ -73,7 +73,6 @@ async function loadMeta() {
   fillDeckSelects();
   HAS_ART = !!META.assets_installed;
   $("start-hint").textContent = HAS_ART ? "" : I18n.t("start.noArt");
-  $("house-rules").textContent = META.house_rules?.invented ? I18n.t("start.houseRules") : "";
 }
 
 /* 介面文本目錄。可用語言由伺服器回報（localization〈可用語言由伺服器回報〉），
@@ -138,7 +137,6 @@ function switchLang(code) {
   applyStaticText();
   renderLangPick();
   $("start-hint").textContent = HAS_ART ? "" : I18n.t("start.noArt");
-  $("house-rules").textContent = META.house_rules?.invented ? I18n.t("start.houseRules") : "";
   fillDeckSelects();
   renderLog();
   if (!$("decks").classList.contains("hidden")) renderDeckList();
@@ -1395,6 +1393,21 @@ const RULE_SCREEN_MARKS = [
   [53.5, 85.0],   // 對戰紀錄
 ];
 
+/* 整段框起來、上色的那一塊。只給真的需要讀者停一下的事用——
+ * 目前就一處：会心／回避那組數字是本專案編的，不是原作數值。
+ * 這句話原本在開始畫面，但那裡是「選牌組、開始對戰」的地方，一句免責擠在操作中間
+ * 既擋路又沒人讀；搬到它真正被需要的地方（規則說明講那些數字的那一章），再框起來。 */
+function ruleCalloutEl(lines) {
+  const box = document.createElement("aside");
+  box.className = "rules-callout";
+  for (const line of lines) {
+    const para = document.createElement("p");
+    para.textContent = fillRuleNumbers(line);
+    box.appendChild(para);
+  }
+  return box;
+}
+
 function ruleMark(n) {
   const mark = document.createElement("span");
   mark.className = "fig-mark";
@@ -1499,6 +1512,8 @@ function buildRules(doc) {
         el.appendChild(ruleIconsEl());
       } else if (block.figure) {
         el.appendChild(ruleFigureEl(block.figure));
+      } else if (block.callout) {
+        el.appendChild(ruleCalloutEl(block.callout));
       }
     }
     body.appendChild(el);

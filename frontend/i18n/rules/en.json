@@ -234,7 +234,10 @@
       "title": "Numbers this project invented",
       "blocks": [
         {
-          "p": "The critical rate, critical multiplier and evasion rate are this project's own numbers, not the original's — the original game has shut down and the real values cannot be checked."
+          "callout": [
+            "The critical rate, critical multiplier and evasion rate are this project's own numbers, not the original's — the original game has shut down and the real values cannot be checked.",
+            "If you have the original game's real values, or screenshots, tutorial images or records that evidence them, they would be very welcome."
+          ]
         },
         {
           "p": "An attack first checks whether the defender evades; only if it does not is the attacker's critical checked. An evaded attack deals no damage and never counts as a critical."
