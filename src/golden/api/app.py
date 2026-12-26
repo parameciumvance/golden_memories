@@ -308,12 +308,33 @@ def api_pick(match_id: str, body: Pick):
 
 # ---- 靜態資源（API 路由已於上方註冊，優先；mount 置於最後） ----
 
+# 靜態檔一律附帶的快取指示。`no-cache` 不是「不要快取」——瀏覽器照存，只是每次用之前
+# 都要回來問一聲，拿 etag 換一個 304，省掉的是檔案本身而不是那趟往返。
+#
+# 不附這個標頭的後果不是「不快取」，是瀏覽器自己猜一個期限。改完 i18n 目錄重新整理，
+# 首頁印出 ⟦start.rules⟧：HTML 是新的、app.js 是新的、zh-TW.json 是上一版，
+# 於是 t() 找不到那個鍵，照設計印出鍵名。看起來像程式壞了，其實是三個檔不同版。
+#
+# 這裡的每一個檔都會改——文案、樣式、卡圖就地對齊過一次——而且都是開發者改完就想看到。
+# 省那趟往返換來的是「我改了但畫面沒變」，這個專案裡沒有一個檔值得這筆交換。
+CACHE_CONTROL = "no-cache"
+
+
+class RevalidatingStatic(StaticFiles):
+    """StaticFiles，但每個回應都帶上 `CACHE_CONTROL`。"""
+
+    def file_response(self, *args, **kwargs):   # type: ignore[override]
+        response = super().file_response(*args, **kwargs)
+        response.headers.setdefault("cache-control", CACHE_CONTROL)
+        return response
+
+
 @app.get("/assets/cards/{name}")
 def card_asset(name: str):
     path = resolve_assets().dir / "cards" / name
     if not path.is_file():
         raise HTTPException(status_code=404, detail=issue("card_art_missing", name=name).as_dict())
-    return FileResponse(path)
+    return FileResponse(path, headers={"cache-control": CACHE_CONTROL})
 
 
-app.mount("/", StaticFiles(directory=str(FRONTEND), html=True), name="frontend")
+app.mount("/", RevalidatingStatic(directory=str(FRONTEND), html=True), name="frontend")

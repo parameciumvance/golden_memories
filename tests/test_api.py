@@ -259,3 +259,42 @@ def test_an_unknown_character_id_is_rejected_as_illegal_not_as_a_crash():
     r2 = client.post("/api/new", json={"deck": "gash", "opponent_deck": "brago",
                                        "deck_spec": spec})
     assert r2.status_code == 400
+
+
+def test_static_files_are_served_with_a_revalidation_instruction():
+    """靜態檔 SHALL 指示瀏覽器每次使用前重新驗證。
+
+    沒有 `Cache-Control` 不等於不快取——瀏覽器會自己猜一個期限。改完 i18n 目錄重新整理，
+    首頁印出 ⟦start.rules⟧ 就是這麼來的：HTML 與 app.js 是新的，目錄是上一版，
+    `t()` 找不到鍵，照設計印出鍵名。看起來像程式壞了，其實是三個檔不同版。
+
+    `no-cache` 要的是那趟往返，不是不要快取：帶著 etag 回來會換到 304，檔案本身不重傳。
+    """
+    paths = ["/", "/index.html", "/app.js", "/style.css", "/badge.svg",
+             "/i18n/zh-TW.json", "/i18n/rules/zh-TW.json", "/fonts/oswald-title.woff2"]
+    for path in paths:
+        r = client.get(path)
+        assert r.status_code == 200, path
+        assert r.headers.get("cache-control") == "no-cache", path
+        assert r.headers.get("etag"), f"{path} 沒有 etag，重新驗證就只能重傳整個檔"
+
+    fresh = client.get("/i18n/zh-TW.json")
+    again = client.get("/i18n/zh-TW.json", headers={"if-none-match": fresh.headers["etag"]})
+    assert again.status_code == 304, "沒換到 304 的話，每次重新整理都在重傳整份目錄"
+
+
+def test_card_art_carries_the_same_revalidation_instruction():
+    """卡圖走的是自己的路由，不是 mount，所以會漏掉 StaticFiles 的標頭。
+
+    卡圖不是不變的：原檔就地對齊過一次，而對齊後看到的若是舊圖，就白對了。
+    """
+    from golden.paths import resolve_assets
+
+    art = resolve_assets().dir / "cards"
+    names = sorted(p.name for p in art.glob("*.*")) if art.is_dir() else []
+    if not names:
+        import pytest
+        pytest.skip("卡圖未安裝")
+    r = client.get(f"/assets/cards/{names[0]}")
+    assert r.status_code == 200
+    assert r.headers.get("cache-control") == "no-cache"
