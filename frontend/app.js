@@ -252,6 +252,37 @@ function fillDeckSelects() {
   if (!$("your-deck").value) $("your-deck").selectedIndex = 0;
   syncEditBtn();
   syncStartBtn();
+  syncDeckFaces();
+}
+
+/* 開始畫面的牌組頭像。選牌組其實是在選角色——角色決定基本 HP 與兩個能力——而牌組名
+ * 括號裡那個角色名在說同一件事，只是要讀。臉不用讀，掃一眼就知道換到誰了。
+ *
+ * 用的是對戰中那兩個頭像的同一份資料與同一個裁切（avatarStyle）：頭像沒有獨立素材，
+ * 是專用卡卡面角落星框裡的那張臉。這裡不給點擊——能力在下拉的 title 裡，
+ * 而開始畫面上多一個會跳出浮層的東西只會擋住它自己要做的事。 */
+function deckCharacter(value) {
+  if (!value) return null;
+  if (value.startsWith("custom:")) {
+    const spec = customDecks()[value.slice(7)];
+    return spec ? charOf(spec.character) : null;
+  }
+  return META.decks.find((d) => d.id === value)?.character || null;
+}
+
+function syncDeckFaces() {
+  for (const [sel, box] of [["your-deck", "your-faces"], ["ai-deck", "ai-faces"]]) {
+    const ch = deckCharacter($(sel).value);
+    const slots = ch ? [[ch.avatar, tx(ch.name, ch.name_ja)],
+                        [ch.partner_avatar, tx(ch.partner, ch.partner_ja)]] : [];
+    $(box).innerHTML = slots.map(([av, nm]) => {
+      if (!nm) return "";
+      const art = HAS_ART && av ? avatarStyle(av) : "";
+      return `<span class="avatar${art ? "" : " noart"}" style="${art}"
+        role="img" title="${esc(nm)}" aria-label="${esc(nm)}"
+        ><span class="initial">${esc(nm.slice(0, 1))}</span></span>`;
+    }).join("");
+  }
 }
 
 /* 編輯鈕一直都能按：選預設牌組時是「以它為底複製一份來改」（預設牌組本身不動），
@@ -2472,7 +2503,8 @@ $("edit-btn").onclick = () => {
   if (v.startsWith("custom:")) { openBuilder(customDecks()[v.slice(7)], "start"); return; }
   copyPreset(v);     // 選的是預設牌組 → 以它為底複製一份來改（預設牌組本身不動）
 };
-$("your-deck").onchange = () => { syncEditBtn(); syncStartBtn(); };
+$("your-deck").onchange = () => { syncEditBtn(); syncStartBtn(); syncDeckFaces(); };
+$("ai-deck").onchange = syncDeckFaces;
 
 // 牌組管理
 $("decks-btn").onclick = openDeckList;

@@ -37,11 +37,19 @@
     <h1 class="wordmark large" role="img" data-t-aria="start.title"><img class="wm-badge" src="/badge.svg" alt="" /><span class="wm-text"><span class="wm-gash">GASH</span><span class="wm-sub">GOLDEN MEMORIES</span><span class="wm-sub">REVIVE</span></span></h1>
     <p class="sub" data-t="start.lead"></p>
     <div class="deckpick">
+      <!-- 頭像在下拉旁邊：選牌組其實是在選角色（角色決定 HP 與兩個能力），
+           而名字要讀，臉不用。內容由 syncDeckFaces() 維護。 -->
       <label><span data-t="start.yourDeck"></span>
-        <select id="your-deck"></select>
+        <span class="deckface">
+          <span class="avatars" id="your-faces"></span>
+          <select id="your-deck"></select>
+        </span>
       </label>
       <label><span data-t="start.aiDeck"></span>
-        <select id="ai-deck"></select>
+        <span class="deckface">
+          <span class="avatars" id="ai-faces"></span>
+          <select id="ai-deck"></select>
+        </span>
       </label>
     </div>
     <!-- 選中那副牌組的合法性。單行、過長以 … 截斷（完整理由放 title），高度才不會隨理由長短跳動。 -->

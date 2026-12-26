@@ -110,7 +110,13 @@ body {
    日文 442、英文 460 就擠不下 884px 的容器，兩個下拉折成上下兩列、開始畫面高 80px。
    釘一個上限讓三種語言都並排（420×2＋20 ＝ 860 ≤ 884）；選項被截斷不要緊，
    拉開下拉就看得到全文，而牌組名的前半（角色）本來就是辨識用的那一半。 */
-.deckpick select { max-width: 420px; text-overflow: ellipsis; }
+/* 頭像佔掉 80px，下拉的上限要跟著讓：74（兩個頭像）＋8（間距）＋340 ＝ 422，
+   兩欄加中間的 20 是 864，仍在 884 之內，三種語言都還並排得下。 */
+.deckpick select { max-width: 340px; text-overflow: ellipsis; }
+.deckface { display: flex; align-items: center; gap: 8px; }
+/* 這裡的頭像不是按鈕：不放大、不換游標，只是認人用的。 */
+.deckface .avatar { cursor: default; }
+.deckface .avatar:hover { border-color: #4a3a1a; transform: none; }
 select {
   background: var(--panel); color: var(--ink); border: 1px solid var(--gold2);
   padding: 8px 10px; border-radius: 8px; min-width: 180px; font-size: 15px;
