@@ -1,0 +1,37 @@
+{
+  "title": "Tutorial",
+  "next": "Next",
+  "end": "End tutorial",
+  "replay": "Play again",
+  "backHome": "Back to start",
+  "done": "Tutorial complete",
+  "pickThis": "Pick this one",
+  "lockedPick": "The first {guidedRounds} rounds follow the coach's pick",
+  "notes": {
+    "crit": "That was a critical hit — the damage was multiplied. The critical rate and multiplier are this project's own numbers, not the original game's; the rules reference has a chapter on it.",
+    "evaded": "That attack was dodged, so the damage was zero. The dodge rate is likewise this project's own number, and the rules reference explains it."
+  },
+  "beats": {
+    "r1-welcome": "This is a real match, not a demo — the engine resolves it as usual, and you can genuinely lose. For the first {guidedRounds} rounds I'll tell you which page to play. After that it's yours.",
+    "r1-board": "The top row is the NPC, the bottom one is you. HP stands at {youHp} and {oppHp}. That radiant heart beside it is heart power, now at {youHeart} — the threshold many effects need, and it rises by {heartPerRound} at the start of every round.",
+    "r1-round": "This is the round counter. A match runs at most {maxRounds} rounds; if nobody falls, whoever has more HP wins. You go first this round — the order alternates every round, and round one is decided at random.",
+    "r1-pick": "Play this one. Its total attack of {total} comes from: {a} plus {b} for the two cards (those printed values already include the golden bonus of +{golden}), plus {consec} because the card numbers run consecutively, for a subtotal of {subtotal}. Then the opposing mamodo's ability docked every page of yours by {cut} before the match even began — hence {total}.",
+    "r1-reveal": "Both sides open at once. You at {youAtk}, the NPC at {oppAtk}. The total sits right on the seam between the two cards.",
+    "r1-set": "The card on the right is a SET. It has not fired — it is only registered into that slot, and it resolves at the END of whichever round meets its condition. What it is waiting for is a Thunder page, and you didn't play one, so it keeps waiting.",
+    "r1-cut": "The NPC's effect dragged your total down to {youAtk}. Within a round every effect resolves before any attack, so whatever gets shaved off never gets thrown.",
+    "r1-direct": "Direct damage of {dmg}. This is not an attack — a shield stops attack damage, but not this. Your HP is now {youHp}.",
+    "r1-your-attack": "Your attack landed for only {dmg} — the number you were cut down to a moment ago.",
+    "r1-opp-attack": "The NPC hits you for {dmg}, leaving {youHp}. End of round one. Losing the opening exchange is not losing the match — you just buried two things.",
+    "r2-order": "Round two. The order alternates every round, so the NPC goes first this time.",
+    "r2-pick": "Play this Zakeruga. It is a Thunder page — remember the SET you registered last round? A Thunder page is exactly what it was waiting for. On top of that, the left card from round one buried a Thunder attack bonus for the next round, and that lands here too. The candidate shows its current value; it will open higher.",
+    "r2-reveal": "{youAtk}. Higher than the candidate showed, and the difference is what you buried in round one — effects carry across rounds, so choose a page with the next round in mind.",
+    "r2-skip": "The NPC's effect was skipped. The bracketed clause at the front of an effect is its condition; fail it and the whole line does nothing.",
+    "r2-set-fired": "The SET fired. You played a Thunder page, the condition held, and it resolved at the END of the round — heart power is now {youHeart}. That is the delay SET is about: nothing happens when you place it, only once the condition comes due.",
+    "r3-heart": "Round three, heart power at {youHeart} — the {heartPerRound} every round gives you, plus what the SET just paid out. The higher it climbs, the more effects you can open.",
+    "r3-pick": "Play this one. It spends your heart power and costs you HP as well — effects do not only point at the opponent. What you buy is an attack bonus next round. Cards that charge now and pay later are worth exactly as much as the rounds you have left.",
+    "r3-cost": "Heart power drops to {youHeart}. It can be a threshold, and it can be a price.",
+    "r3-self": "That {dmg} is damage you dealt to yourself. When a card says direct damage to yourself, it means it.",
+    "r3-end": "End of round three, {youHp} against {oppHp}.",
+    "handoff": "That's the end of the coaching. You are behind — but an attack bonus is buried for next round, and there is something heavy sitting in your hand. The rest is yours; I'll only speak up where it matters."
+  }
+}

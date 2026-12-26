@@ -1,0 +1,53 @@
+{
+  "_note": "教學對局的腳本。牌組、種子與指定出牌三者不可分——換了牌組，指定出牌就沒有意義——所以放同一份檔，不拆到伺服器與前端兩邊。文本不在這裡，在 frontend/i18n/tutorial/<lang>.json，以 beat 的 id 為鍵。",
+  "deck": "gash",
+  "opponentDeck": "brago",
+  "seed": 3,
+  "guidedRounds": 3,
+  "guidedPicks": { "1": 0, "2": 3, "3": 1 },
+  "_beats": "每個 beat 綁一個錨點，不綁序號。on=pick 在該回合等待選牌時顯示（取值路徑走快照）；on=event 在演出對上該事件時顯示（取值路徑走事件）。at 指向畫面上要標示的區域。",
+  "beats": [
+    { "id": "r1-welcome", "round": 1, "on": "pick", "at": null },
+    { "id": "r1-board", "round": 1, "on": "pick", "at": "bars",
+      "values": { "youHp": "you.hp", "oppHp": "opponent.hp", "youHeart": "you.heart" } },
+    { "id": "r1-round", "round": 1, "on": "pick", "at": "roundinfo" },
+    { "id": "r1-pick", "round": 1, "on": "pick", "at": "pick", "derive": "atkBreakdown" },
+
+    { "id": "r1-reveal", "round": 1, "on": "event", "kind": "reveal", "at": "atk-both",
+      "values": { "youAtk": "atks.0", "oppAtk": "atks.1" } },
+    { "id": "r1-set", "round": 1, "on": "event", "kind": "set_registered", "source": "01-018R",
+      "at": "you-set" },
+    { "id": "r1-cut", "round": 1, "on": "event", "kind": "effect_applied", "actor": 1,
+      "source": "01-027L", "at": "atk-you", "values": { "youAtk": "atks.0" } },
+    { "id": "r1-direct", "round": 1, "on": "event", "kind": "direct_damage", "target": 0,
+      "at": "you-bar", "values": { "dmg": "value", "youHp": "hp" } },
+    { "id": "r1-your-attack", "round": 1, "on": "event", "kind": "attack", "attacker": 0,
+      "at": "opp-bar", "values": { "dmg": "damage" } },
+    { "id": "r1-opp-attack", "round": 1, "on": "event", "kind": "attack", "attacker": 1,
+      "at": "you-bar", "values": { "dmg": "damage", "youHp": "hp" } },
+
+    { "id": "r2-order", "round": 2, "on": "pick", "at": "roundinfo" },
+    { "id": "r2-pick", "round": 2, "on": "pick", "at": "pick" },
+
+    { "id": "r2-reveal", "round": 2, "on": "event", "kind": "reveal", "at": "atk-you",
+      "values": { "youAtk": "atks.0" } },
+    { "id": "r2-skip", "round": 2, "on": "event", "kind": "effect_skipped", "actor": 1,
+      "at": "opp-page" },
+    { "id": "r2-set-fired", "round": 2, "on": "event", "kind": "set_fired", "actor": 0,
+      "at": "you-set", "values": { "youHeart": "hearts.0" } },
+
+    { "id": "r3-heart", "round": 3, "on": "pick", "at": "you-heart",
+      "values": { "youHeart": "you.heart" } },
+    { "id": "r3-pick", "round": 3, "on": "pick", "at": "pick" },
+
+    { "id": "r3-cost", "round": 3, "on": "event", "kind": "effect_applied", "actor": 0,
+      "source": "01-157L", "at": "you-heart", "values": { "youHeart": "hearts.0" } },
+    { "id": "r3-self", "round": 3, "on": "event", "kind": "direct_damage", "target": 0,
+      "at": "you-bar", "values": { "dmg": "value" } },
+    { "id": "r3-end", "round": 3, "on": "event", "kind": "attack", "attacker": 1, "at": "bars",
+      "values": { "youHp": "hps.0", "oppHp": "hps.1" } },
+
+    { "_": "引導結束的交棒。note=true：不擋操作、不必按下一步——第四回合起就不該再\n           要求玩家按步前進（tutorial-match〈引導期間指定出牌，其後放手〉）。",
+      "id": "handoff", "round": 4, "on": "pick", "note": true, "at": null }
+  ]
+}

@@ -154,6 +154,14 @@ function switchLang(code) {
                                              state.snapshot?.max_rounds ?? 10);
   }
   if (state.snapshot && !state.playing) applySnapshot(state.snapshot);
+  // 教學不因切語言而中斷：對局狀態不動，停在同一則，換一種語言重講
+  if (inTutorial()) {
+    loadTutorialData(code).then(() => {
+      tutRender();
+      if (state.snapshot && !state.playing) renderHand(state.snapshot);
+      if (!$("result").classList.contains("hidden") && state.snapshot) showResult(state.snapshot);
+    }).catch(() => {});
+  }
 }
 
 /* 把 index.html 裡標了鍵的靜態文字填上當前語言。
@@ -888,7 +896,24 @@ function renderHand(snap) {
     atk.appendChild(atkBurst(p ? p.atk : 0));
     c.appendChild(atk);
     c.appendChild(pageInner(p, { mini: true }));
-    const go = () => pick(cand.index, p, c);
+    // 引導期間只有被指定的那一組可選（battle-ui〈玩家操作選牌〉的教學例外）。
+    // 其餘不是拿掉而是暗下來並說明理由——選項無故失效比沒有選項更難理解。
+    const want = tutPickFor(snap.round);
+    if (want !== undefined && snap.awaiting_you) {
+      if (cand.index === want) {
+        c.classList.add("tut-pick");
+        c.title = tutT().pickThis || "";
+      } else {
+        c.classList.add("tut-locked");
+        c.tabIndex = -1;
+        c.setAttribute("aria-disabled", "true");
+        c.title = tutFill(tutT().lockedPick || "", null, null);
+      }
+    }
+    const go = () => {
+      if (tutBlocking() || c.classList.contains("tut-locked")) return;
+      pick(cand.index, p, c);
+    };
     c.onclick = go;
     c.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
     row.appendChild(c);
@@ -1246,10 +1271,18 @@ function flashCard(actor, number) {
 }
 
 async function playEvents(events) {
+  const mid = state.matchId;
   state.playing = true;
   state.skip = false;
   $("skip-btn").classList.remove("invisible");
-  for (const ev of events) await step(ev);
+  for (const ev of events) {
+    // 期間離開了對局（教學中按了字標並確認）：剩下的演出不該再作用在別的盤面上
+    if (state.matchId !== mid) break;
+    await step(ev);
+    if (state.matchId !== mid) break;
+    // 跳過跳的是演出，不是講解——按跳過的意思是「動畫我看過了」，不是「別跟我說話」
+    await tutEventBeats(ev);
+  }
   hideToast();
   $("skip-btn").classList.add("invisible");
   state.playing = false;
@@ -1273,6 +1306,7 @@ async function pick(pageIndex, page, pickedEl) {
     });
     await playEvents(data.events);
     applySnapshot(data.snapshot);
+    if (inTutorial()) await tutPickBeats(data.snapshot);
   } catch (e) {
     logLine(errText(e), "dmg");
     if (state.snapshot) renderHand(state.snapshot);
@@ -1599,6 +1633,15 @@ function showResult(snap) {
   $("result-sub").textContent = I18n.t("result.score", {
     you: snap.you.hp, opp: snap.opponent.hp, round: snap.round,
   });
+  // 教學結束時換成自己的兩顆：「再來一局」會照開始畫面選的牌組重開，那不是教學
+  const tutorial = inTutorial();
+  $("again-btn").classList.toggle("hidden", tutorial);
+  $("tut-again").classList.toggle("hidden", !tutorial);
+  $("tut-home").classList.toggle("hidden", !tutorial);
+  if (tutorial) {
+    $("tut-again").textContent = tutT().replay || "";
+    $("tut-home").textContent = tutT().backHome || "";
+  }
   $("result").classList.remove("hidden");
 }
 
@@ -2454,9 +2497,241 @@ async function copyDeck(value, open, from) {
   }
 }
 
+// ---------- 教學對局 ----------
+/* 教學是疊在一場真對局上的一層：牌組、種子與指定出牌在 /tutorial/script.json，
+ * 講解文本在 /i18n/tutorial/<lang>.json，規則權威仍然只有引擎（design 決策 1）。
+ *
+ * 每一則講解綁一個事件，不綁「第 N 則」。事件串的長度會隨卡片資料改動，綁序號的
+ * 腳本會在某天安靜地把「這就是 SET 登錄」指到一次直接傷害上；綁事件的那天會對不上，
+ * 而對不上是測得出來的（tests/test_tutorial_match.py）。
+ *
+ * 文本裡一個數字都沒有：值一律從錨點事件取。唯一自己算的是 R1 那句拆解，算完要跟
+ * 伺服器給的合計對上（tutBreakdown）。 */
+
+const TUT_ANCHOR_KEYS = ["kind", "source", "actor", "target", "attacker"];
+
+//: beat 的 at → 要標示的元素 id。"pick" 另外處理（它指的是當下那張候選卡）。
+const TUT_SPOTS = {
+  "bars": ["opp-bar", "you-bar"],
+  "you-bar": ["you-bar"],
+  "opp-bar": ["opp-bar"],
+  "you-heart": ["heart-you"],
+  "you-set": ["set-you"],
+  "roundinfo": ["roundinfo"],
+  "hand": ["hand"],
+  "atk-you": ["atk-you"],
+  "atk-opp": ["atk-opp"],
+  "atk-both": ["atk-you", "atk-opp"],
+  "you-page": ["you-page"],
+  "opp-page": ["opp-page"],
+};
+
+let TUT = null;         // 腳本本身。不隨語言變，載一次就夠
+const tutText = {};     // 語言 → 講解文本
+let tut = null;         // 進行中的教學；不在教學中時是 null
+
+const inTutorial = () => tut !== null;
+const tutT = () => tutText[I18n.lang()] || {};
+/* 這一回合該出哪一組；引導已結束或不在教學中時是 undefined */
+const tutPickFor = (round) =>
+  (inTutorial() ? TUT.guidedPicks[String(round)] : undefined);
+/* 講解正等著玩家按「下一步」：這期間選牌的入口一律不受理，否則一按數字鍵就把
+   briefing 跳過去了，而那正是這一回合要教的東西。 */
+const tutBlocking = () => inTutorial() && !!tut.current;
+
+async function loadTutorialData(lang) {
+  if (!TUT) TUT = await api("/tutorial/script.json");
+  if (!tutText[lang]) tutText[lang] = await api(`/i18n/tutorial/${lang}.json`);
+}
+
+function tutMatches(beat, ev) {
+  if (beat.on !== "event" || beat.round !== ev.round) return false;
+  return TUT_ANCHOR_KEYS.every((k) => !(k in beat) || beat[k] === ev[k]);
+}
+
+/* 走一條點分隔的取值路徑；純數字的段落當陣列索引（"atks.0"）。 */
+function tutDig(obj, path) {
+  return path.split(".").reduce(
+    (cur, part) => (cur == null ? cur : cur[/^\d+$/.test(part) ? Number(part) : part]), obj);
+}
+
+/* R1 那句「這個合計是怎麼來的」。拆解項不在事件裡，所以在這裡算。
+ * 注意卡面的 atk 已經含了金色化，原始值沒有送出來——所以講的是「已含 +1」，
+ * 不是「3＋5 再各加 1」。最後那一刀是對手魔物能力在開打前扣的（如布拉葛的
+ * 「異なる強さ」），以差額呈現：合計是伺服器算的，這裡只負責把它拆開給人看。 */
+function tutBreakdown(cand) {
+  const nums = META.rule_numbers || {};
+  const p = cand.page;
+  const consec = p.consecutive ? (nums.consecutiveBonus || 0) : 0;
+  const subtotal = p.left.atk + p.right.atk + consec;
+  return { a: p.left.atk, b: p.right.atk, golden: nums.goldenAtkBonus || 0,
+           consec, subtotal, cut: subtotal - p.atk, total: p.atk };
+}
+
+function tutFill(text, beat, src) {
+  const vals = { ...(META.rule_numbers || {}), guidedRounds: TUT.guidedRounds };
+  const base = beat && beat.on === "event" ? src : src && src.snap;
+  for (const [name, path] of Object.entries((beat && beat.values) || {})) {
+    vals[name] = tutDig(base, path);
+  }
+  if (beat && beat.derive === "atkBreakdown" && src.cand) Object.assign(vals, tutBreakdown(src.cand));
+  return String(text).replace(/\{(\w+)\}/g, (whole, name) => {
+    if (Object.prototype.hasOwnProperty.call(vals, name)) return String(vals[name]);
+    // i18n-exempt: 主控台訊息，玩家看不到
+    console.error(`[tutorial] 講解用了沒有值的佔位符 {${name}}`);
+    return whole;
+  });
+}
+
+function tutSpotEls(at) {
+  if (at === "pick") {
+    const el = $("hand").querySelector(".cand.tut-pick");
+    return el ? [el] : [];
+  }
+  return (TUT_SPOTS[at] || []).map((id) => $(id)).filter(Boolean);
+}
+
+function tutClearSpot() {
+  for (const el of document.querySelectorAll(".coach-spot")) el.classList.remove("coach-spot");
+}
+
+const rectOverlap = (a, b) => (
+  Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+  Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+);
+
+/* 浮層不能蓋住它正在指的東西。三個落點各量一次重疊面積，取不重疊的；都重疊就取最少的。 */
+function tutPlace(at) {
+  const box = $("coach");
+  const targets = tutSpotEls(at).map((el) => el.getBoundingClientRect());
+  // 沒有指涉對象的那一則是開場白，擺中間：此時場上還是空的，而擺下面會蓋住自己的資訊列
+  if (!targets.length) { box.dataset.zone = "middle"; return; }
+  let best = "bottom", least = Infinity;
+  for (const zone of ["bottom", "top", "middle"]) {
+    box.dataset.zone = zone;
+    const r = box.getBoundingClientRect();
+    const overlap = targets.reduce((sum, t) => sum + rectOverlap(r, t), 0);
+    if (overlap < least) { least = overlap; best = zone; }
+    if (overlap === 0) break;
+  }
+  box.dataset.zone = best;
+}
+
+/* 顯示一則講解，等玩家按下一步。回傳的 Promise 在那之前不 resolve——
+   演出因此停住，而「跳過」跳的是演出，不是這裡（design 決策 6）。 */
+function tutShow(beat, src) {
+  return new Promise((resolve) => {
+    tut.current = { beat, src };          // 切語言要能原地重畫同一則
+    tutRender();
+    tut.resolve = () => {
+      if (tut) { tut.resolve = null; tut.current = null; }
+      tutClearSpot();
+      $("coach").classList.add("hidden");
+      resolve();
+    };
+  });
+}
+
+function tutRender() {
+  if (!inTutorial() || !tut.current) return;
+  const { beat, src } = tut.current;
+  const text = (tutT().beats || {})[beat.id];
+  $("coach-text").textContent = text ? tutFill(text, beat, src) : `\u27e6${beat.id}\u27e7`;
+  $("coach-next").textContent = tutT().next || "";
+  $("coach-end").textContent = tutT().end || "";
+  $("coach").classList.remove("hidden");
+  tutClearSpot();
+  for (const el of tutSpotEls(beat.at)) el.classList.add("coach-spot");
+  tutPlace(beat.at);
+}
+
+/* 該回合選牌之前要講的那幾則。引導結束後只剩 handoff 那一則。 */
+async function tutPickBeats(snap) {
+  if (!inTutorial() || snap.over) return;
+  const want = TUT.guidedPicks[String(snap.round)];
+  const cand = want === undefined ? null
+    : (snap.candidates || []).find((c) => c.index === want) || null;
+  for (const beat of TUT.beats) {
+    if (beat.on !== "pick" || beat.round !== snap.round || tut.done.has(beat.id)) continue;
+    tut.done.add(beat.id);
+    if (beat.note) {                      // 不擋操作的提示：講完就擺著，玩家照樣選牌
+      const text = (tutT().beats || {})[beat.id];
+      if (text) toast(tutFill(text, beat, { snap, cand }), "fx");
+      continue;
+    }
+    await tutShow(beat, { snap, cand });
+    if (!inTutorial()) return;            // 期間按了「不用教了」
+  }
+}
+
+/* 演出到某個事件時要講的那幾則。 */
+async function tutEventBeats(ev) {
+  if (!inTutorial()) return;
+  for (const beat of TUT.beats) {
+    if (tut.done.has(beat.id) || !tutMatches(beat, ev)) continue;
+    tut.done.add(beat.id);
+    await tutShow(beat, ev);
+    if (!inTutorial()) return;
+  }
+  tutNote(ev);
+}
+
+/* 引導結束之後，教練只在「教學沒教過、而介面也解釋不了」的事情第一次發生時出聲：
+ * 会心與回避。其餘（SET 發動、角色能力、效果被跳過）一般對局本來就會吐浮動提示
+ * 與對戰紀錄，再講一次只是噪音。提示自行消失，不擋操作（design 決策 9）。 */
+function tutNote(ev) {
+  if (!inTutorial() || ev.kind !== "attack") return;
+  const key = ev.crit ? "crit" : ev.evaded ? "evaded" : null;
+  if (!key || tut.noted.has(key)) return;
+  tut.noted.add(key);
+  const text = (tutT().notes || {})[key];
+  if (text) toast(text, "fx");
+}
+
+function tutStop() {
+  const resume = tut && tut.resolve;
+  tut = null;
+  tutClearSpot();
+  $("coach").classList.add("hidden");
+  if (resume) resume();                   // 解開正在等的那一則，演出才繼續得下去
+  if (state.snapshot && !state.playing) renderHand(state.snapshot);  // 解除指定出牌
+}
+
+async function startTutorial() {
+  $("start-hint").textContent = "";
+  try {
+    await loadTutorialData(I18n.lang());
+    const data = await api("/api/new", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deck: TUT.deck, opponent_deck: TUT.opponentDeck, seed: TUT.seed }),
+    });
+    tut = { done: new Set(), noted: new Set(), resolve: null, current: null, released: false };
+    state.matchId = data.match_id;
+    state.maxHp = [data.snapshot.you.hp, data.snapshot.opponent.hp];
+    clearLog();
+    $("start").classList.add("hidden");
+    $("battle").classList.remove("hidden");
+    $("result").classList.add("hidden");
+    state.slots = [null, null, null];
+    applySnapshot(data.snapshot, { resetBoard: true });
+    // 不 await：第一則講解會停在那裡等玩家按「下一步」，呼叫端不該被綁著
+    tutPickBeats(data.snapshot).catch((err) => console.error("[tutorial]", err));
+  } catch (e) {
+    tut = null;
+    $("start-hint").textContent = errText(e);
+  }
+}
+
 // ---------- 綁定 ----------
 
 $("start-btn").onclick = startMatch;
+$("tutorial-btn").onclick = startTutorial;
+$("coach-next").onclick = () => { if (tut && tut.resolve) tut.resolve(); };
+/* 「不用教了」：收掉教練、解除指定出牌，但這一局繼續打。整個離開走左上角字標。 */
+$("coach-end").onclick = () => { const note = tutT().done; tutStop(); if (note) toast(note, "fx"); };
+$("tut-again").onclick = () => { $("result").classList.add("hidden"); startTutorial(); };
+$("tut-home").onclick = () => goHome();
 $("skip-btn").onclick = () => { state.skip = true; };
 $("again-btn").onclick = () => {
   $("result").classList.add("hidden");
@@ -2477,6 +2752,10 @@ $("brand-no").onclick = () => $("brand-confirm").classList.add("hidden");
 $("brand-yes").onclick = () => { $("brand-confirm").classList.add("hidden"); goHome(); };
 
 function goHome() {
+  const resume = tut && tut.resolve;
+  tut = null;
+  tutClearSpot();
+  $("coach").classList.add("hidden");
   state.matchId = null;
   state.playing = false;
   state.skip = false;
@@ -2491,6 +2770,7 @@ function goHome() {
   clearLog();
   $("start").classList.remove("hidden");
   fillDeckSelects();
+  if (resume) resume();   // 演出若正停在某一則講解上，放它走到 matchId 變了的那個 break
 }
 
 const charOfSelection = () => {
@@ -2571,11 +2851,12 @@ document.addEventListener("keydown", (e) => {
     $("deckio").classList.add("hidden");
     return;
   }
-  if (state.playing) return;
+  if (state.playing || tutBlocking()) return;
   const snap = state.snapshot;
   if (!snap || !snap.awaiting_you) return;
   const n = parseInt(e.key, 10);
   const cand = n >= 1 ? state.slotted[n - 1] : null;   // 數字鍵對應「視覺槽位」而非伺服器順序
-  if (cand) pick(cand.index, cand.page, $("hand").querySelector(`.cand[data-slot="${n - 1}"]`));
+  const el = $("hand").querySelector(`.cand[data-slot="${n - 1}"]`);
+  if (cand && !(el && el.classList.contains("tut-locked"))) pick(cand.index, cand.page, el);
 });
 loadMeta().catch((e) => { $("start-hint").textContent = errText(e); });

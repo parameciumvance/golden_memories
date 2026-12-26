@@ -62,6 +62,9 @@
       <button id="new-deck-btn" class="ghost" data-t="start.newDeck"></button>
       <button id="decks-btn" class="ghost" data-t="start.decks"></button>
       <button id="rules-btn" class="ghost" data-t="start.rules"></button>
+      <!-- 教學與規則並排：兩者都是「我還不會，先學一下」的入口，而牌組那幾顆
+           都是「我已經會了，來調整」。 -->
+      <button id="tutorial-btn" class="ghost" data-t="start.tutorial"></button>
     </div>
     <p class="hint" id="start-hint"></p>
     <!-- 出處與免責。原本只有標題裡那兩個字（「復刻」）在說這件事，標題換成字標之後
@@ -164,6 +167,17 @@
       <div class="hand" id="hand"></div>
       <div class="log" id="log"></div>
     </div>
+
+    <!-- 教學對局的教練。固定定位的浮層，不佔版面的格子——對戰畫面各區域是固定
+         高度的（battle-ui〈畫面佈局穩定〉），講解再長也不能把它們撐開。
+         落點（下／上／中）由 tutPlace() 依它正在指的東西挑，免得蓋住自己的指涉。 -->
+    <div id="coach" class="coach hidden" data-zone="bottom" role="status">
+      <p id="coach-text"></p>
+      <div class="coach-btns">
+        <button type="button" id="coach-next" class="primary"></button>
+        <button type="button" id="coach-end" class="ghost"></button>
+      </div>
+    </div>
   </section>
 
   <!-- 卡片詳情（右鍵開啟） -->
@@ -204,6 +218,9 @@
       <h2 id="result-title"></h2>
       <p id="result-sub"></p>
       <button id="again-btn" class="primary" data-t="result.again"></button>
+      <!-- 教學結束時改用這兩顆（文字來自 i18n/tutorial/，故不用 data-t） -->
+      <button type="button" id="tut-again" class="primary hidden"></button>
+      <button type="button" id="tut-home" class="ghost hidden"></button>
     </div>
   </div>
 

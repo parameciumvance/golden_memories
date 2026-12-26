@@ -914,3 +914,40 @@ button.brand:hover { filter: brightness(1.15); }
 .brand-confirm.hidden { display: none; }
 .brand-confirm button { padding: 3px 8px; font-size: 12px; border-radius: 6px; cursor: pointer; }
 .brand-confirm button.danger { background: #7a3a2a; color: #ffe6de; border: 1px solid #a85a44; }
+
+/* ---------- 教學對局的教練 ---------- */
+/* 固定定位，不佔對戰畫面任何區域的格子——那些區域是固定高度的，講解再長也不能
+   把它們撐開（battle-ui〈畫面佈局穩定〉）。落點由 tutPlace() 依它指的東西挑。 */
+.coach {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  z-index: 60; width: min(560px, calc(100vw - 24px));
+  padding: 14px 16px; border-radius: 10px;
+  background: #241b0f; border: 1px solid var(--gold);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, .62);
+}
+.coach[data-zone="bottom"] { bottom: 14px; }
+.coach[data-zone="top"] { top: 50px; }                 /* 頂列 36 + 14 */
+.coach[data-zone="middle"] { top: 50%; transform: translate(-50%, -50%); }
+.coach p { margin: 0 0 12px; font-size: 14.5px; line-height: 1.8; color: var(--gold2); }
+.coach-btns { display: flex; gap: 8px; align-items: center; }
+.coach-btns .primary { padding: 6px 18px; }
+.coach-btns .ghost { padding: 6px 12px; margin-left: auto; font-size: 13px; }
+
+/* 教練正在指的東西。只加外框與光暈，不改尺寸——改了尺寸就是在動版面。 */
+.coach-spot {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 4px rgba(227, 187, 90, .22), 0 0 18px rgba(227, 187, 90, .5);
+}
+
+/* 引導期間：指定的那一組亮著，其餘暗下來且點不動（battle-ui〈玩家操作選牌〉的例外）。
+   暗下來的那兩組不是消失——看得到自己沒選的是什麼，才知道被指定的那組好在哪。 */
+.cand.tut-pick { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
+.cand.tut-locked { opacity: .38; filter: saturate(.5); cursor: not-allowed; }
+.cand.tut-locked:hover { transform: none; }
+
+@media (max-width: 620px) {
+  .coach { padding: 12px 13px; }
+  .coach p { font-size: 13.5px; line-height: 1.75; margin-bottom: 10px; }
+}

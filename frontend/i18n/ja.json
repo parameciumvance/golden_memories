@@ -19,6 +19,7 @@
     "begin": "バトル開始",
     "decks": "デッキ管理",
     "rules": "ルール",
+    "tutorial": "チュートリアル",
     "yourDeck": "自分のデッキ",
     "aiDeck": "相手のデッキ",
     "editAsBase": "このデッキを元に編集",
