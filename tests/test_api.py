@@ -7,8 +7,10 @@ from fastapi.testclient import TestClient
 from golden.api.app import app
 from golden.engine.characters import character_db
 from golden.engine.deck import DECK_PAGES
+from golden.paths import frontend_dir
 
 client = TestClient(app)
+FRONTEND = frontend_dir()
 
 
 def _new():
@@ -298,3 +300,27 @@ def test_card_art_carries_the_same_revalidation_instruction():
     r = client.get(f"/assets/cards/{names[0]}")
     assert r.status_code == 200
     assert r.headers.get("cache-control") == "no-cache"
+
+
+def test_api_responses_are_not_stored_at_all():
+    """`/api/*` SHALL NOT 被存起來重用（靜態檔是 no-cache，這裡是 no-store）。
+
+    盤面快照、合法選項、版本中繼都不是「過一陣子再說也行」的東西。沒有標頭不等於不快取——
+    瀏覽器會自己猜一個期限，猜中 /api/meta 的話 rule_numbers 會停在上一版。
+    """
+    for path in ["/api/meta", "/api/deck/gash"]:
+        r = client.get(path)
+        assert r.status_code == 200, path
+        assert r.headers.get("cache-control") == "no-store", path
+
+
+def test_the_frontend_asks_the_browser_to_revalidate_too():
+    """前端的 fetch SHALL 自己也要求重新驗證，不只依賴伺服器的標頭。
+
+    瀏覽器的硬重新整理只對導覽本身與載入期間的子資源繞過快取；頁面載好之後才由腳本
+    發出的 fetch 不吃那個旗標——而 i18n 目錄正是這樣抓的。症狀是 index.html 與
+    app.js 都是新版、只有目錄停在上一版，首頁印出 ⟦start.rules⟧，而且硬重新整理不會好。
+    """
+    src = (FRONTEND / "app.js").read_text(encoding="utf-8")
+    assert 'fetch(path, { cache: "no-cache", ...opts })' in src, (
+        "api() 不再強制重新驗證了——伺服器的標頭擋不住頁面載入後才發出的 fetch")

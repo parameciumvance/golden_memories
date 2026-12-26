@@ -41,6 +41,22 @@ if not ASSETS.installed:
 
 app = FastAPI(title="golden-memories")
 
+
+@app.middleware("http")
+async def _no_store_for_api(request, call_next):
+    """`/api/*` 的回應 SHALL NOT 被存起來重用。
+
+    盤面快照、合法選項、版本中繼——沒有一個是「過一陣子再說也行」的。少了這個標頭，
+    瀏覽器會自己猜一個期限；猜中 /api/meta 的話，rule_numbers 會停在上一版，
+    介面上的數字就跟著停在上一版。靜態檔用 no-cache（存、但每次先問），
+    這裡用 no-store（根本不要存）：那趟往返本來就省不掉，存了只會製造不一致。
+    """
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["cache-control"] = "no-store"
+    return response
+
+
 # 對局記憶體（單行程）
 _matches: dict = {}
 

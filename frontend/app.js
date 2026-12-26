@@ -7,8 +7,14 @@
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /* 伺服器的錯誤回應帶的是結構化理由（`{code, values}`，見 engine/issues.py），不是句子。
-   把它掛在 error 上而不是塞進訊息字串——`new Error({...})` 的結果是 "[object Object]"。 */
-const api = (path, opts) => fetch(path, opts).then(async (r) => {
+   把它掛在 error 上而不是塞進訊息字串——`new Error({...})` 的結果是 "[object Object]"。
+
+   cache: "no-cache" 是說「可以存，但每次用之前先回來問」。伺服器也送同樣的指示，
+   這裡再說一次不是重複：瀏覽器的「硬重新整理」只對導覽本身與載入期間的子資源繞過快取，
+   頁面載好之後才由腳本發出的 fetch 不吃那個旗標——而目錄正是這樣抓的。
+   症狀是 index.html 與 app.js 每次都是新版，只有 i18n/<lang>.json 停在上一版，
+   於是新版按鈕查不到新鍵，首頁印出 ⟦start.rules⟧，而且硬重新整理幾次都不會好。 */
+const api = (path, opts) => fetch(path, { cache: "no-cache", ...opts }).then(async (r) => {
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
     const detail = data.detail;
