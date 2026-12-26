@@ -233,6 +233,10 @@ def test_generic_cards_do_not_name_a_character():
 # 文本檔的形狀：以 cards.zh-TW.json 為基準，別的語言得長一樣。
 TEXT_SHAPE_REF = "zh-TW"
 
+# 各語言文本檔自己的帳：記「這個名字在姊妹專案查無，是本專案另訂的」與其依據。
+# 查得到多少名字因語言而異，所以這兩張表不參與形狀比對。
+OWN_ACCOUNTS = frozenset({"_coined", "_sourced_as"})
+
 # 還在翻的檔案自己掛這個旗子。沒翻完不是錯誤，是進度；但「翻完了卻忘了把旗子拿掉」
 # 是錯誤，所以下面有一條測試專門釘它（見 test_an_unfinished_text_file_really_is_unfinished）。
 INCOMPLETE = "_incomplete"
@@ -288,7 +292,9 @@ def test_every_text_file_has_the_same_shape(lang: str):
 
     # 多出來的底線鍵是那一份檔案自己的帳（進度旗子、另訂詞的出處），不必每種語言都有。
     # 卡號與共用表的鍵則一個都不能差：少一個，那張卡悄悄落回日文；多一個，是死譯文。
-    keys, ref_keys = set(doc), set(ref)
+    # 另訂詞的帳連「兩邊都有」時也不比對內容：各語言在姊妹專案查得到的名字本來就
+    # 不一樣多，逼它們列同一組鍵只會逼出假的一致。
+    keys, ref_keys = set(doc) - OWN_ACCOUNTS, set(ref) - OWN_ACCOUNTS
     extra = {k for k in keys - ref_keys if not k.startswith("_")}
     assert not extra and not (ref_keys - keys), (
         f"{lang} 多出 {sorted(extra)}、少了 {sorted(ref_keys - keys)}")
@@ -414,16 +420,16 @@ def test_already_translated_cards_agree_on_a_name(lang: str):
 SISTER = Path(__file__).resolve().parents[2] / "gash_card_battle/data"
 
 
-def _sister_index() -> dict[str, str] | None:
-    """姊妹專案的「日文 → 英文」對照：卡名走 name_ja、屬性走 attr 欄。"""
+def _sister_index(lang: str = "en") -> dict[str, str] | None:
+    """姊妹專案的「日文 → 該語言」對照：卡名走 name_ja、屬性走 attr 欄。"""
     try:
-        en = json.loads((SISTER / "cards.en.json").read_text(encoding="utf-8"))
+        theirs = json.loads((SISTER / f"cards.{lang}.json").read_text(encoding="utf-8"))
         ja = json.loads((SISTER / "cards.ja.json").read_text(encoding="utf-8"))
     except OSError:
         return None
     idx: dict[str, str] = {}
-    for key, card in en.items():
-        if key == "_names" or not isinstance(card, dict):
+    for key, card in theirs.items():
+        if key.startswith("_") or not isinstance(card, dict):
             continue
         if card.get("name_ja") and card.get("name"):
             idx.setdefault(card["name_ja"], card["name"])
@@ -431,6 +437,21 @@ def _sister_index() -> dict[str, str] | None:
         if isinstance(other, dict) and other.get("attr") and card.get("attr"):
             idx.setdefault(other["attr"], card["attr"])
     return idx
+
+
+def _our_terms(doc: dict) -> dict[str, set[str]]:
+    """本專案在該語言用到的每個專有名詞：日文 → 我們寫過的**所有**譯法。
+
+    收全部而不是最後一張：同一個日文名可能對到多張卡，只要有一張寫錯，後面一張
+    正確的就會把它蓋掉，錯的那張永遠不會被看見。
+    """
+    terms: dict[str, set[str]] = {}
+    for table in ("_characters", "_attributes"):
+        for ja, got in (doc.get(table) or {}).items():
+            terms.setdefault(ja, set()).add(got)
+    for card in card_db().values():
+        terms.setdefault(card.name_ja, set()).add(doc[card.number]["name"])
+    return terms
 
 
 def test_every_english_name_is_either_looked_up_or_declared_as_ours():
@@ -451,14 +472,7 @@ def test_every_english_name_is_either_looked_up_or_declared_as_ours():
         pytest.skip(f"找不到姊妹專案卡表（{SISTER}）")
 
     coined, aka = doc.get("_coined") or {}, doc.get("_sourced_as") or {}
-    # 一個日文名可能對到多張卡，收**全部**的譯名而不是最後一張的：同名卡只要有一張
-    # 寫錯，後面一張正確的就會把它蓋掉，錯的那張永遠不會被看見。
-    terms: dict[str, set[str]] = {}
-    for table in ("_characters", "_attributes"):
-        for ja, got in (doc.get(table) or {}).items():
-            terms.setdefault(ja, set()).add(got)
-    for card in card_db().values():
-        terms.setdefault(card.name_ja, set()).add(doc[card.number]["name"])
+    terms = _our_terms(doc)
 
     undeclared, wrong, stale = [], [], []
     for ja, got in sorted((ja, g) for ja, gs in terms.items() for g in gs):
@@ -480,6 +494,38 @@ def test_every_english_name_is_either_looked_up_or_declared_as_ours():
     assert not undeclared, f"查無出處又沒列進 _coined：{sorted(undeclared)}"
     assert not wrong, f"與姊妹專案不一致又沒交代：{wrong}"
     assert not stale, f"_coined／_sourced_as 的帳過期了：{stale}"
+
+
+def test_every_chinese_name_the_sister_project_also_has_is_copied_from_it():
+    """姊妹專案中文卡表有的名字，本專案 SHALL 照抄，不同就 SHALL 在 `_coined` 交代。
+
+    為什麼補這一條：英文有對照檢查、中文沒有的那段期間，英文的咒語名一個不差地從
+    姊妹專案查了過來，中文的 `ラシルド` 卻被當場音譯成「拉西爾多」——姊妹專案寫的是
+    「啦噓魯多」。同一份卡、同一條〈譯名一致〉，有檢查的那一半是對的，沒檢查的那一半
+    不是，而音譯看起來永遠沒問題。`ジケルド`／`ポルク`／`コポルク` 也都這樣漂走過。
+
+    這一條只管「對方也有的名字」。對方查無的那一半（`_coined` 要寫出依據）目前只有
+    英文檔記著帳，中文檔還沒補齊——所以這裡不假裝那一半已經被看過，寧可少管一半。
+    """
+    doc = _text_file("zh-TW")
+    if doc is None:
+        pytest.skip("data/cards.zh-TW.json 尚未建立")
+    idx = _sister_index("zh-TW")
+    if idx is None:
+        pytest.skip(f"找不到姊妹專案卡表（{SISTER}）")
+
+    coined = doc.get("_coined") or {}
+    wrong, stale = [], []
+    for ja, got in sorted((ja, g) for ja, gs in _our_terms(doc).items() for g in gs):
+        if ja not in idx:
+            continue
+        if ja in coined:
+            if idx[ja] == got:
+                stale.append(f"{ja}（標成另訂，其實對方就是 {got!r}）")
+        elif idx[ja] != got:
+            wrong.append(f"{ja}：我們寫 {got!r}，對方是 {idx[ja]!r}")
+    assert not wrong, f"姊妹專案有這個名字，我們卻另譯又沒交代：{wrong}"
+    assert not stale, f"_coined 的帳過期了：{stale}"
 
 
 
