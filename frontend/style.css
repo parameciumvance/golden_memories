@@ -724,6 +724,8 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 
 /* ---------- 牌組編輯器 ---------- */
 .startbtns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
+/* 開始畫面的第二列（準備與學習）緊跟著第一列（開打），兩列是一組而不是兩段。 */
+.startbtns.startbtns-more { margin-top: -2px; }
 button.ghost {
   background: var(--panel); color: var(--ink); border: 1px solid var(--gold2);
   padding: 10px 16px; border-radius: 10px; font-weight: 700; cursor: pointer;

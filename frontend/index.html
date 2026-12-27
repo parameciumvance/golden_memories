@@ -60,15 +60,21 @@
            人數掛在按鈕上，讓人在點進去之前就知道現在有沒有人——所以這顆不用 data-t
            （那條路只寫得出一句不會變的話），字由 app.js 的 renderOnlineBtn 維護。 -->
       <button id="online-btn" class="primary"></button>
+    </div>
+    <!-- 第二列：打之前的準備與學習。七顆平鋪一列時日文排不下（937px > 884px），
+         而且主次不分——分兩列同時解決這兩件事，而且三語都是同一個形狀。
+         折行與否不再隨語言字長碰運氣，所以開始畫面的高度是定的
+         （battle-ui〈畫面佈局穩定〉）。 -->
+    <div class="startbtns startbtns-more">
       <!-- 這顆的字隨選中的牌組換（自訂／預設），所以初值就寫成預設牌組那一句，
            免得載入時先閃一下第三種說法；之後由 syncEditBtn 維護 -->
       <button id="edit-btn" class="ghost" data-t="start.editAsBase"></button>
       <button id="new-deck-btn" class="ghost" data-t="start.newDeck"></button>
       <button id="decks-btn" class="ghost" data-t="start.decks"></button>
-      <!-- 規則本來在這一列也有一顆，連線對戰進來之後拿掉了：七顆在日文與英文下排不進
-           一列，而這一列折行就是開始畫面長高（battle-ui〈畫面佈局穩定〉）。拿掉的是
-           重複的那一個——頂列的規則入口四個畫面都在，一個入口就到得了。 -->
+      <!-- 教學與規則並排：兩者都是「我還不會，先學一下」的入口，而牌組那幾顆
+           都是「我已經會了，來調整」。 -->
       <button id="tutorial-btn" class="ghost" data-t="start.tutorial"></button>
+      <button id="rules-btn" class="ghost" data-t="start.rules"></button>
     </div>
     <p class="hint" id="start-hint"></p>
     <!-- 出處與免責。原本只有標題裡那兩個字（「復刻」）在說這件事，標題換成字標之後
