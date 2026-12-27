@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import mimetypes
 import os
@@ -13,7 +14,7 @@ import secrets
 import time
 from dataclasses import dataclass
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -31,6 +32,7 @@ from ..paths import frontend_dir, resolve_assets
 from ..version import app_version
 from .views import (catalog, character_full_view, character_view, skill_view,
                     snapshot)
+from . import rooms, tables
 
 mimetypes.add_type("image/webp", ".webp")
 
@@ -374,6 +376,461 @@ def api_pick(match_id: str, body: Pick):
         "snapshot": snapshot(g, PLAYER),
         "events": g.log[before:],
     }
+
+
+# ---------- 連線對戰：房號約戰（add-online-play） ----------
+#
+# 這一段的對局**不**存進 `_matches`。單人對局的 `match_id` 同時是房號也是身分，知道 id
+# 的人就能以座位 0 出手；房間裡有兩個人，身分與房號 MUST 分開（design 決策 1）。
+# 座位一律由 token 推導，請求裡自報的座位欄位一律忽略。
+
+
+class RoomCreate(BaseModel):
+    """建房。
+
+    刻意沒有 `seed`：能指定種子就能預知對手會抽到什麼。多送這個欄位不會報錯，
+    pydantic 直接丟掉它——spec〈建立房間〉的「種子不由客戶端決定」釘的就是這件事。
+    """
+    deck: str = "gash"
+    deck_spec: DeckSpec | None = None
+    nickname: str | None = None
+
+
+class RoomJoin(BaseModel):
+    deck: str = "gash"
+    deck_spec: DeckSpec | None = None
+    nickname: str | None = None
+
+
+def _deck_or_400(name: str, spec: DeckSpec | None):
+    """把一副牌組做出來並驗證，不合法就以既有的牌組原因碼回 400。
+
+    與 `api_new` 的同類邏輯刻意沒有合併：那裡是先載入雙方、再驗證雙方，錯誤的先後
+    順序是既有契約測試看得見的東西。為了少寫八行而去動它不划算。
+    """
+    try:
+        d = _build_spec(spec) if spec else load_deck(name)
+    except (DeckError, OSError, KeyError) as e:
+        raise HTTPException(status_code=400,
+                            detail=issue("deck_load_failed", why=_why(e)).as_dict())
+    errs = validate_deck(d)
+    if errs:
+        raise HTTPException(status_code=400,
+                            detail=issue("deck_illegal",
+                                         issues=[x.as_dict() for x in errs]).as_dict())
+    return d
+
+
+def _room_or_404(code: str) -> rooms.Room:
+    """取房間，順便重新起算生存期。
+
+    「已過期」與「從不存在」回同一個碼：對客戶端而言那是同一件事，不需要新的處理路徑
+    （spec〈房間的生存期〉）。
+    """
+    room = rooms.get(code)
+    if room is None:
+        raise HTTPException(status_code=404,
+                            detail=issue("room_not_found", room=code).as_dict())
+    return room
+
+
+@app.post("/api/room")
+def api_room_create(body: RoomCreate):
+    rooms.sweep()   # 建房時順手收掉過期與被丟下的房間，不開背景任務
+    deck = _deck_or_400(body.deck, body.deck_spec)
+    room = rooms.create(deck, nickname=body.nickname)
+    return {
+        "code": room.code,
+        "token": room.seats[0].token,
+        # 相對路徑而非完整網址：伺服器不知道自己對外長什麼樣子（通道後面可能是任何
+        # 主機名），而前端知道自己的 origin。由它補完整比讓伺服器猜可靠。
+        "join_url": f"/?room={room.code}",
+        "status": room.status,
+    }
+
+
+@app.post("/api/room/{code}/join")
+async def api_room_join(code: str, body: RoomJoin):
+    room = _room_or_404(code)
+    if room.table is not None:
+        # 牌桌的房間只能經牌桌入座，否則把房號貼出去就能繞過排隊。
+        raise HTTPException(status_code=409,
+                            detail=issue("room_table_only", room=code).as_dict())
+    deck = _deck_or_400(body.deck, body.deck_spec)
+    try:
+        seat = rooms.join(room, deck, nickname=body.nickname)
+    except rooms.RoomFull:
+        raise HTTPException(status_code=409,
+                            detail=issue("room_full", room=code).as_dict())
+    # 等著的建房者正盯著「等待對手」的畫面，他不會自己重新整理（spec〈等待對手時看得出
+    # 在等〉）。開局這件事只能從這裡推出去。
+    rooms.push(room, lambda i: {"type": "start", "status": room.status,
+                                "snapshot": snapshot(room.game, i)})
+    return {
+        "code": room.code,
+        "token": room.seats[seat].token,
+        "status": room.status,
+        "snapshot": snapshot(room.game, seat),
+    }
+
+
+def _seat_or_401(room: rooms.Room, token: str) -> int:
+    """token 推導座位。這是房間這一層**唯一**的身分入口。
+
+    呼叫端 SHALL NOT 從請求裡讀座位編號——`Pick` 之類的模型根本沒有那個欄位，
+    多送也會被 pydantic 丟掉。這條規矩存在的理由很具體：單人對局那邊的 `PLAYER = 0`
+    是寫死的，房間這邊若留下任何一個「從請求拿座位」的後門，那條捷徑就會從後門活下來。
+    """
+    seat = room.seat_of(token or "")
+    if seat is None:
+        raise HTTPException(status_code=401, detail=issue("bad_token").as_dict())
+    return seat
+
+
+def _playing_or_409(room: rooms.Room):
+    if room.game is None:
+        raise HTTPException(status_code=409, detail=issue("room_not_started").as_dict())
+    if room.game.phase == GAME_OVER:
+        raise HTTPException(status_code=409, detail=issue("match_over").as_dict())
+    return room.game
+
+
+@app.post("/api/room/{code}/pick")
+async def api_room_pick(code: str, body: Pick, x_room_token: str = Header(default="")):
+    """房間裡的出牌。
+
+    token 走標頭而不是查詢字串：URL 會進通道的存取記錄、進瀏覽器歷史、進任何中間層的
+    log，而 token 是真正的身分憑證（design 決策 7）。
+
+    先送出的一方拿到的是「已記錄、等待對手」——`submit_pick` 本來就是兩邊都到齊才
+    `_resolve_round`，所以「有沒有結算」直接看事件有沒有長出來就知道，不必另外記狀態。
+    """
+    room = _room_or_404(code)
+    seat = _seat_or_401(room, x_room_token)
+    g = _playing_or_409(room)
+    try:
+        events = rooms.submit(room, seat, body.page)
+    except IllegalCommand as e:
+        raise HTTPException(status_code=400, detail=e.issue.as_dict())
+    if events:
+        # 結算了才推。對手在等的就是這個；自己也會收到一份（依序號去重，見 rooms.push）。
+        rooms.push(room, lambda i: {"type": "update", "status": room.status,
+                                    "snapshot": snapshot(g, i),
+                                    "events": rooms.view_events(
+                                        room, i, since=events[0]["seq"] - 1)})
+    else:
+        # 還沒結算，但對手該知道「這個人已經出手了」——不然他不知道在等的是自己。
+        rooms.push(room, lambda i: None if i == seat else {
+            "type": "opponent_picked", "status": room.status,
+            "snapshot": snapshot(g, i)})
+    return {
+        "code": room.code,
+        "status": room.status,
+        # 沒有事件就表示對手還沒送出——這一回合還沒結算。
+        "awaiting_opponent": not events,
+        "snapshot": snapshot(g, seat),
+        "events": events,
+    }
+
+
+def _push_update(room: rooms.Room, events: list[dict]) -> None:
+    """把一批新事件推給房裡每一條連線，各自經其座位過濾。
+
+    結算、棄權、對手不在了而結束——全部走這一條。型別只有一種（`update`）是刻意的：
+    客戶端只要會處理「事件 + 快照」就夠了，每多一種型別就多一個會被漏接的分支。
+    """
+    if not events:
+        return
+    since = events[0]["seq"] - 1
+    rooms.push(room, lambda i: {
+        "type": "update",
+        "status": room.status,
+        "snapshot": snapshot(room.game, i),
+        "events": rooms.view_events(room, i, since=since),
+    })
+
+
+class AbsentChoice(BaseModel):
+    """對手沒有回應時的兩個選擇。"""
+    action: str   # "end"（結束，我獲勝）或 "keep_waiting"（繼續等）
+
+
+@app.post("/api/room/{code}/forfeit")
+async def api_room_forfeit(code: str, x_room_token: str = Header(default="")):
+    """棄權。隨時可以，不限於自己尚未出牌時（spec〈棄權〉）。"""
+    room = _room_or_404(code)
+    seat = _seat_or_401(room, x_room_token)
+    _playing_or_409(room)
+    _push_update(room, rooms.end_match(room, winner=1 - seat, reason="forfeit"))
+    return {"code": room.code, "status": room.status, "outcome": room.outcome}
+
+
+@app.post("/api/room/{code}/absent")
+async def api_room_absent(code: str, body: AbsentChoice,
+                          x_room_token: str = Header(default="")):
+    """對手沒有回應時的處置：結束，或繼續等。
+
+    判定本身不判負——判負只在還在的那一方主動選擇結束時發生（spec〈對手沒有回應〉）。
+    對手好端端的時候呼叫這裡會被擋下來，免得有人拿它當第二個棄權鍵用在對方身上。
+    """
+    room = _room_or_404(code)
+    seat = _seat_or_401(room, x_room_token)
+    _playing_or_409(room)
+    other = 1 - seat
+    rooms.refresh_unresponsive(room)
+    if not room.unresponsive[other]:
+        raise HTTPException(status_code=409, detail=issue("opponent_present").as_dict())
+    if body.action == "keep_waiting":
+        rooms.keep_waiting(room, other)
+        rooms.push(room, lambda i: {"type": "room", "status": room.status,
+                                    "unresponsive": list(room.unresponsive)})
+        return {"code": room.code, "status": room.status,
+                "unresponsive": list(room.unresponsive)}
+    if body.action != "end":
+        raise HTTPException(status_code=400,
+                            detail=issue("bad_choice", action=body.action).as_dict())
+    _push_update(room, rooms.end_match(room, winner=seat, reason="absent"))
+    return {"code": room.code, "status": room.status, "outcome": room.outcome}
+
+
+@app.post("/api/room/{code}/close")
+async def api_room_close(code: str, x_room_token: str = Header(default="")):
+    """關閉還沒開局的房間（spec〈關閉房間〉）。開局後請用棄權。"""
+    room = _room_or_404(code)
+    _seat_or_401(room, x_room_token)
+    if room.table is not None:
+        raise HTTPException(status_code=409,
+                            detail=issue("room_close_table", room=code).as_dict())
+    if room.game is not None:
+        raise HTTPException(status_code=409,
+                            detail=issue("room_close_started", room=code).as_dict())
+    rooms.push(room, lambda i: {"type": "closed", "reason": "closed_by_host"})
+    rooms.delete(code)
+    return {"code": code, "closed": True}
+
+
+@app.get("/api/room/{code}")
+def api_room_info(code: str):
+    """房間資訊。不需 token——對手要先看得到這間房存在才加得進來。
+
+    回應裡 SHALL NOT 有 token、牌組內容或候選內容（spec〈房間資訊〉）。這裡逐欄列出而
+    不是把 Room 丟進去序列化，正是為了讓「多一個欄位」變成要動手寫的事。
+    """
+    room = _room_or_404(code)
+    rooms.refresh_unresponsive(room)
+    return {
+        "code": room.code,
+        "status": room.status,
+        "table": room.table,
+        "nicknames": [s.nickname if s is not None else None for s in room.seats],
+        "unresponsive": list(room.unresponsive),
+        "outcome": room.outcome,
+    }
+
+
+# ---------- 連線對戰：牌桌 ----------
+
+
+class TableSit(BaseModel):
+    """入座。`expect` 是玩家按下去的那一刻他以為的牌桌狀態（empty 或 waiting）。"""
+    deck: str = "gash"
+    deck_spec: DeckSpec | None = None
+    nickname: str | None = None
+    expect: str = tables.EMPTY
+
+
+class TableChoice(BaseModel):
+    action: str   # "rematch" 或 "leave"
+
+
+# 牌桌的拒絕 → HTTP 狀態碼。沒有列到的一律 409：牌桌的拒絕幾乎都是「現在不是那個狀態」。
+_TABLE_STATUS = {"table_not_found": 404, "bad_token": 401, "bad_choice": 400}
+
+
+def _table_error(e: tables.TableError):
+    return HTTPException(status_code=_TABLE_STATUS.get(e.code, 409),
+                         detail=issue(e.code, **e.values).as_dict())
+
+
+@app.get("/api/tables")
+def api_tables():
+    """5 張牌桌現在的樣子。不需 token，而且不含 token 或房號。"""
+    return {"tables": [tables.view(t) for t in tables.all_tables()]}
+
+
+@app.post("/api/tables/{number}/sit")
+async def api_table_sit(number: int, body: TableSit):
+    deck = _deck_or_400(body.deck, body.deck_spec)
+    try:
+        room, seat = tables.sit(number, deck, body.nickname, body.expect)
+    except tables.TableError as e:
+        raise _table_error(e)
+    except rooms.RoomFull:
+        raise HTTPException(status_code=409,
+                            detail=issue("table_busy", table=number).as_dict())
+    if seat == 1 and room.game is not None:
+        # 坐對面就是開局，而先坐下的那個人正盯著等待畫面——他不會自己重新整理
+        # （spec〈等待對手時看得出在等〉）。和 /api/room/{code}/join 推的是同一件事、
+        # 同一個理由，只是入口不同；這裡漏掉的話，開桌者會一直等在那裡，而對手已經在打了。
+        rooms.push(room, lambda i: {"type": "start", "status": room.status,
+                                    "snapshot": snapshot(room.game, i)})
+    return {
+        "table": number,
+        "code": room.code,
+        "token": room.seats[seat].token,
+        "seat": seat,
+        "status": room.status,
+        "snapshot": snapshot(room.game, seat) if room.game is not None else None,
+    }
+
+
+@app.post("/api/tables/{number}/leave")
+async def api_table_leave(number: int, x_room_token: str = Header(default="")):
+    try:
+        tables.leave_waiting(number, x_room_token)
+    except tables.TableError as e:
+        raise _table_error(e)
+    return {"table": number, "status": tables.EMPTY}
+
+
+@app.post("/api/tables/{number}/choose")
+async def api_table_choose(number: int, body: TableChoice,
+                           x_room_token: str = Header(default="")):
+    """結束後選再戰或離開。
+
+    再戰會在同一桌開一間**新的**房，新房號與各自的新 token 經**原房間**的連線推出去
+    （design 決策 5）——所以這個端點的回應只說牌桌怎麼了，不帶新 token：真正拿到新身分
+    的是連線，不是這個 HTTP 回應。兩個人各自在不同時刻按下再戰，先按的那個人的回應裡
+    還沒有新房間可言。
+    """
+    try:
+        table = tables.choose(number, x_room_token, body.action)
+    except tables.TableError as e:
+        raise _table_error(e)
+    return {"table": number, "status": tables.status(table),
+            "choices": list(table.choices)}
+
+
+@app.get("/api/online")
+def api_online():
+    """目前線上人數（spec〈線上人數〉）。
+
+    玩家連線依（房號、座位）去重：同一個人開兩個分頁還是一個人。回應只有人數——
+    房號、暱稱、哪一間房有人，一個都不給。
+    """
+    rooms.sweep()
+    count = 0
+    for room in rooms.all_rooms():
+        for i, s in enumerate(room.seats):
+            if s is not None and s.conns:
+                count += 1
+    return {"count": count}
+
+
+@app.get("/api/room/{code}/events")
+def api_room_events(code: str, since: int = 0, x_room_token: str = Header(default="")):
+    """`since` 之後的事件，經這個座位的視角過濾。
+
+    斷線回來的人走這條路補齊缺口。它與推送共用 `rooms.view_events`——兩條路同一個出口
+    是 design 決策 3 的重點，而回放正是最不容易在測試裡被看見的那一條。
+    """
+    room = _room_or_404(code)
+    seat = _seat_or_401(room, x_room_token)
+    return {
+        "code": room.code,
+        "status": room.status,
+        "events": rooms.view_events(room, seat, since=since),
+        "next_seq": rooms.latest_seq(room) + 1,
+    }
+
+
+# token 不合法時用的關閉碼。4000-4999 是應用自訂區間；4401 取 HTTP 401 的形狀，
+# 讓前端不必解析關閉原因的字串就知道「這不是網路問題，重連也沒用」。
+WS_BAD_TOKEN = 4401
+# 客戶端連上後遲遲不報身分就斷掉。沒有這個上限，任何人都能靠開著不說話的連線佔資源。
+WS_HELLO_TIMEOUT = 10.0
+# 心跳間隔。等待對手的房間可能很久都沒有事件，而通道與中介會關掉看起來沒事的連線——
+# 關掉之後我們這一端要到下一次推送失敗才會發現，而那時候玩家已經乾等很久了。
+WS_HEARTBEAT_SECONDS = 25.0
+
+
+@app.websocket("/api/room/{code}/ws")
+async def api_room_ws(ws: WebSocket, code: str):
+    """房間的推送連線。
+
+    token 走**連上之後的第一個訊息**，不走查詢字串：瀏覽器的 WebSocket 不能設標頭，
+    而 URL 會進通道的存取記錄、進瀏覽器歷史（design 決策 7）。這是 WebSocket 相對於
+    SSE 的實際差別之一——`EventSource` 連這條路都沒有。
+
+    這一層只負責搬運：該推什麼由 `rooms.push` 的呼叫端決定，這裡只是把佇列裡的東西
+    送出去，並在連線斷掉時把自己從登記簿移除。
+    """
+    await ws.accept()
+    try:
+        hello = await asyncio.wait_for(ws.receive_json(), timeout=WS_HELLO_TIMEOUT)
+    except (asyncio.TimeoutError, WebSocketDisconnect, ValueError, TypeError):
+        await ws.close(code=WS_BAD_TOKEN)
+        return
+
+    room = rooms.get(code)
+    seat = room.seat_of(str(hello.get("token") or "")) if room is not None else None
+    if room is None or seat is None:
+        await ws.close(code=WS_BAD_TOKEN)
+        return
+
+    conn = rooms.Conn()
+    rooms.attach(room, seat, conn)
+    try:
+        await ws.send_json({
+            "type": "welcome",
+            "seat": seat,
+            "status": room.status,
+            "snapshot": snapshot(room.game, seat) if room.game is not None else None,
+            # 落後的人拿這個去呼叫 events?since=N 補齊。這裡刻意不自己回放：
+            # 增量查詢是獨立的一條路（spec〈斷線重連〉），兩邊各做各的才驗得出一致。
+            "next_seq": rooms.latest_seq(room) + 1,
+        })
+        await _ws_pump(ws, conn, room)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        rooms.detach(room, seat, conn)
+
+
+async def _ws_pump(ws: WebSocket, conn: rooms.Conn,
+                   room: rooms.Room | None = None) -> None:
+    """把佇列裡的訊息送出去，同時盯著對方有沒有斷線。
+
+    要同時等兩件事：佇列有東西（要送出去）、客戶端送了東西來（或關閉了）。只等其中一邊
+    的話，另一邊發生時這個協程還卡在原地——卡在 `receive` 就推不出去，卡在 `queue.get`
+    就不知道人已經走了，而「人已經走了」正是〈對手沒有回應〉的判定依據。
+    """
+    incoming = asyncio.create_task(ws.receive_text())
+    outgoing = asyncio.create_task(conn.queue.get())
+    try:
+        while True:
+            done, _ = await asyncio.wait({incoming, outgoing},
+                                         timeout=WS_HEARTBEAT_SECONDS,
+                                         return_when=asyncio.FIRST_COMPLETED)
+            if not done:
+                # 兩邊都沒動靜。這一拍順便重算「對手還在不在」——判定是時間到了自己
+                # 成立的，沒有任何請求會來觸發它，所以只能由還連著的那個人的心跳發現。
+                if room is not None and rooms.refresh_unresponsive(room):
+                    rooms.push(room, lambda i: {"type": "room", "status": room.status,
+                                                "unresponsive": list(room.unresponsive)})
+                # 送一下讓中介知道這條連線還活著。送不出去就會拋，於是我們立刻知道對方
+                # 已經不在了，而不是繼續對著一條死連線推訊息。
+                await ws.send_json({"type": "ping"})
+                continue
+            if outgoing in done:
+                await ws.send_json(outgoing.result())
+                outgoing = asyncio.create_task(conn.queue.get())
+            if incoming in done:
+                incoming.result()   # 斷線時在這裡拋 WebSocketDisconnect
+                incoming = asyncio.create_task(ws.receive_text())
+    finally:
+        for t in (incoming, outgoing):
+            t.cancel()
 
 
 # ---- 靜態資源（API 路由已於上方註冊，優先；mount 置於最後） ----

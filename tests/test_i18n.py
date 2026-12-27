@@ -196,6 +196,10 @@ def _used_keys() -> set[str]:
         # 見 app.js 的 applyStaticText），這些也是「程式用到的鍵」——不一起掃的話，
         # 缺鍵檢查會對整個版面視而不見，而那正是介面文字最多的地方。
         keys |= set(re.findall(r'\bdata-t(?:-title|-ph|-aria)?="([a-zA-Z0-9_.]+)"', text))
+        # 有幾句話要隨狀況換一種說法（「離開」在連線對戰裡等於棄權），所以它們的鍵是
+        # 在執行時換掉的 data-t，寫在 setStaticKey 的第二個參數上而不是 t() 的第一個。
+        # 不一起掃的話，那幾句正是「問法錯了也看不出來」的那種文字。
+        keys |= set(re.findall(r'\bsetStaticKey\([^,]+,\s*"([a-zA-Z0-9_.]+)"', text))
     return keys
 
 
@@ -219,11 +223,17 @@ def _emitted_codes() -> set[str]:
     """伺服器與前端可能發出的理由 code。
 
     掃的是 `issue("...")`／`DeckError("...")`／`IllegalCommand("...")`／`localIssue("...")`
-    的字面第一參數。這些是 code 的唯一來源：規則層不組句子，只給種類。
+    ／`TableError("...")` 的字面第一參數。這些是 code 的唯一來源：規則層不組句子，只給種類。
+
+    `TableError` 是後來加的，而它一度是個洞：牌桌把 code 包在例外裡、到 API 那一層才
+    `issue(e.code, ...)` 動態帶進去，於是這個掃字面值的查帳一個也看不到——只有恰好在
+    app.py 裡直接寫死的那一個被抓到。新增一種帶 code 的例外時，這裡要跟著加，否則那一
+    整類理由會安靜地沒有文案。
     """
     import re
     pat = re.compile(
-        r'\b(?:issue|DeckError|IllegalCommand|localIssue|issueError|badIssue)\(\s*"([a-z0-9_]+)"')
+        r'\b(?:issue|DeckError|IllegalCommand|TableError|localIssue|issueError|badIssue)'
+        r'\(\s*"([a-z0-9_]+)"')
     codes: set[str] = set()
     for f in [*(ROOT / "src/golden").rglob("*.py"),
               ROOT / "frontend/app.js", ROOT / "frontend/deck-import.js"]:

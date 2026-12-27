@@ -951,3 +951,52 @@ button.brand:hover { filter: brightness(1.15); }
   .coach { padding: 12px 13px; }
   .coach p { font-size: 13.5px; line-height: 1.75; margin-bottom: 10px; }
 }
+
+/* ---------- 連線對戰（add-online-play） ---------- */
+
+.on-tabs { display: flex; gap: 8px; justify-content: center; margin: 14px 0 10px; }
+.on-tab {
+  background: #1d1a14; color: #c9b98f; border: 1px solid #4a3f28;
+  padding: 7px 16px; border-radius: 999px; cursor: pointer; font: inherit;
+}
+.on-tab[aria-selected="true"] { background: #4a3f28; color: #f4e7c4; }
+
+/* 兩個分頁疊在同一個格子裡，容器由較高的那一個撐開：切換分頁不該讓底下的按鈕跳動
+   （battle-ui〈畫面佈局穩定〉的同一個理由，這裡是開始畫面那一側）。
+
+   收起來的那一個用 visibility 而不是 display: none——不佔格子的話容器就會隨分頁忽高
+   忽低，而那正是這一段要擋的事。寫死一個 min-height 也不行：牌桌那 5 列的高度隨語言
+   與字型變，數字總有一天對不上。 */
+.on-panes { display: grid; }
+.on-panes > .on-pane { grid-area: 1 / 1; }
+.on-pane.off { visibility: hidden; pointer-events: none; }
+
+.tablelist { display: flex; flex-direction: column; gap: 8px; }
+.tablerow {
+  display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 12px;
+  background: #17150f; border: 1px solid #3a3122; border-radius: 8px; padding: 10px 14px;
+}
+.tablerow .tnum { color: #a08a5a; font-size: 13px; }
+.tablerow .twho { color: #e8dcb8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.on-codebox { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.on-or { color: #a08a5a; font-size: 13px; }
+#on-join-code {
+  width: 8ch; text-align: center; letter-spacing: 0.18em; text-transform: uppercase;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+.roomcode { display: flex; gap: 12px; align-items: center; justify-content: center; margin: 18px 0; }
+.roomcode code {
+  font-size: 34px; letter-spacing: 0.22em; color: #f4e7c4;
+  background: #17150f; border: 1px solid #4a3f28; border-radius: 8px; padding: 10px 18px;
+}
+
+/* 連線狀態。固定定位，不佔版面的格子——對戰畫面各區域是固定高度的。 */
+.linkbar {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 40;
+  display: flex; gap: 10px; align-items: center;
+  background: #241d12; border: 1px solid #6b5527; border-radius: 999px;
+  padding: 8px 16px; color: #f0dfb0; font-size: 14px; box-shadow: 0 6px 18px #0009;
+}
+.link-btns { display: flex; gap: 8px; }

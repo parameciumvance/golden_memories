@@ -60,9 +60,15 @@ def test_the_faces_reuse_the_battle_screens_cropping():
     代表卡圖重新對齊的那天會有一邊沒跟上，而沒跟上的那邊只是「臉歪了一點」。
     """
     app_js = (FRONTEND / "app.js").read_text("utf-8")
-    body = app_js[app_js.index("function syncDeckFaces"):]
-    body = body[:body.index("\n}\n")]
-    assert "avatarStyle(" in body, "開始畫面的頭像沒有走 avatarStyle()"
+
+    def body_of(name: str) -> str:
+        out = app_js[app_js.index(f"function {name}"):]
+        return out[:out.index("\n}\n")]
+
+    # 裁切住在 renderFaces：開始畫面與連線大廳的牌組下拉共用它（三處頭像、一份裁切）。
+    assert "avatarStyle(" in body_of("renderFaces"), "開始畫面的頭像沒有走 avatarStyle()"
+    # 而 syncDeckFaces SHALL NOT 自己再留一份——那正是這條測試要防的第二份裁切。
+    assert "avatarStyle(" not in body_of("syncDeckFaces"), "syncDeckFaces 又自己裁了一次"
 
 
 # ---------------------------------------------------------------- 畫面
@@ -123,10 +129,12 @@ def test_the_faces_do_not_push_the_deck_pickers_onto_two_rows():
         for lang in LANGS:
             async with shot.open_app(1100, 620, lang=lang, seed=7) as c:
                 out[lang] = json.loads(await c.js(
+                    # 選擇器限定在 #start：連線大廳也有一組牌組下拉，而它是收起來的，
+                    # 收起來的元素量到的 top 全是 0，會被算成「第二列」。
                     "(() => JSON.stringify({"
-                    " rows: new Set([...document.querySelectorAll('.deckpick label')]"
+                    " rows: new Set([...document.querySelectorAll('#start .deckpick label')]"
                     ".map(e => Math.round(e.getBoundingClientRect().top))).size,"
-                    " faces: document.querySelectorAll('.deckface .avatar').length }))()"))
+                    " faces: document.querySelectorAll('#start .deckface .avatar').length }))()"))
         return out
     try:
         got = asyncio.run(run())

@@ -210,6 +210,7 @@ push 一般 commit 只跑測試；打版號 tag 才建置映像檔並推上 GHCR
 
 **已知限制**：對局狀態存在單一行程記憶體，服務 MUST 只跑單一 uvicorn 行程（不可多 worker／多 replica）；
 每次部署重啟 `app` 容器，當下進行中的對局都會消失——這也是用「打 tag」而非「每次 push」觸發建置的原因。
+連線對戰的房間與牌桌同樣存在那個行程裡，所以換版前請先確認 `GET /api/online` 回報 0（見〈發布新版本〉）。
 `cloudflared` 重啟不影響對局。
 
 ### 一次性設置
@@ -270,6 +271,10 @@ push 一般 commit 只跑測試；打版號 tag 才建置映像檔並推上 GHCR
 
 開發在 `dev` 分支（每個 change 從 `dev` 開 feature 分支，做完併回 `dev`）；`main` 只放已發布版本。
 定版時在 `dev` 跑全套測試，併入 `main`、打 tag：
+
+**推 tag 前先看一眼 `curl https://<你的網址>/api/online`。** 換版會重啟 `app`，而進行中的房間
+存在那個行程的記憶體裡——回報的人數不是 0，就表示現在有人正在對打，而他們會在畫面上
+看到連線中斷、重連之後房間已經不在了。等它回到 0 再推。
 
 ```bash
 git switch main && git merge --no-ff dev

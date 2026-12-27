@@ -99,6 +99,38 @@ class CDP:
 
 
 @contextlib.asynccontextmanager
+async def another_tab(W: int = 1440, H: int = 1000, lang: str | None = None):
+    """在同一個瀏覽器、同一台後端上再開一個分頁，交出第二個 CDP。
+
+    連線對戰要兩個客戶端：一個分頁驗不出「推送有沒有到對手那邊」，而那正是整個連線
+    對戰最容易壞的地方——自己這邊永遠看得到自己的動作，漏推只有對手會發現。
+
+    必須在 `open_app` 的 with 區塊裡用：後端與瀏覽器都是它起的。
+    """
+    req = urllib.request.Request(f"http://localhost:{CDP_PORT}/json/new?about:blank", method="PUT")
+    info = json.load(urllib.request.urlopen(req))
+    async with websockets.connect(info["webSocketDebuggerUrl"],
+                                  max_size=64 * 1024 * 1024) as ws:
+        c = CDP(ws)
+        await c.send("Page.enable")
+        await c.send("Runtime.enable")
+        await c.send("Emulation.setDeviceMetricsOverride", width=W, height=H,
+                     deviceScaleFactor=1, mobile=False)
+        if lang:
+            await c.send("Page.addScriptToEvaluateOnNewDocument",
+                         source=f"localStorage.setItem({json.dumps(LANG_KEY)}, "
+                                f"{json.dumps(lang)});")
+        await c.send("Page.navigate", url=f"http://localhost:{APP_PORT}/")
+        await asyncio.sleep(1.6)
+        try:
+            yield c
+        finally:
+            with contextlib.suppress(Exception):
+                urllib.request.urlopen(
+                    f"http://localhost:{CDP_PORT}/json/close/{info['id']}").read()
+
+
+@contextlib.asynccontextmanager
 async def open_app(W: int = 1440, H: int = 1000, lang: str | None = None,
                    seed: int | None = None, before_load: str = ""):
     """起後端與瀏覽器、把頁面載好，交出一個 CDP。離開時一定收掉兩個行程。
@@ -116,6 +148,12 @@ async def open_app(W: int = 1440, H: int = 1000, lang: str | None = None,
     env = {**os.environ, **({"LD_LIBRARY_PATH": LIBS} if LIBS else {})}
     chrome = subprocess.Popen([str(CHROME), f"--remote-debugging-port={CDP_PORT}", "--no-sandbox",
                                "--disable-gpu", "--hide-scrollbars", f"--window-size={W},{H}",
+                               # 背景分頁的計時器不要被節流。連線對戰要兩個分頁對著同一台
+                               # 伺服器，而其中一個必然在背景——被節流的話，大廳輪詢與重連
+                               # 退避會慢到讓測試看起來像壞了（見 another_tab）。
+                               "--disable-background-timer-throttling",
+                               "--disable-backgrounding-occluded-windows",
+                               "--disable-renderer-backgrounding",
                                "about:blank"],
                               env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
