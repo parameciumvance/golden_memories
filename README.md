@@ -202,6 +202,10 @@ pytest -n auto --dist loadfile # 多行程平行（CI 用法）
 
 push 一般 commit 只跑測試；打版號 tag 才建置映像檔並推上 GHCR。**CI 只負責 build + push image，
 不會也不需要連進 VPS**——VPS 上的 watchtower 容器定期檢查 GHCR 有無新版、自動拉取重啟。
+**本專案的 `docker-compose.yml` 裡沒有 watchtower**：它與姊妹專案 `../gash_card_battle` 跑在同一台 VPS，
+那邊已經有一個在跑，而 watchtower 以 label 而非 compose 專案篩選容器，同一台機器上跑兩個會互相搶著更新與清理。
+我們的兩個服務帶著 `com.centurylinklabs.watchtower.enable=true`，由既有的那一個接管。
+部署到一台還沒有 watchtower 的機器時，照 `../gash_card_battle/docker-compose.yml` 補一份進來。
 對外連線走 **Cloudflare Tunnel**：VPS 上的 `cloudflared` 主動建立 outbound 連線，不需開放任何 inbound 埠。
 
 **已知限制**：對局狀態存在單一行程記憶體，服務 MUST 只跑單一 uvicorn 行程（不可多 worker／多 replica）；
@@ -236,10 +240,10 @@ push 一般 commit 只跑測試；打版號 tag 才建置映像檔並推上 GHCR
    `docker-compose.yml` 裡 `app` 的 image 名稱預設 `ghcr.io/parameciumvance/golden_memories`，
    若你的 GHCR 命名空間不同請先改那一行。
 
-5. **確認 GHCR 映像檔可被拉取**：repo 為 public 時，首次建置後到
-   `https://github.com/<你的帳號>?tab=packages` 把 package 設為 public；為 private 時，SSH 進 **VPS**
-   先 `docker login ghcr.io`（用有 `read:packages` 的 PAT），並把 compose 裡 `watchtower` 下方註解掉的
-   `- ${HOME}/.docker/config.json:/config.json:ro` 取消註解（compose 不展開 `~`，MUST 用 `${HOME}`）。
+5. **確認 GHCR 映像檔可被拉取**：本 repo 為 public，首次建置後到
+   `https://github.com/<你的帳號>?tab=packages` 把 package 也設為 public，VPS 就不需要登入 GHCR。
+   （若改為 private，拉取的是那台機器上既有的 watchtower，要在**它的** compose 裡掛
+   `${HOME}/.docker/config.json`，並在 VPS 上先 `docker login ghcr.io`。）
 
 6. **(VPS) 啟動服務**：
    ```bash
@@ -247,7 +251,9 @@ push 一般 commit 只跑測試；打版號 tag 才建置映像檔並推上 GHCR
    docker compose up -d
    docker compose logs -f cloudflared   # 出現 Registered tunnel connection 即通道已連上
    ```
-   Cloudflare 後台通道狀態變 HEALTHY 後即可開你設定的公開網址。之後 watchtower 會自動更新到新版本。
+   Cloudflare 後台通道狀態變 HEALTHY 後即可開你設定的公開網址。之後既有的 watchtower 會自動更新到新版本——
+   第一次部署完要確認這件事真的發生：`docker logs <那個 watchtower 容器>` 應該列得到本專案的 image 名稱。
+   沒接管的話新版本永遠不會上線，而且**不會有任何錯誤訊息**。
 
 7. **(VPS) 放入卡圖**（映像檔不含卡圖，需手動灌進 `card-assets` volume）：
    ```bash
@@ -288,5 +294,6 @@ git push --atomic origin main dev v0.1.0
   pip-compile --generate-hashes --strip-extras --allow-unsafe --all-build-deps -o requirements.lock pyproject.toml
   pip-compile --generate-hashes --strip-extras --allow-unsafe --all-build-deps --extra dev -o requirements-dev.lock pyproject.toml
   ```
-- **映像檔**：`Dockerfile` 基底映像檔與 compose 的 `watchtower` 都釘 digest；`cloudflared` 維持 `:latest` 由
-  watchtower 自動更新。升級由 **Dependabot**（`.github/dependabot.yml`）每週開 PR 到 `dev`，看過再合併。
+- **映像檔**：`Dockerfile` 基底映像檔釘 digest；`cloudflared` 維持 `:latest` 由 watchtower 自動更新。
+  （watchtower 本身不在本專案的 compose 裡，它的版本釘選在姊妹專案那一份。）升級由 **Dependabot**
+  （`.github/dependabot.yml`）每週開 PR 到 `dev`，看過再合併。

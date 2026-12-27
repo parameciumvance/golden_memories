@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
 import secrets
+import time
+from dataclasses import dataclass
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -22,7 +25,7 @@ from ..engine.deck import (CANDIDATES_PER_ROUND, CONSECUTIVE_BONUS, DECK_PAGES, 
 from ..engine.characters import CharacterDataError
 from ..engine.engine import IllegalCommand, legal_picks, new_game, submit_pick
 from ..engine.issues import RuleError, issue
-from ..engine.state import GAME_OVER, HEART_PER_ROUND
+from ..engine.state import GAME_OVER, HEART_PER_ROUND, Game
 from .. import npc
 from ..paths import frontend_dir, resolve_assets
 from ..version import app_version
@@ -57,8 +60,41 @@ async def _no_store_for_api(request, call_next):
     return response
 
 
+def _ttl_from_env(raw: str | None) -> float:
+    """對局的生存期（秒），自最後一次存取起算。缺省 1 小時。
+
+    1 小時遠長於任何合理的「中途離開一下」——一局 10 回合，教學對局更慢，玩家去倒杯水
+    再回來是正常的——又短到讓記憶體佔用只與一小時內的訪客數有關，而不是與開站以來的
+    累計訪客數有關。
+
+    壞值在這裡就炸掉，讓行程起不來。相對的那個選擇是悄悄退回預設值，那會讓一個打錯的
+    環境變數看起來生效了；而在請求時才炸，`/api/meta` 的健康檢查照樣是綠的，服務看起來
+    活著卻每一次開局都 500。
+    """
+    if not raw:
+        return 3600.0
+    ttl = float(raw)
+    if ttl <= 0:
+        raise ValueError(f"GOLDEN_MATCH_TTL_SECONDS 必須為正數，得到 {raw!r}")
+    return ttl
+
+
+MATCH_TTL_SECONDS = _ttl_from_env(os.environ.get("GOLDEN_MATCH_TTL_SECONDS"))
+
+
+@dataclass
+class _Match:
+    """一局，加上它最後一次被碰的時刻。
+
+    時刻取 `time.monotonic()` 而非 wall clock：NTP 校正或容器時間跳動會讓以牆上時鐘
+    算出的閒置時間變成負數或暴增，monotonic 不會倒退。
+    """
+    game: Game
+    seen: float
+
+
 # 對局記憶體（單行程）
-_matches: dict = {}
+_matches: dict[str, _Match] = {}
 
 PLAYER = 0
 AI = 1
@@ -102,10 +138,27 @@ def _why(e: Exception) -> dict[str, object]:
 
 
 def _get(match_id: str):
-    g = _matches.get(match_id)
-    if g is None:
+    m = _matches.get(match_id)
+    if m is None:
         raise HTTPException(status_code=404, detail=issue("match_not_found", match_id=match_id).as_dict())
-    return g
+    m.seen = time.monotonic()   # 碰過就重新起算：還在打的對局不會被逐出
+    return m.game
+
+
+def _evict_expired() -> None:
+    """移除閒置超過生存期的對局。
+
+    只在建立新對局時呼叫，不開背景任務：記憶體**只在建立對局時成長**，所以在建立時收
+    就夠了，佔用的上界是「一個生存期內建立的對局數」，與服務閒置多久無關。背景任務買到
+    的唯一好處是「沒有流量時也會釋放」，代價是一條要管啟動、關閉與例外的生命週期，
+    以及測試裡得等真實時間過去。
+
+    也不在每次存取時掃：`/api/pick` 在對局進行中會被頻繁呼叫，每次掃全表是白費的 O(n)。
+    存取只更新自己那一筆的時間戳（見 `_get`）。
+    """
+    now = time.monotonic()
+    for match_id in [k for k, m in _matches.items() if now - m.seen > MATCH_TTL_SECONDS]:
+        del _matches[match_id]
 
 
 def _ai_and_resolve(g) -> None:
@@ -276,6 +329,7 @@ def api_validate_deck(spec: DeckSpec):
 
 @app.post("/api/new")
 def api_new(body: NewMatch):
+    _evict_expired()
     try:
         d0 = _build_spec(body.deck_spec) if body.deck_spec else load_deck(body.deck)
         d1 = load_deck(body.opponent_deck)
@@ -294,7 +348,7 @@ def api_new(body: NewMatch):
     # 資訊列照樣寫著「你」。
     g = new_game(d0, d1, seed=seed)
     match_id = secrets.token_urlsafe(9)
-    _matches[match_id] = g
+    _matches[match_id] = _Match(game=g, seen=time.monotonic())
     return {"match_id": match_id, "snapshot": snapshot(g, PLAYER)}
 
 

@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
-from fastapi.testclient import TestClient
+import os
 
+from fastapi.testclient import TestClient
+import pytest
+
+from golden.api import app as app_module
 from golden.api.app import app
 from golden.engine.characters import character_db
 from golden.engine.deck import DECK_PAGES
@@ -399,3 +403,90 @@ def test_the_total_on_a_candidate_is_what_it_will_actually_hit_for():
     reveal = next(e for e in body["events"] if e["kind"] == "reveal")
     assert reveal["atks"][0] == shown, (
         f"候選上寫 {shown}，開出來是 {reveal['atks'][0]}——手上看到的不是按下去會得到的")
+
+
+# ---------- 對局的生存期（ship-first-release） ----------
+
+def test_the_match_lifetime_comes_from_the_environment():
+    """生存期 SHALL 取自 `GOLDEN_MATCH_TTL_SECONDS`，缺省 1 小時，壞值讓行程起不來。
+
+    做成環境變數不是為了讓誰去調它，是為了測試能把它調到極小——否則驗「閒置超過期限
+    會被移除」就得在測試裡真的等一小時。
+
+    壞值炸掉而不是退回預設：悄悄退回會讓一個打錯的環境變數看起來生效了。而且要炸在
+    匯入時（行程起不來），不是炸在請求時——`/api/meta` 的健康檢查不碰這條路，服務會
+    看起來是綠的，卻每一次開局都 500。
+    """
+    assert app_module._ttl_from_env(None) == 3600.0
+    assert app_module._ttl_from_env("") == 3600.0
+    assert app_module._ttl_from_env("5") == 5.0
+    for bad in ("0", "-1", "一小時"):
+        with pytest.raises(ValueError):
+            app_module._ttl_from_env(bad)
+    # 模組常數真的是從那個環境變數來的，不是另一個寫死的 3600
+    assert app_module.MATCH_TTL_SECONDS == app_module._ttl_from_env(
+        os.environ.get("GOLDEN_MATCH_TTL_SECONDS"))
+
+
+def test_an_idle_match_is_evicted(monkeypatch):
+    """閒置超過生存期的對局 SHALL 被移除，之後取用回 `match_not_found`。
+
+    這條釘的是記憶體有上界：沒有它，`/api/new` 每被呼叫一次就在行程記憶體裡永久留下
+    一個對局，而服務 MUST 單一行程，沒有別的行程可以分擔。
+    """
+    monkeypatch.setattr(app_module, "MATCH_TTL_SECONDS", 100.0)
+    mid = _new()["match_id"]
+    assert mid in app_module._matches
+
+    # 把它的最後存取時間往前撥到超過期限（而不是在測試裡等 100 秒）
+    app_module._matches[mid].seen -= 101.0
+    _new()   # 逐出只在建立對局時發生
+
+    assert mid not in app_module._matches
+    r = client.post(f"/api/pick/{mid}", json={"page": 0})
+    assert r.status_code == 404
+    assert r.json()["detail"]["code"] == "match_not_found"
+
+
+def test_a_match_still_being_played_is_not_evicted(monkeypatch):
+    """期限自**最後一次存取**起算，不是自建立起算：還在打的對局不被移除。
+
+    為什麼要單獨釘這一條：以「開局多久了」計算會通過上面那條測試，卻會在真人身上砍掉
+    一局打到第 7 回合的對局——那是比記憶體漲掉更糟的失敗模式。一局 10 回合、教學對局
+    更慢，玩家中途離開再回來是正常的。
+
+    這裡讓對局「歷時」500 秒（五段各 100 秒），每段都短於期限但總和遠超過；每段之間
+    都出一次手。它 SHALL 全程活著。
+    """
+    monkeypatch.setattr(app_module, "MATCH_TTL_SECONDS", 150.0)
+    data = _new()
+    mid = data["match_id"]
+
+    for _ in range(5):
+        app_module._matches[mid].seen -= 100.0   # 閒置 100 秒：還沒到期
+        snap = client.get(f"/api/state/{mid}").json()["snapshot"]
+        if snap["over"]:
+            break
+        r = client.post(f"/api/pick/{mid}", json={"page": snap["candidates"][0]["index"]})
+        assert r.status_code == 200, r.text
+        _new()   # 讓逐出真的跑一遍
+        assert mid in app_module._matches, "還在打的對局被逐出了"
+
+
+def test_an_expired_match_and_an_unknown_match_look_the_same(monkeypatch):
+    """過期的 `match_id` 與從不存在的 `match_id` SHALL 得到相同回應。
+
+    這是給前端的保證：逐出沒有引入新的錯誤路徑，既有的 404 處理照樣涵蓋它。多一個
+    「對局已過期」的錯誤碼會讓前端多一條分支，而那條分支要說的話跟 404 一模一樣。
+    """
+    monkeypatch.setattr(app_module, "MATCH_TTL_SECONDS", 100.0)
+    mid = _new()["match_id"]
+    app_module._matches[mid].seen -= 101.0
+    _new()
+
+    expired = client.post(f"/api/pick/{mid}", json={"page": 0})
+    unknown = client.post("/api/pick/never-existed", json={"page": 0})
+    assert expired.status_code == unknown.status_code == 404
+    assert expired.json()["detail"]["code"] == unknown.json()["detail"]["code"]
+    # 連帶的值也只差在 match_id 本身
+    assert set(expired.json()["detail"]["values"]) == set(unknown.json()["detail"]["values"])
