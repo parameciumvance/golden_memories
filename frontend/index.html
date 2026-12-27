@@ -56,14 +56,18 @@
     <p class="hint deck-note" id="deck-note"></p>
     <div class="startbtns">
       <button id="start-btn" class="primary" data-t="start.begin"></button>
+      <!-- 連線對戰與單人對戰並排：兩者都是「開始打」，差別只在對手是誰。
+           人數掛在按鈕上，讓人在點進去之前就知道現在有沒有人——所以這顆不用 data-t
+           （那條路只寫得出一句不會變的話），字由 app.js 的 renderOnlineBtn 維護。 -->
+      <button id="online-btn" class="primary"></button>
       <!-- 這顆的字隨選中的牌組換（自訂／預設），所以初值就寫成預設牌組那一句，
            免得載入時先閃一下第三種說法；之後由 syncEditBtn 維護 -->
       <button id="edit-btn" class="ghost" data-t="start.editAsBase"></button>
       <button id="new-deck-btn" class="ghost" data-t="start.newDeck"></button>
       <button id="decks-btn" class="ghost" data-t="start.decks"></button>
-      <button id="rules-btn" class="ghost" data-t="start.rules"></button>
-      <!-- 教學與規則並排：兩者都是「我還不會，先學一下」的入口，而牌組那幾顆
-           都是「我已經會了，來調整」。 -->
+      <!-- 規則本來在這一列也有一顆，連線對戰進來之後拿掉了：七顆在日文與英文下排不進
+           一列，而這一列折行就是開始畫面長高（battle-ui〈畫面佈局穩定〉）。拿掉的是
+           重複的那一個——頂列的規則入口四個畫面都在，一個入口就到得了。 -->
       <button id="tutorial-btn" class="ghost" data-t="start.tutorial"></button>
     </div>
     <p class="hint" id="start-hint"></p>
@@ -78,6 +82,70 @@
 
   <!-- 牌組管理：第四個 .screen。跨牌組的動作（刪除、複製、改名、匯出入）集中在這裡，
        編輯器回歸只編一副。做成整頁而非彈窗的理由見 design 決策 1。 -->
+  <!-- 連線對戰。牌桌與房號是兩條路到同一個地方：牌桌不必交換房號，房號可以指定對手。 -->
+  <section id="online" class="screen hidden">
+    <h2 data-t="online.title"></h2>
+    <p class="sub" id="online-count"></p>
+
+    <div class="deckpick">
+      <label><span data-t="start.yourDeck"></span>
+        <span class="deckface">
+          <span class="avatars" id="on-faces"></span>
+          <select id="on-deck"></select>
+        </span>
+      </label>
+      <label><span data-t="online.nickname"></span>
+        <input id="on-nick" maxlength="16" data-t-ph="online.nicknamePlaceholder" />
+      </label>
+    </div>
+    <p class="hint deck-note" id="on-note"></p>
+
+    <div class="on-tabs" role="tablist">
+      <button type="button" class="on-tab" id="on-tab-tables" role="tab"
+              data-t="online.tables"></button>
+      <button type="button" class="on-tab" id="on-tab-code" role="tab"
+              data-t="online.byCode"></button>
+    </div>
+
+    <!-- 兩個分頁疊在同一個格子裡（見 style.css 的 .on-panes）：收起來的那一個照樣
+         佔位，所以切換分頁時底下的按鈕一格都不動。 -->
+    <div class="on-panes">
+    <div id="on-tables" class="on-pane">
+      <div class="tablelist" id="table-list"></div>
+    </div>
+
+    <div id="on-code" class="on-pane off">
+      <div class="on-codebox">
+        <button id="on-create" class="primary" data-t="online.create"></button>
+        <span class="on-or" data-t="online.or"></span>
+        <input id="on-join-code" maxlength="6" autocapitalize="characters"
+               spellcheck="false" data-t-ph="online.codePlaceholder" />
+        <button id="on-join" class="ghost" data-t="online.join"></button>
+      </div>
+    </div>
+    </div>
+
+    <p class="hint" id="on-msg"></p>
+    <div class="startbtns">
+      <button id="on-back" class="ghost" data-t="common.back"></button>
+    </div>
+  </section>
+
+  <!-- 等待對手。建房與開桌共用這一個畫面：兩者等的是同一件事。 -->
+  <section id="waiting" class="screen hidden">
+    <h2 data-t="online.waitingTitle"></h2>
+    <p class="sub" id="wait-what"></p>
+    <!-- 房號要念給人聽、用手打，所以大、可複製、而且字母表裡沒有 0/O 與 1/I/L -->
+    <div class="roomcode hidden" id="wait-code">
+      <code id="wait-code-text"></code>
+      <button id="wait-copy" class="ghost" data-t="online.copy"></button>
+    </div>
+    <p class="hint" id="wait-msg"></p>
+    <div class="startbtns">
+      <button id="wait-cancel" class="ghost" data-t="online.cancel"></button>
+    </div>
+  </section>
+
   <section id="decks" class="screen hidden">
     <h1 data-t="decks.title"></h1>
     <p class="sub" data-t="decks.lead"></p>
@@ -168,6 +236,17 @@
       <div class="log" id="log"></div>
     </div>
 
+    <!-- 連線狀態。固定定位的浮層，不佔版面的格子——對戰畫面各區域是固定高度的
+         （battle-ui〈畫面佈局穩定〉），這條訊息不論多長都不能把它們撐開。
+         平時隱藏；連線斷了、或對手被判定沒有回應時才出現。 -->
+    <div id="link" class="linkbar hidden" role="status">
+      <span id="link-text"></span>
+      <span class="link-btns hidden" id="link-btns">
+        <button type="button" id="link-end" class="danger" data-t="online.endAbsent"></button>
+        <button type="button" id="link-wait" class="ghost" data-t="online.keepWaiting"></button>
+      </span>
+    </div>
+
     <!-- 教學對局的教練。固定定位的浮層，不佔版面的格子——對戰畫面各區域是固定
          高度的（battle-ui〈畫面佈局穩定〉），講解再長也不能把它們撐開。
          落點（下／上／中）由 tutPlace() 依它正在指的東西挑，免得蓋住自己的指涉。 -->
@@ -221,6 +300,13 @@
       <!-- 教學結束時改用這兩顆（文字來自 i18n/tutorial/，故不用 data-t） -->
       <button type="button" id="tut-again" class="primary hidden"></button>
       <button type="button" id="tut-home" class="ghost hidden"></button>
+      <!-- 牌桌上打完時改用這兩顆：同一張桌子可以再來一局，不必重新排隊。
+           朋友房沒有這一步——房間打完就是打完了，要再來一局得重新建房。 -->
+      <button type="button" id="rematch-btn" class="primary hidden"
+              data-t="online.rematch"></button>
+      <button type="button" id="leavetable-btn" class="ghost hidden"
+              data-t="online.leaveTable"></button>
+      <p class="hint hidden" id="result-wait"></p>
     </div>
   </div>
 

@@ -75,6 +75,15 @@ const Online = (() => {
     }
   }
 
+  /** 把一個 HTTP 回應裡的事件交給同一個去重出口。
+
+      自己出牌的回應與推給房裡每一條連線的那一份帶著同一批事件。呼叫端把回應丟進來，
+      去重照樣只有這一處——`feed` 認序號，重複的那一份自然被濾掉。 */
+  function absorb(data) {
+    if (!session || !data) return;
+    feed(data.events, data.snapshot, data.status);
+  }
+
   function scheduleReconnect() {
     if (!wanted || timer) return;
     const wait = BACKOFF_MS[Math.min(tries, BACKOFF_MS.length - 1)];
@@ -163,7 +172,7 @@ const Online = (() => {
   const here = () => session;
 
   return {
-    connect, stop, call, here,
+    connect, stop, call, here, absorb,
     // 房間
     createRoom: (body) => call("/api/room", { body }),
     joinRoom: (code, body) => call(`/api/room/${encodeURIComponent(code)}/join`, { body }),

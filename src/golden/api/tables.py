@@ -238,7 +238,9 @@ def sit(number: int, deck: Deck, nickname: str | None, expect: str) -> tuple[roo
         seat = rooms.join(room, deck, nickname=nickname)
         table.decks[seat] = room.seats[seat].deck
         table.nicknames[seat] = room.seats[seat].nickname
-        rooms.push(room, lambda i: {"type": "start", "status": room.status})
+        # 「對局開始了」的推送在 API 那一層（api_table_sit），和 /api/room/{code}/join
+        # 同一個位置：那則訊息要帶各自視角的快照，而快照是 views 的事——這個模組不認得
+        # views，一度就因此推了一則沒有快照的 start，開桌者收到了也進不了對戰畫面。
         return room, seat
 
     raise TableError("table_busy", table=number)

@@ -668,6 +668,12 @@ async def api_table_sit(number: int, body: TableSit):
     except rooms.RoomFull:
         raise HTTPException(status_code=409,
                             detail=issue("table_busy", table=number).as_dict())
+    if seat == 1 and room.game is not None:
+        # 坐對面就是開局，而先坐下的那個人正盯著等待畫面——他不會自己重新整理
+        # （spec〈等待對手時看得出在等〉）。和 /api/room/{code}/join 推的是同一件事、
+        # 同一個理由，只是入口不同；這裡漏掉的話，開桌者會一直等在那裡，而對手已經在打了。
+        rooms.push(room, lambda i: {"type": "start", "status": room.status,
+                                    "snapshot": snapshot(room.game, i)})
     return {
         "table": number,
         "code": room.code,

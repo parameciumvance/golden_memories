@@ -100,6 +100,22 @@ async function loadMeta() {
   fillDeckSelects();
   HAS_ART = !!META.assets_installed;
   $("start-hint").textContent = HAS_ART ? "" : I18n.t("start.noArt");
+  renderOnlineBtn();
+  // 人數先問一次：按鈕上那個數字要在第一眼就在，不是等人點進去才知道
+  Online.online().then((o) => { onlineCount = o.count || 0; renderOnlineBtn(); })
+    .catch(() => {});
+  openInvite();
+}
+
+/* 建房時給的連結是 `/?room=XXXXXX`（見 api_room_create 的 join_url）。點進來的人
+   還沒選牌組，所以不自動加入——帶他到大廳、房號填好、切到房號那一頁，剩下的他自己按。
+   自動加入等於替他決定用哪一副牌組打，而那是這一局唯一要他決定的事。 */
+function openInvite() {
+  const code = new URLSearchParams(location.search).get("room");
+  if (!code) return;
+  openOnline();
+  showOnlineTab("code");
+  $("on-join-code").value = code.trim().toUpperCase();
 }
 
 /* 介面文本目錄。可用語言由伺服器回報（localization〈可用語言由伺服器回報〉），
@@ -171,6 +187,14 @@ function switchLang(code) {
   if (!$("picker").classList.contains("hidden") && pickFor) {
     openPicker(pickFor.index, pickFor.k);
   }
+  renderOnlineBtn();
+  if (!$("online").classList.contains("hidden")) {
+    renderOnlineCount();
+    renderTables(tableRows);
+    syncOnlineNote();
+  }
+  if (!$("waiting").classList.contains("hidden")) showWaiting();
+  renderLink();
   hideSkillPop();
   hideCardDetail();
   // 規則頁不跟著關：它是讀物，切語言是為了換一種語言讀同一段，不是為了離開它
@@ -306,18 +330,21 @@ function deckCharacter(value) {
 }
 
 function syncDeckFaces() {
-  for (const [sel, box] of [["your-deck", "your-faces"], ["ai-deck", "ai-faces"]]) {
-    const ch = deckCharacter($(sel).value);
-    const slots = ch ? [[ch.avatar, tx(ch.name, ch.name_ja)],
-                        [ch.partner_avatar, tx(ch.partner, ch.partner_ja)]] : [];
-    $(box).innerHTML = slots.map(([av, nm]) => {
-      if (!nm) return "";
-      const art = HAS_ART && av ? avatarStyle(av) : "";
-      return `<span class="avatar${art ? "" : " noart"}" style="${art}"
-        role="img" title="${esc(nm)}" aria-label="${esc(nm)}"
-        ><span class="initial">${esc(nm.slice(0, 1))}</span></span>`;
-    }).join("");
-  }
+  renderFaces("your-deck", "your-faces");
+  renderFaces("ai-deck", "ai-faces");
+}
+
+function renderFaces(selId, boxId) {
+  const ch = deckCharacter($(selId).value);
+  const slots = ch ? [[ch.avatar, tx(ch.name, ch.name_ja)],
+                      [ch.partner_avatar, tx(ch.partner, ch.partner_ja)]] : [];
+  $(boxId).innerHTML = slots.map(([av, nm]) => {
+    if (!nm) return "";
+    const art = HAS_ART && av ? avatarStyle(av) : "";
+    return `<span class="avatar${art ? "" : " noart"}" style="${art}"
+      role="img" title="${esc(nm)}" aria-label="${esc(nm)}"
+      ><span class="initial">${esc(nm.slice(0, 1))}</span></span>`;
+  }).join("");
 }
 
 /* 編輯鈕一直都能按：選預設牌組時是「以它為底複製一份來改」（預設牌組本身不動），
@@ -384,17 +411,19 @@ async function startMatch() {
 /* 自訂牌組不在伺服器上，所以開局時整副隨請求送過去（deck_spec）。
    引擎照樣會驗一次——規則權威在引擎，編輯器的即時檢查只是回饋。 */
 function matchBody() {
-  const v = $("your-deck").value;
-  const body = { opponent_deck: $("ai-deck").value };
-  if (v.startsWith("custom:")) {
-    const spec = customDecks()[v.slice(7)];
-    if (!spec) throw issueError("custom_deck_missing");
-    body.deck_spec = { name: spec.name, character: spec.character,
-                       skills: spec.skills, pages: spec.pages };
-  } else {
-    body.deck = v;
-  }
-  return body;
+  return { opponent_deck: $("ai-deck").value, ...deckBody($("your-deck").value) };
+}
+
+/* 牌組選單的值 → 請求裡的牌組欄位。單人對局、開房、加入、入座，四個入口共用這一個：
+   自訂牌組要整副送過去，預設牌組只要名字，而「哪一種」只該判斷一次。 */
+function deckBody(value) {
+  if (!value.startsWith("custom:")) return { deck: value };
+  const spec = customDecks()[value.slice(7)];
+  if (!spec) throw issueError("custom_deck_missing");
+  return {
+    deck_spec: { name: spec.name, character: spec.character,
+                 skills: spec.skills, pages: spec.pages },
+  };
 }
 
 // ---------- 卡片 / 頁面渲染 ----------
@@ -1329,8 +1358,17 @@ async function pick(pageIndex, page, pickedEl) {
   renderPageSlot("you-page", page
     ? pageFromNumbers([page.left.number, page.right.number], page.atk, page.consecutive)
     : null);
-  setHandBusy(I18n.t("battle.oppThinking"), pickedEl);
+  setHandBusy(state.room ? I18n.t("online.waitingOpponent")
+                         : I18n.t("battle.oppThinking"), pickedEl);
   try {
+    if (state.room) {
+      /* 連線對戰：事件**不**從這個回應演。同一批事件也會推給房裡每一條連線，
+         而去重只有 Online.absorb 一處——兩邊各演一次就會看到兩遍同樣的動畫。
+         回應裡的 awaiting_opponent 這裡用不上：還沒結算就沒有事件，選牌區自然停在
+         「等對手出牌」。 */
+      Online.absorb(await Online.pick(state.room.code, pageIndex));
+      return;
+    }
     const data = await api(`/api/pick/${state.matchId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1662,18 +1700,30 @@ function showResult(snap) {
   box.className = "result-box " + (snap.draw ? "draw" : snap.you_won ? "win" : "lose");
   $("result-title").textContent = snap.draw ? I18n.t("result.draw")
     : snap.you_won ? I18n.t("result.win") : I18n.t("result.lose");
-  $("result-sub").textContent = I18n.t("result.score", {
-    you: snap.you.hp, opp: snap.opponent.hp, round: snap.round,
-  });
+  /* 比分那一行在單人對局裡寫死了「NPC」。連線對戰的對手是另一個人，名字要是他的
+     暱稱——同一句話兩種模板，比在句子裡塞一個會變的詞好讀。 */
+  const online = !!state.room;
+  $("result-sub").textContent = online
+    ? I18n.t("result.scoreOnline", { you: snap.you.hp, opp: snap.opponent.hp,
+                                     round: snap.round, name: opponentName() })
+    : I18n.t("result.score", { you: snap.you.hp, opp: snap.opponent.hp, round: snap.round });
   // 教學結束時換成自己的兩顆：「再來一局」會照開始畫面選的牌組重開，那不是教學
   const tutorial = inTutorial();
-  $("again-btn").classList.toggle("hidden", tutorial);
+  $("again-btn").classList.toggle("hidden", tutorial || online);
   $("tut-again").classList.toggle("hidden", !tutorial);
   $("tut-home").classList.toggle("hidden", !tutorial);
   if (tutorial) {
     $("tut-again").textContent = tutT().replay || "";
     $("tut-home").textContent = tutT().backHome || "";
   }
+  /* 牌桌上打完時多兩顆：同一張桌子可以再來一局，不必重新排隊。朋友房沒有這一步——
+     再戰要在同一張桌子上才有意義，房號房打完就是打完了（spec〈結束後的再戰與離開〉），
+     所以那邊只剩一顆「離開」，而它的字要跟著換。 */
+  const onTable = online && state.room.table !== null;
+  $("rematch-btn").classList.toggle("hidden", !onTable);
+  $("leavetable-btn").classList.toggle("hidden", !online);
+  if (online && onTable) setStaticKey($("leavetable-btn"), "online.leaveTable");
+  else if (online) setStaticKey($("leavetable-btn"), "common.back");
   $("result").classList.remove("hidden");
 }
 
@@ -2755,6 +2805,588 @@ async function startTutorial() {
   }
 }
 
+// ---------- 連線對戰 ----------
+
+/* 連線對戰的畫面層。傳輸層在 `frontend/online.js`（design 決策 9）：這裡只管畫面與
+   操作，不碰 WebSocket 的生命週期，也不自己去重事件。
+
+   對戰畫面本身整個共用——同一個 #battle、同一套演出、同一份對戰紀錄。真正的差別只有
+   四處：出牌送去哪裡（`pick` 的分流）、對手怎麼稱呼（`opponentName`）、哪一側是自己
+   （`state.seat`，由快照的 viewer 帶來），以及多出來的那一條連線狀態條。 */
+
+const NICK_KEY = "golden.nick.v1";
+const ONLINE_POLL_MS = 4000;      // 牌桌列表與線上人數的輪詢間隔
+
+let onlinePoll = null;            // 大廳的輪詢
+let choicePoll = null;            // 等對手決定再戰時的輪詢
+let onlineChain = Promise.resolve();   // 推送一則一則演，不讓兩批事件交錯
+let onlineTab = "tables";
+let tableRows = [];               // 最後一次拿到的牌桌狀態，換語言時重畫用
+let onlineCount = 0;
+let onDeckBad = false;            // 選中的牌組規則上打不動
+let waitFor = null;               // 正在等什麼：{ code, token, table, text, showCode }
+let linkState = null;             // null（還沒連）／"open"／"lost"
+let waitNote = "";                // 等待畫面上那一行自己的話
+let linkNote = "";                // 連線狀態條上那句會自己消失的話
+let linkNoteTimer = null;
+
+/* 推送進來的事情排隊處理。
+
+   兩批事件在演出途中重疊的話，盤面會被演成一半的樣子——而且不會報錯，只會「怪怪的」。
+   `playEvents` 本來就是一個 await 接一個，所以接成一條鏈就夠了，不必另外做鎖。 */
+function queueOnline(fn) {
+  onlineChain = onlineChain.then(fn).catch((e) => console.error("[online]", e));
+  return onlineChain;
+}
+
+const SCREENS = ["start", "online", "waiting", "battle", "builder", "decks"];
+function showScreen(id) {
+  for (const s of SCREENS) $(s).classList.toggle("hidden", s !== id);
+}
+
+/* 動態換掉一個靜態文字的鍵。
+
+   只設 textContent 是不夠的：換語言時 `applyStaticText` 會照 data-t 把它寫回去，
+   於是那句話會在切語言之後默默變回另一個意思。兩邊都設才撐得過一次語言切換。 */
+function setStaticKey(el, key) {
+  if (!el) return;
+  el.dataset.t = key;
+  el.textContent = I18n.t(key);
+}
+
+// ---------- 大廳 ----------
+
+/* 開始畫面上那顆按鈕的字。人數掛在按鈕上，進去之前就看得到現在有沒有人——
+   所以它不用 data-t（那條路只會寫死一句話），由這裡維護。 */
+function renderOnlineBtn() {
+  $("online-btn").textContent = onlineCount > 0
+    ? I18n.t("start.onlineWith", { n: onlineCount }) : I18n.t("start.online");
+}
+
+function openOnline() {
+  $("start-hint").textContent = "";
+  $("on-msg").textContent = "";
+  syncOnlineDeck();
+  $("on-nick").value = localStorage.getItem(NICK_KEY) || "";
+  showScreen("online");
+  showOnlineTab(onlineTab);
+  pollLobby();
+  startLobbyPoll();
+}
+
+function closeOnline() {
+  stopLobbyPoll();
+  showScreen("start");
+}
+
+/* 牌組清單只有一份（`fillDeckSelects`）。這裡複製 #your-deck 的選項而不是自己再生一次：
+   自訂牌組、HP、能力說明全都掛在那些 option 上，生兩次必然有一邊先過時。 */
+function syncOnlineDeck() {
+  const sel = $("on-deck");
+  const keep = sel.value;
+  sel.innerHTML = $("your-deck").innerHTML;
+  const has = Array.from(sel.options).some((o) => o.value === keep);
+  sel.value = has ? keep : $("your-deck").value;
+  renderFaces("on-deck", "on-faces");
+  syncOnlineNote();
+}
+
+/* 選中那副牌組打不打得動。和開始畫面同一條路（`deckStatusOf`），但擋的不是一顆按鈕
+   而是三個入口（開房、加入、入座），所以結果記在旗標上，由 `onlineReady` 統一問。 */
+function syncOnlineNote() {
+  const value = $("on-deck").value;
+  const note = $("on-note");
+  note.className = "hint deck-note";
+  note.textContent = "";
+  note.title = "";
+  onDeckBad = false;
+  if (!value || !value.startsWith("custom:")) return;   // 預設牌組一定合法
+  note.textContent = I18n.t("common.checking");
+  deckStatusOf(value).then((st) => {
+    if ($("on-deck").value !== value) return;           // 期間又換過，這個結果已經過期
+    if (st.unknown) {
+      note.className = "hint deck-note warn";
+      note.textContent = I18n.t("start.cannotVerify");
+      return;                                            // 問不到就別擋人，伺服器還會再驗一次
+    }
+    if (st.ok) { note.textContent = I18n.t("common.hp", { hp: st.hp }); return; }
+    const why = reasonsText(st.errors) || I18n.t("reason.illegal");
+    note.className = "hint deck-note bad";
+    note.textContent = I18n.t("start.deckNotPlayable", { why });
+    note.title = why;
+    onDeckBad = true;
+  });
+}
+
+function onlineReady() {
+  if (onDeckBad) { $("on-msg").textContent = I18n.t("online.pickDeckFirst"); return false; }
+  return true;
+}
+
+/* 暱稱順手記起來：連線對戰多半是同一群人一玩好幾局，每次重打一次名字很煩。
+   送出去的是去掉前後空白後的值，空的就送 null——伺服器那邊會再清一次控制字元。 */
+function nickname() {
+  const v = ($("on-nick").value || "").trim();
+  localStorage.setItem(NICK_KEY, v);
+  return v || null;
+}
+
+function showOnlineTab(which) {
+  onlineTab = which;
+  for (const [id, key] of [["on-tab-tables", "tables"], ["on-tab-code", "code"]]) {
+    const on = key === which;
+    $(id).classList.toggle("on", on);
+    $(id).setAttribute("aria-selected", on ? "true" : "false");
+  }
+  // off 而不是 hidden：收起來的分頁照樣佔位，否則切換時底下的按鈕會跳（見 .on-panes）
+  $("on-tables").classList.toggle("off", which !== "tables");
+  $("on-code").classList.toggle("off", which !== "code");
+}
+
+function startLobbyPoll() {
+  stopLobbyPoll();
+  onlinePoll = setInterval(pollLobby, ONLINE_POLL_MS);
+}
+function stopLobbyPoll() {
+  if (onlinePoll) { clearInterval(onlinePoll); onlinePoll = null; }
+}
+
+/* 牌桌與線上人數都是看板：問不到就讓它停在上一次的樣子。這裡不報錯——大廳每隔幾秒
+   就問一次，一次失敗跳一行紅字只會讓人以為壞了。 */
+async function pollLobby() {
+  try {
+    const [t, o] = await Promise.all([Online.tables(), Online.online()]);
+    renderTables(t.tables || []);
+    onlineCount = o.count || 0;
+    renderOnlineCount();
+    renderOnlineBtn();
+  } catch (e) {
+    console.warn("[online] lobby", e);
+  }
+}
+
+function renderOnlineCount() {
+  $("online-count").textContent = onlineCount > 0
+    ? I18n.t("online.count", { n: onlineCount }) : I18n.t("online.countNone");
+}
+
+function renderTables(list) {
+  tableRows = list;
+  const box = $("table-list");
+  box.innerHTML = "";
+  for (const t of list) box.appendChild(tableRowEl(t));
+}
+
+/* 一列牌桌。暱稱是別人輸入的，所以整列都走 textContent，一個 innerHTML 都不用
+   （design 決策 8：暱稱當敵意資料）。 */
+function tableRowEl(t) {
+  const nick = (i) => (t.nicknames || [])[i] || I18n.t("online.someone");
+  const row = document.createElement("div");
+  row.className = "tablerow " + t.status;
+  row.dataset.table = t.table;
+
+  const name = document.createElement("span");
+  name.className = "tnum";
+  name.textContent = I18n.t("online.tableName", { n: t.table });
+
+  const what = document.createElement("span");
+  what.className = "twho";
+  if (t.status === "waiting") {
+    what.textContent = I18n.t("online.tableWaiting",
+                              { who: nick(0), sec: t.waiting_seconds ?? 0 });
+  } else if (t.status === "playing") {
+    what.textContent = I18n.t("online.tablePlaying", { a: nick(0), b: nick(1) });
+  } else if (t.status === "choosing") {
+    what.textContent = I18n.t("online.tableChoosing");
+  } else {
+    what.textContent = I18n.t("online.tableEmpty");
+  }
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  if (t.status === "empty" || t.status === "waiting") {
+    btn.className = "primary";
+    btn.textContent = t.status === "empty"
+      ? I18n.t("online.sit") : I18n.t("online.sitOpposite");
+    btn.onclick = () => sitDown(t.table, t.status);
+  } else {
+    btn.className = "ghost";
+    btn.textContent = I18n.t("online.tableFull");
+    btn.disabled = true;
+  }
+
+  row.append(name, what, btn);
+  return row;
+}
+
+/* 入座。`expect` 送的是**按下去的那一刻畫面上寫著什麼**——兩個人幾乎同時點同一張空桌
+   時，後到的那個該收到「這桌被佔走了」，而不是莫名其妙變成加入者（spec〈入座〉）。
+   被拒絕時立刻重問一次：畫面上那個「空桌」已經是舊的，讓它馬上變成真正的狀態。 */
+async function sitDown(number, expect) {
+  if (!onlineReady()) return;
+  $("on-msg").textContent = "";
+  try {
+    const data = await Online.sit(number, {
+      ...deckBody($("on-deck").value), nickname: nickname(), expect,
+    });
+    enterRoom({
+      code: data.code, token: data.token, table: number, seat: data.seat,
+      status: data.status, snapshot: data.snapshot,
+      text: I18n.t("online.waitingTable", { n: number }),
+    });
+  } catch (e) {
+    $("on-msg").textContent = errText(e);
+    pollLobby();
+  }
+}
+
+async function createRoom() {
+  if (!onlineReady()) return;
+  $("on-msg").textContent = "";
+  try {
+    const data = await Online.createRoom({
+      ...deckBody($("on-deck").value), nickname: nickname(),
+    });
+    enterRoom({
+      code: data.code, token: data.token, table: null, seat: 0,
+      status: data.status, snapshot: null,
+      text: I18n.t("online.waitingHost"), showCode: true,
+    });
+  } catch (e) {
+    $("on-msg").textContent = errText(e);
+  }
+}
+
+async function joinByCode() {
+  if (!onlineReady()) return;
+  const code = ($("on-join-code").value || "").trim().toUpperCase();
+  if (!code) { $("on-msg").textContent = I18n.t("online.needCode"); return; }
+  $("on-msg").textContent = "";
+  try {
+    const data = await Online.joinRoom(code, {
+      ...deckBody($("on-deck").value), nickname: nickname(),
+    });
+    enterRoom({
+      code: data.code, token: data.token, table: null, seat: 1,
+      status: data.status, snapshot: data.snapshot,
+    });
+  } catch (e) {
+    $("on-msg").textContent = errText(e);
+  }
+}
+
+// ---------- 房間 ----------
+
+/* 進一間房的唯一入口：開房、加入、入座、再戰換房，四條路都走這裡。
+
+   先連線再看狀態：已經開局的話（加入者、兩邊都再戰）直接進對戰畫面，否則停在等待畫面
+   等推送把人帶進去。暱稱另外問一次房間資訊——那是資訊列上要寫的字。 */
+function enterRoom({ code, token, table, seat, status, snapshot, text, showCode = false }) {
+  stopLobbyPoll();
+  state.room = { code, token, table, seat, nicknames: [], unresponsive: [false, false], status };
+  state.seat = seat;
+  waitFor = { code, token, table, text: text || "", showCode };
+  linkState = null;
+  waitNote = "";
+  setLinkNote("");
+  Online.connect({ code, token, seat, nextSeq: 1, handlers: ONLINE_HANDLERS });
+  if (status === "playing" && snapshot) openOnlineBattle(snapshot);
+  else showWaiting();
+  refreshRoomInfo();
+}
+
+const inOnlineBattle = () => !!state.room && !$("battle").classList.contains("hidden");
+
+function openOnlineBattle(snap) {
+  if (!snap || !state.room) return;
+  waitFor = null;
+  stopLobbyPoll();
+  // playEvents 用 matchId 判斷「還在同一局」。連線對戰沒有 match_id，房號就是那個身分：
+  // 換房（再戰）或離開時它會變，正在演的那一段才停得下來。
+  state.matchId = "room:" + state.room.code;
+  state.maxHp = [snap.you.hp, snap.opponent.hp];
+  state.slots = [null, null, null];
+  state.skip = false;
+  clearLog();
+  resetResultButtons();
+  $("result").classList.add("hidden");
+  showScreen("battle");
+  applySnapshot(snap, { resetBoard: true });
+  renderLink();
+}
+
+function showWaiting() {
+  $("wait-what").textContent = waitFor ? waitFor.text : "";
+  const showCode = !!(waitFor && waitFor.showCode);
+  $("wait-code").classList.toggle("hidden", !showCode);
+  $("wait-code-text").textContent = showCode ? waitFor.code : "";
+  showScreen("waiting");
+  renderWaitMsg();
+}
+
+/* 等待畫面上的那一行。連線狀態排在自己的話前面：等對手的時候，「還沒連上」和
+   「在等人」看起來一模一樣——都是什麼都沒發生——所以連線這件事得說出來。 */
+function renderWaitMsg() {
+  if ($("waiting").classList.contains("hidden")) return;
+  if (linkState === "lost") { $("wait-msg").textContent = I18n.t("online.linkLost"); return; }
+  if (linkState !== "open") { $("wait-msg").textContent = I18n.t("online.connecting"); return; }
+  $("wait-msg").textContent = waitNote;
+}
+
+/* 暱稱與「沒有回應」只有這個端點報。開局時問一次，之後由推送維護——
+   暱稱在一間房裡不會變，所以不必輪詢。 */
+async function refreshRoomInfo() {
+  const room = state.room;
+  if (!room) return;
+  try {
+    const info = await Online.roomInfo(room.code);
+    if (state.room !== room) return;      // 期間換過房間了，這份資訊屬於上一間
+    room.nicknames = info.nicknames || [];
+    room.unresponsive = info.unresponsive || [false, false];
+    room.status = info.status;
+    room.table = info.table;
+    if (state.board) renderBars();        // 資訊列上寫的就是暱稱
+    renderLink();
+  } catch (e) {
+    console.warn("[online] room info", e);   // 問不到就先用預設稱呼，不值得擋住開局
+  }
+}
+
+// ---------- 連線狀態條 ----------
+
+function setLinkNote(text, ms = 0) {
+  if (linkNoteTimer) { clearTimeout(linkNoteTimer); linkNoteTimer = null; }
+  linkNote = text;
+  if (text && ms) {
+    linkNoteTimer = setTimeout(() => { linkNoteTimer = null; linkNote = ""; renderLink(); }, ms);
+  }
+}
+
+/* 連線狀態條。它是 position: fixed 的——版面每一塊區域都是固定高度，長在版面裡會把
+   寬螢幕的對戰紀錄擠到重新開始滾動（style.css 的 .linkbar 註解記過這個坑）。
+
+   三件事共用這一條：連線斷了、對手沒有回應、以及一句會自己消失的話（連上了、再等等）。
+   優先序就是這個順序——斷線的時候「對手沒有回應」沒有意義，那是我自己看不到而已。 */
+function renderLink() {
+  const bar = $("link");
+  if (!inOnlineBattle()) { bar.classList.add("hidden"); return; }
+  const text = $("link-text");
+  const btns = $("link-btns");
+  const quiet = !!(state.room.unresponsive || [])[1 - state.seat]
+    && state.room.status === "playing";
+
+  if (linkState === "lost") {
+    text.textContent = I18n.t("online.linkLost");
+    btns.classList.add("hidden");
+  } else if (quiet) {
+    text.textContent = I18n.t("online.opponentQuiet");
+    btns.classList.remove("hidden");
+  } else if (linkNote) {
+    text.textContent = linkNote;
+    btns.classList.add("hidden");
+  } else {
+    bar.classList.add("hidden");
+    return;
+  }
+  bar.classList.remove("hidden");
+}
+
+/* 對手沒有回應時的兩個選擇。判定本身不判負——判負只在還在的那一方主動選擇結束時
+   發生（spec〈對手沒有回應〉），所以這兩顆按鈕是唯一的觸發點。 */
+async function absentChoice(action) {
+  if (!state.room) return;
+  try {
+    await Online.absent(state.room.code, action);
+    if (action === "keep_waiting") setLinkNote(I18n.t("online.keptWaiting"), 3000);
+  } catch (e) {
+    setLinkNote(errText(e), 4000);
+  }
+  renderLink();
+}
+
+// ---------- 推送 ----------
+
+const ONLINE_HANDLERS = {
+  onLink: (what) => {
+    if (what === "lost") { linkState = "lost"; setLinkNote(""); }
+    else if (linkState === "lost") { linkState = "open"; setLinkNote(I18n.t("online.linkBack"), 2500); }
+    else linkState = "open";
+    renderLink();
+    renderWaitMsg();
+  },
+
+  onWelcome: (msg) => queueOnline(async () => {
+    if (!state.room) return;
+    state.room.status = msg.status;
+    if (msg.status === "playing" && msg.snapshot) {
+      // 已經在打了：這是重連（或換房之後連上新的那一間）。畫面開著就只補快照，
+      // 重開一次會把對戰紀錄清掉——那是玩家唯一能回頭看的東西。
+      if (!inOnlineBattle()) openOnlineBattle(msg.snapshot);
+      else if (!state.playing) applySnapshot(msg.snapshot);
+    }
+    refreshRoomInfo();
+  }),
+
+  // 對手加入了。等的人正盯著等待畫面，他不會自己重新整理——只能從這裡把他帶進對戰。
+  onStart: (msg) => queueOnline(async () => {
+    if (!state.room) return;
+    state.room.status = msg.status;
+    await refreshRoomInfo();
+    openOnlineBattle(msg.snapshot);
+  }),
+
+  onUpdate: ({ events, snapshot, status }) => queueOnline(async () => {
+    if (!state.room) return;
+    if (status) state.room.status = status;
+    if (events && events.length) await playEvents(events);
+    if (snapshot) applySnapshot(snapshot);
+    renderLink();
+  }),
+
+  // 對手出手了，還沒結算。自己還沒出牌的話，這是「在等的是你」。
+  onOpponentPicked: ({ snapshot }) => queueOnline(async () => {
+    if (!state.room || state.playing) return;
+    if (snapshot) applySnapshot(snapshot);
+  }),
+
+  onRoom: (msg) => queueOnline(async () => {
+    if (!state.room) return;
+    state.room.status = msg.status;
+    state.room.unresponsive = msg.unresponsive || [false, false];
+    renderLink();
+  }),
+
+  onMoved: (msg) => queueOnline(async () => moveToNewRoom(msg)),
+
+  onClosed: (msg) => queueOnline(async () => roomClosed(msg)),
+
+  onWarn: (e) => console.warn("[online]", e),
+};
+
+/* 牌桌再戰：同一張桌子開了**新的**一間房，房號與 token 都換了（design 決策 5）。
+   舊房間的連線是唯一知道新房號的地方——所以這則推送不能漏接，漏了就只剩一個人在等。 */
+function moveToNewRoom(msg) {
+  stopChoicePoll();
+  resetResultButtons();
+  $("result").classList.add("hidden");
+  enterRoom({
+    code: msg.code, token: msg.token, table: msg.table, seat: msg.seat,
+    status: "waiting", snapshot: null,
+    text: I18n.t("online.waitingTable", { n: msg.table }),
+  });
+  waitNote = I18n.t("online.newRound");
+  renderWaitMsg();
+}
+
+/* 房間沒了。牌桌上多半是對手選了離開（或沒選又不在），朋友房則是建房者關掉了它。
+   沒有什麼好等的，退回大廳並把理由寫在那裡——留在原畫面只會讓人對著一間不存在的房
+   按按鈕。 */
+function roomClosed(msg) {
+  const onTable = !!state.room && state.room.table !== null;
+  const why = (msg && msg.reason === "room_gone" && onTable)
+    ? I18n.t("online.opponentLeftTable") : I18n.t("online.roomClosed");
+  leaveOnline({ back: "online", note: why });
+}
+
+// ---------- 結算之後 ----------
+
+function resetResultButtons() {
+  $("rematch-btn").classList.add("hidden");
+  $("leavetable-btn").classList.add("hidden");
+  $("result-wait").classList.add("hidden");
+  $("result-wait").textContent = "";
+}
+
+/* 牌桌的「選太久算離開」只在有人來看的時候才補算（`tables.refresh` 不開背景任務），
+   所以先按下再戰的那一方得自己去看——否則兩個人會一起等一件沒有人會觸發的事。 */
+function startChoicePoll() {
+  stopChoicePoll();
+  choicePoll = setInterval(() => { Online.tables().catch(() => {}); }, ONLINE_POLL_MS);
+}
+function stopChoicePoll() {
+  if (choicePoll) { clearInterval(choicePoll); choicePoll = null; }
+}
+
+async function chooseAfterMatch(action) {
+  const room = state.room;
+  if (!room || room.table === null) return;
+  try {
+    await Online.choose(room.table, action, room.token);
+  } catch (e) {
+    $("result-wait").textContent = errText(e);
+    $("result-wait").classList.remove("hidden");
+    return;
+  }
+  if (action === "leave") { leaveOnline({ back: "online" }); return; }
+  // 再戰已經記下了。對手也按了的話「moved」會立刻到，不然就在這裡等。
+  $("rematch-btn").classList.add("hidden");
+  $("leavetable-btn").classList.add("hidden");
+  $("result-wait").textContent = I18n.t("online.waitingChoice");
+  $("result-wait").classList.remove("hidden");
+  startChoicePoll();
+}
+
+// ---------- 離開 ----------
+
+/* 離開連線對戰。
+
+   對局中離開就是棄權（spec〈棄權〉），所以要先告訴伺服器再斷線——只把 WebSocket 關掉
+   的話，對手得一路等到「沒有回應」判定才知道發生了什麼事。等待中離開則不算棄權：
+   那一局根本還沒開始（任務 5.7），走的是關房／離座那條路，由呼叫端負責。 */
+async function leaveOnline({ forfeit = false, back = "start", note = "" } = {}) {
+  const room = state.room;
+  if (forfeit && room && room.status === "playing") {
+    try { await Online.forfeit(room.code); } catch (e) { console.warn("[online] forfeit", e); }
+  }
+  Online.stop();
+  stopChoicePoll();
+  state.room = null;
+  state.seat = 0;
+  state.matchId = null;
+  waitFor = null;
+  linkState = null;
+  setLinkNote("");
+  $("link").classList.add("hidden");
+  resetResultButtons();
+  if (back === "online") {
+    openOnline();
+    $("on-msg").textContent = note;
+    return;
+  }
+  goHome();
+}
+
+/* 等待中不等了。開桌者離座要讓牌桌立刻空出來，朋友房則是把房間關掉——
+   兩者都不是棄權，對手也還不存在。 */
+async function cancelWaiting({ back = "online" } = {}) {
+  const w = waitFor;
+  if (!w) { leaveOnline({ back }); return; }
+  try {
+    if (w.table !== null) await Online.leaveTable(w.table, w.token);
+    else await Online.closeRoom(w.code, w.token);
+  } catch (e) {
+    waitNote = errText(e);                    // 關不掉也還是要放人走，房間會自己過期
+    renderWaitMsg();
+  }
+  leaveOnline({ back });
+}
+
+async function copyRoomCode() {
+  const code = $("wait-code-text").textContent;
+  try {
+    await navigator.clipboard.writeText(code);
+    waitNote = I18n.t("online.copied");
+    renderWaitMsg();
+  } catch (e) {
+    // 沒有剪貼簿權限（http、或使用者拒絕）：房號本來就看得見，幫他選起來就好
+    const r = document.createRange();
+    r.selectNodeContents($("wait-code-text"));
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+}
+
 // ---------- 綁定 ----------
 
 $("start-btn").onclick = startMatch;
@@ -2773,18 +3405,69 @@ $("again-btn").onclick = () => {
 };
 $("detail-close").onclick = hideCardDetail;
 
+// 連線對戰
+$("online-btn").onclick = openOnline;
+$("on-back").onclick = closeOnline;
+$("on-deck").onchange = () => { renderFaces("on-deck", "on-faces"); syncOnlineNote(); };
+$("on-tab-tables").onclick = () => showOnlineTab("tables");
+$("on-tab-code").onclick = () => showOnlineTab("code");
+$("on-create").onclick = createRoom;
+$("on-join").onclick = joinByCode;
+// 房號是用手打的，大小寫無所謂——字母表裡本來就沒有小寫
+$("on-join-code").oninput = () => {
+  $("on-join-code").value = $("on-join-code").value.toUpperCase();
+};
+$("on-join-code").onkeydown = (e) => { if (e.key === "Enter") joinByCode(); };
+$("wait-copy").onclick = copyRoomCode;
+$("wait-cancel").onclick = () => cancelWaiting();
+$("link-end").onclick = () => absentChoice("end");
+$("link-wait").onclick = () => absentChoice("keep_waiting");
+$("rematch-btn").onclick = () => chooseAfterMatch("rematch");
+$("leavetable-btn").onclick = () => {
+  if (state.room && state.room.table !== null) { chooseAfterMatch("leave"); return; }
+  leaveOnline({ back: "start" });   // 朋友房：打完就是打完了，回開始畫面
+};
+
 /* 左上角標題＝回開始畫面。對戰還沒分出勝負時先問一次——誤點一下就丟掉整局，
    而重新開始是不可逆的（對局狀態只存在伺服器的記憶體裡，沒有「繼續上一局」）。 */
 $("brand").onclick = () => {
   const inPlay = !$("battle").classList.contains("hidden") && !state.snapshot?.over;
-  if (inPlay) { $("brand-confirm").classList.remove("hidden"); return; }
+  if (inPlay) { askLeave(); return; }
+  // 等待對手時離開不是棄權，是關掉房間／離開牌桌——不先告訴伺服器的話，那張桌子會
+  // 一直寫著「有人在等」，等到寬限時間到了才空出來（spec〈等待對手時離開不算棄權〉）。
+  if (!$("waiting").classList.contains("hidden")) { cancelWaiting({ back: "start" }); return; }
+  if (state.room) { leaveOnline(); return; }
   goHome();
 };
 $("brand-no").onclick = () => $("brand-confirm").classList.add("hidden");
-$("brand-yes").onclick = () => { $("brand-confirm").classList.add("hidden"); goHome(); };
+$("brand-yes").onclick = () => {
+  $("brand-confirm").classList.add("hidden");
+  if (state.room) { leaveOnline({ forfeit: true }); return; }
+  goHome();
+};
+
+/* 離開的問法。連線對戰裡離開就是棄權——這一局直接算輸，而且對手那邊會立刻結束；
+   單人對戰只是丟掉一局還沒存起來的進度。代價不同，問法就不該是同一句
+   （任務 5.7）。 */
+function askLeave() {
+  const what = $("brand-confirm").querySelector("[data-t]");
+  if (state.room) setStaticKey(what, "online.leaveConfirm");
+  else setStaticKey(what, "battle.leaveConfirm");
+  $("brand-confirm").classList.remove("hidden");
+}
 
 function goHome() {
   const resume = tut && tut.resolve;
+  /* 連線對戰的收尾在 leaveOnline（它會先棄權再斷線）。這裡只兜底：goHome 還有別的
+     呼叫端（教學的「回開始畫面」），而一條還連著的 WebSocket 會在開始畫面上繼續
+     收推送、繼續改盤面。 */
+  if (state.room) { Online.stop(); state.room = null; state.seat = 0; }
+  stopLobbyPoll();
+  stopChoicePoll();
+  $("online").classList.add("hidden");
+  $("waiting").classList.add("hidden");
+  $("link").classList.add("hidden");
+  resetResultButtons();
   tut = null;
   tutClearSpot();
   $("coach").classList.add("hidden");
@@ -2870,7 +3553,6 @@ function copyPreset(deckId) {
   return copyDeck(id, true, "start");
 }
 $("card-detail").onclick = (e) => { if (e.target === $("card-detail")) hideCardDetail(); };
-$("rules-btn").onclick = openRules;
 $("rules-top").onclick = openRules;
 $("rules-close").onclick = closeRules;
 $("rules").onclick = (e) => { if (e.target === $("rules")) closeRules(); };

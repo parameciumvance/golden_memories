@@ -1033,6 +1033,27 @@ def test_both_choosing_rematch_starts_a_new_room_on_the_same_table():
     assert tables.status(tables.get(4)) == tables.PLAYING
 
 
+def test_sitting_opposite_tells_the_one_who_was_waiting_that_the_match_started():
+    """spec〈等待對手時看得出在等〉：開桌者 SHALL 從連線上知道對局開始了。
+
+    這一條是兩個分頁的介面測試（test_online_ui）先踩出來的：牌桌那條路原本沒有推
+    「start」，於是開桌者一直停在等待畫面上，而對手已經在打了。房號那條路（join）一直
+    都有推——入口有兩個，而漏掉的永遠是後加的那一個。
+    """
+    a = _sit(1, tables.EMPTY, "gash", "阿賢").json()
+    cm, ws = _ws(a["code"], a["token"])
+    try:
+        assert ws.receive_json()["type"] == "welcome"
+        b = _sit(1, tables.WAITING, "tio", "小美").json()
+        msg = ws.receive_json()
+        assert msg["type"] == "start"
+        assert msg["status"] == rooms.PLAYING
+        assert msg["snapshot"]["viewer"] == 0, "推給開桌者的是他自己的視角"
+        assert b["seat"] == 1
+    finally:
+        cm.__exit__(None, None, None)
+
+
 def test_one_leaving_leaves_the_other_waiting_at_the_table():
     code, t0, t1 = _table_pair(4, "阿賢", "小美")
     client.post(f"/api/room/{code}/forfeit", headers={"X-Room-Token": t0})
