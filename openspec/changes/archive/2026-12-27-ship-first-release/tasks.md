@@ -30,6 +30,6 @@
 ## 5. 上線驗收
 
 - [x] 5.1 `/api/meta` 的 `version` 等於所推的 tag。驗證：`curl https://golden-memories.zatchholic.com/api/meta` 回 `version=v0.1.0`、`assets_installed=true`；另確認首頁（11370 bytes text/html）、卡圖（`/assets/cards/01-180R.jpg`，99821 bytes image/jpeg）、`POST /api/new` 皆為 200
-- [ ] 5.2 從外網（非本機網路）開公開網址完整打完一局，另外各看一眼三種語言的介面與教學對局。驗證：對局可打到結束、卡圖有顯示、三語無缺字
+- [x] 5.2 從外網（非本機網路）開公開網址完整打完一局，另外各看一眼三種語言的介面與教學對局。驗證：對局可打到結束、卡圖有顯示、三語無缺字——使用者以手機行動網路實打一局完成，三語與教學對局皆正常
 - [x] 5.3 實地試一次自動更新：推一個新 tag，不碰 VPS，等待 watchtower 的 poll 週期後確認 `/api/meta` 的 `version` 已變。驗證：版本自動變更，全程沒有登入過 VPS——推 `v0.1.1`，Deploy 綠（1m9s），公開網址的 `version` 在 279 秒後由 `v0.1.0` 變 `v0.1.1`（watchtower poll 週期 300 秒，吻合）。另外確認容器重建後 `card-assets` volume 仍在：`assets_installed` 仍為真，隨機抽 12 張卡圖全部 200
 - [x] 5.4 更新 `TODO.md` §4：記下實際網址、第一個版本號、以及「共用姊妹案 watchtower」這個與 README 原描述不同的決定。驗證：§4 不再把部署列為擱置（標題改為「已上線 2026-12-27」），另加一節記下上線後還欠的兩件事：CI 的測試閘只跑 580/638（沒有 Chrome，58 個瀏覽器測試只在本機跑）、對局存單行程記憶體故每次換版會清空進行中的對局。**檔案改了但沒提交**：`TODO.md` 另有使用者自己未提交的改動，不併進本變更的 commit
