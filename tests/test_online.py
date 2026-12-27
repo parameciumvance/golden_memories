@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from fastapi.testclient import TestClient
@@ -312,3 +314,266 @@ def test_knowing_the_room_code_is_not_knowing_who_you_are():
         r = client.post(f"/api/room/{code}/pick", json={"page": 0}, headers=headers)
         assert r.status_code == 401, f"{headers} 不該被放行"
     assert room.game.picks == [None, None]
+
+
+# ---------- 2.2 事件序號與單一過濾函式 ----------
+
+def _play_round(code, t0, t1):
+    """雙方各出一張，回傳結算那一次的回應。"""
+    _pick(code, t0)
+    return _pick(code, t1)
+
+
+def test_replaying_from_the_start_gives_back_exactly_what_was_handed_out():
+    """回放與推送共用同一個出口，所以逐則對得起來（spec〈斷線重連〉）。"""
+    code, t0, t1 = _two_player_room()
+    room = rooms.peek(code)
+    handed = []
+    for _ in range(3):
+        handed += _play_round(code, t0, t1).json()["events"]
+
+    replayed = rooms.view_events(room, room.seat_of(t1), since=0)
+    assert handed == replayed
+    assert [e["seq"] for e in replayed] == list(range(1, len(replayed) + 1)), "序號 SHALL 連續"
+
+
+def test_replaying_from_a_point_gives_only_what_came_after():
+    code, t0, t1 = _two_player_room()
+    room = rooms.peek(code)
+    _play_round(code, t0, t1)
+    mark = len(room.events)
+    _play_round(code, t0, t1)
+
+    tail = rooms.view_events(room, 1, since=mark)
+    assert tail, "第二回合 SHALL 有事件"
+    assert all(e["seq"] > mark for e in tail)
+    assert rooms.view_events(room, 1, since=len(room.events)) == []
+
+
+def test_the_engine_emits_no_private_event_key_today():
+    """這條是 `PRIVATE_EVENT_KEYS` 的狀態燈。
+
+    那份名單今天一個都攔不到——事件只帶公開盤面。它哪天開始真的攔到東西，這條會先紅，
+    而不是等到有人在對戰中看到對手的手牌。紅了不代表名單錯，代表該去看那則新事件是不是
+    真的該帶那個欄位。
+    """
+    from golden.api.views import PRIVATE_EVENT_KEYS
+    code, t0, t1 = _two_player_room()
+    room = rooms.peek(code)
+    while room.status == rooms.PLAYING:
+        _play_round(code, t0, t1)
+
+    assert room.events, "打完一局 SHALL 有事件"
+    caught = {k for e in room.events for k in e if k in PRIVATE_EVENT_KEYS}
+    assert not caught, (
+        f"事件開始帶這些欄位了：{sorted(caught)}。過濾擋住了，但先去看那則事件是不是"
+        "真的該帶它——擋住只是不讓它外洩，不代表它該存在。")
+
+
+def test_the_room_endpoints_never_reach_past_the_single_event_exit():
+    """結構性檢查：房間的端點 SHALL NOT 自己去碰 `game.log` 或 `room.events`。
+
+    事件外送只有 `rooms.view_events` 一個出口（design 決策 3）。這條讀原始碼而不是看
+    行為，因為「有人另開一條路」在行為上看不出來——今天兩條路的內容一模一樣，要等到
+    有人改了其中一條才會分叉，而那時候分叉的是回放那一條（斷線回來的人走的路）。
+
+    單人對局的 `api_pick` 不在此限：它本來就直接回 `g.log[before:]`，那是 `battle-api`
+    既有的契約，而且那一局只有一個人，沒有要瞞的對象。
+    """
+    import ast
+    src = Path("src/golden/api/app.py").read_text(encoding="utf-8")
+    offenders = []
+    for node in ast.walk(ast.parse(src)):
+        if not isinstance(node, ast.FunctionDef) or not node.name.startswith("api_room"):
+            continue
+        for sub in ast.walk(node):
+            if isinstance(sub, ast.Attribute) and sub.attr in ("log", "events"):
+                offenders.append(f"{node.name} 碰了 .{sub.attr}（第 {sub.lineno} 行）")
+    assert not offenders, (
+        "事件外送只能經 rooms.view_events："
+        + "；".join(offenders))
+
+
+# ---------- 2.3 WebSocket 與連線登記簿 ----------
+
+def _ws(code, token, since=None):
+    """開一條連線並報身分，回傳 (context manager, welcome)。"""
+    cm = client.websocket_connect(f"/api/room/{code}/ws")
+    ws = cm.__enter__()
+    ws.send_json({"token": token})
+    return cm, ws
+
+
+def test_a_connection_is_welcomed_with_its_own_view():
+    code, t0, t1 = _two_player_room()
+    cm, ws = _ws(code, t1)
+    try:
+        hello = ws.receive_json()
+        assert hello["type"] == "welcome"
+        assert hello["seat"] == 1
+        assert hello["status"] == rooms.PLAYING
+        assert hello["snapshot"]["viewer"] == 1
+        assert hello["next_seq"] == 1, "還沒有事件，下一個序號是 1"
+    finally:
+        cm.__exit__(None, None, None)
+
+
+def test_a_connection_without_a_good_token_is_closed():
+    code, t0, t1 = _two_player_room()
+    with client.websocket_connect(f"/api/room/{code}/ws") as ws:
+        ws.send_json({"token": "forged"})
+        with pytest.raises(Exception):
+            ws.receive_json()
+
+
+def test_both_sides_are_pushed_the_round_through_their_own_view():
+    """spec〈出牌與推送〉：雙方的連線各自收到經其視角過濾的事件序列與快照。"""
+    code, t0, t1 = _two_player_room()
+    cm0, ws0 = _ws(code, t0)
+    cm1, ws1 = _ws(code, t1)
+    try:
+        assert ws0.receive_json()["type"] == "welcome"
+        assert ws1.receive_json()["type"] == "welcome"
+
+        _pick(code, t0)
+        # 對手還沒出牌：座位 1 該知道有人已經出手了，座位 0 不該收到結算
+        notice = ws1.receive_json()
+        assert notice["type"] == "opponent_picked"
+
+        _pick(code, t1)
+        m0, m1 = ws0.receive_json(), ws1.receive_json()
+        assert m0["type"] == m1["type"] == "round"
+        assert m0["snapshot"]["viewer"] == 0
+        assert m1["snapshot"]["viewer"] == 1
+        assert m0["events"] == m1["events"], "事件本身是公開的，兩邊看到同一串"
+        assert m0["events"], "結算 SHALL 有事件"
+    finally:
+        cm1.__exit__(None, None, None)
+        cm0.__exit__(None, None, None)
+
+
+def test_the_waiting_host_is_told_when_the_opponent_arrives():
+    """建房者盯著「等待對手」的畫面，他不會自己重新整理。"""
+    a = client.post("/api/room", json={"deck": "gash"}).json()
+    cm, ws = _ws(a["code"], a["token"])
+    try:
+        hello = ws.receive_json()
+        assert hello["status"] == rooms.WAITING
+        assert hello["snapshot"] is None, "還沒開局就沒有快照"
+
+        client.post(f"/api/room/{a['code']}/join", json={"deck": "tio"})
+        start = ws.receive_json()
+        assert start["type"] == "start"
+        assert start["status"] == rooms.PLAYING
+        assert start["snapshot"]["viewer"] == 0
+    finally:
+        cm.__exit__(None, None, None)
+
+
+def test_a_closed_connection_leaves_the_registry():
+    code, t0, t1 = _two_player_room()
+    room = rooms.peek(code)
+    cm, ws = _ws(code, t0)
+    ws.receive_json()
+    assert len(rooms.conns_of(room, 0)) == 1
+    cm.__exit__(None, None, None)
+    assert len(rooms.conns_of(room, 0)) == 0, "斷線 SHALL 從登記簿移除"
+
+
+# ---------- 2.4 結算前看不到對手選了什麼 ----------
+
+def test_picking_first_tells_the_opponent_nothing_about_what_you_picked():
+    """spec〈出牌與推送〉：一方已出牌、另一方未出牌時，對手的視角 SHALL NOT 多出東西。
+
+    這裡比對的是整個 `opponent` 區塊而不是挑幾個欄位——挑欄位只能擋住想得到的洩漏，
+    比整塊才擋得住「有人新增了一個欄位」。
+
+    `current_page` 剛好幫了忙：它要到結算時才更新（對頁保留到下次選牌），所以在對手還沒
+    出牌的那段時間，雙方看到的都還是上一回合那組。這不是新做的，是現成的。
+    """
+    code, t0, t1 = _two_player_room()
+    room = rooms.peek(code)
+    from golden.api.views import snapshot
+
+    before = snapshot(room.game, 1)["opponent"]
+    _pick(code, t0)
+    after = snapshot(room.game, 1)["opponent"]
+
+    assert after == before, (
+        "座位 0 出牌之後，座位 1 眼中的對手區塊變了：\n"
+        f"  多出來的鍵：{sorted(set(after) - set(before))}\n"
+        f"  值變了的鍵：{sorted(k for k in before if before[k] != after.get(k))}")
+
+
+def test_a_reconnecting_player_still_cannot_see_the_pending_pick():
+    """重連是另一條路。走 WebSocket 回來的人拿到的快照同樣不該洩漏。"""
+    code, t0, t1 = _two_player_room()
+    cm, ws = _ws(code, t1)
+    try:
+        clean = ws.receive_json()["snapshot"]["opponent"]
+    finally:
+        cm.__exit__(None, None, None)
+
+    _pick(code, t0)
+
+    cm, ws = _ws(code, t1)
+    try:
+        after = ws.receive_json()["snapshot"]["opponent"]
+    finally:
+        cm.__exit__(None, None, None)
+    assert after == clean
+
+
+# ---------- 2.5 增量回放 ----------
+
+def test_the_replay_endpoint_matches_what_was_pushed():
+    """斷線期間推出去的事件，回來以序號查詢要拿到同一串（spec〈斷線重連〉）。"""
+    code, t0, t1 = _two_player_room()
+    cm, ws = _ws(code, t1)
+    ws.receive_json()
+    mark = 0
+
+    pushed = []
+    try:
+        _pick(code, t0); ws.receive_json()          # opponent_picked
+        _pick(code, t1)
+        pushed += ws.receive_json()["events"]
+        _pick(code, t0); ws.receive_json()
+        _pick(code, t1)
+        pushed += ws.receive_json()["events"]
+    finally:
+        cm.__exit__(None, None, None)
+
+    r = client.get(f"/api/room/{code}/events", params={"since": mark},
+                   headers={"X-Room-Token": t1})
+    assert r.status_code == 200, r.text
+    assert r.json()["events"] == pushed
+    assert r.json()["next_seq"] == len(pushed) + 1
+
+
+def test_the_replay_endpoint_needs_the_right_token():
+    code, t0, t1 = _two_player_room()
+    r = client.get(f"/api/room/{code}/events", headers={"X-Room-Token": "forged"})
+    assert r.status_code == 401
+    assert r.json()["detail"]["code"] == "bad_token"
+
+
+# ---------- 2.6 心跳 ----------
+
+def test_an_idle_connection_still_hears_from_the_server(monkeypatch):
+    """閒置的連線 SHALL 收得到心跳。
+
+    等待對手的房間可能很久都沒有事件，而通道與中介會關掉看起來沒事的連線。沒有心跳的
+    話，我們這一端要到下一次推送失敗才發現——而那時候玩家已經乾等很久了。
+    """
+    from golden.api import app as app_module
+    monkeypatch.setattr(app_module, "WS_HEARTBEAT_SECONDS", 0.05)
+
+    a = client.post("/api/room", json={"deck": "gash"}).json()
+    cm, ws = _ws(a["code"], a["token"])
+    try:
+        assert ws.receive_json()["type"] == "welcome"
+        assert ws.receive_json()["type"] == "ping", "閒置了卻沒有心跳"
+        assert ws.receive_json()["type"] == "ping", "心跳 SHALL 持續"
+    finally:
+        cm.__exit__(None, None, None)

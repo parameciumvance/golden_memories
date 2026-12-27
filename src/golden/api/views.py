@@ -267,3 +267,32 @@ def snapshot(game: Game, viewer: int = 0) -> dict:
         "draw": game.draw,
         "you_won": (game.phase == GAME_OVER and game.winner == viewer),
     }
+
+
+# 事件 SHALL NOT 帶出去的欄位名。
+
+# 今天的事件（`Game.emit`）只帶公開盤面——HP、心之力、盾、攻擊力、有沒有 SET 的布林——
+# 所以這份名單一個都攔不到。它存在是為了**將來**：`_opponent_view` 已經小心地排除了
+# pool 內容、pending 與 set_slot 內容，但那只擋住快照那條路。事件是另一條路，而且
+# 兩個人對打時，對手看得到的每一則事件都是他本來不該知道的東西的潛在出口。
+#
+# 配套的測試（test_online）斷言引擎目前一個都不發這些欄位：這份名單哪天開始真的攔到
+# 東西，那條測試會先紅，而不是等到有人在對戰中看到對手的手牌。
+PRIVATE_EVENT_KEYS = frozenset({
+    "pool", "pending", "hand", "deck", "candidates",
+    "set_page", "set_card", "set_slot",
+})
+
+
+def event_view(event: dict, viewer: int) -> dict:
+    """一則事件在某個座位眼中的樣子。
+
+    這是事件離開伺服器的**唯一**出口：推送與 `events?since=N` 的回放共用它。今天兩者
+    的內容相同，所以看起來像多餘的一層——而正是那個「看起來多餘」會讓人日後只改其中
+    一條路。回放是斷線回來的人走的路，也就是最不容易在測試裡被看見的那一條。
+
+    `viewer` 目前沒有被用到：事件裡的索引是絕對座位（`[座位0, 座位1]`），由前端依快照
+    的 `viewer` 決定哪一邊是自己。保留這個參數是因為「這則事件該給誰看」本來就該是這個
+    函式回答的問題，而不是呼叫端各自判斷。
+    """
+    return {k: v for k, v in event.items() if k not in PRIVATE_EVENT_KEYS}

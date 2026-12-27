@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import secrets
 import time
 import unicodedata
@@ -82,6 +83,19 @@ def new_token() -> str:
     return secrets.token_urlsafe(24)
 
 
+@dataclass(eq=False)
+class Conn:
+    """一條連線。
+
+    只是一個佇列加上它屬於誰。WebSocket 本身留在端點那一層——這一層不該知道訊息是怎麼
+    送出去的，日後若換成 SSE，換掉的是端點，這個登記簿原封不動（design 決策 2 的退路）。
+
+    `eq=False` 是為了放進 set：兩條連線即使內容一樣也是不同的連線。
+    """
+
+    queue: asyncio.Queue = field(default_factory=asyncio.Queue)
+
+
 @dataclass
 class Seat:
     """一個座位：誰坐在這裡、用什麼牌組。"""
@@ -89,8 +103,8 @@ class Seat:
     token: str
     deck: Deck
     nickname: str | None = None
-    # 這個座位目前的連線。推送、線上人數與〈對手沒有回應〉都讀它（第 2、3 組任務）。
-    conns: set = field(default_factory=set)
+    # 這個座位目前的連線。推送、線上人數與〈對手沒有回應〉都讀它。
+    conns: set[Conn] = field(default_factory=set)
 
 
 @dataclass
@@ -103,6 +117,10 @@ class Room:
     seen: float = field(default_factory=now)
     # 這間房屬於哪一張牌桌（第 4 組任務）。None 表示朋友房。
     table: int | None = None
+    # 已發生的事件，每則帶一個房內單調遞增的序號。引擎的 `game.log` 是真相，這份是它的
+    # 「已送出」副本——斷線的人回來時要能從某個序號接下去，而 `game.log` 的索引會因為
+    # 房間重建（牌桌再戰）而歸零，序號不會。
+    events: list[dict] = field(default_factory=list)
 
     @property
     def status(self) -> str:
@@ -123,6 +141,85 @@ class Room:
 
     def occupied(self) -> int:
         return sum(1 for s in self.seats if s is not None)
+
+
+def record(room: Room, raw: list[dict]) -> list[dict]:
+    """把引擎剛產生的事件收進房間的事件流，配上序號。回傳新收的那幾則（含序號）。"""
+    out = []
+    for e in raw:
+        out.append({"seq": len(room.events) + 1, **e})
+        room.events.append(out[-1])
+    return out
+
+
+def submit(room: Room, seat: int, page: int | None) -> list[dict]:
+    """替某個座位出牌，回傳**這個座位看得到**的新事件（空的就表示對手還沒送出）。
+
+    引擎的 `submit_pick` 在雙方都到齊時才 `_resolve_round`，所以「有沒有結算」看事件
+    有沒有長出來就知道，不必另外記狀態。`IllegalCommand` 原樣往上拋，由 API 那一層轉
+    成帶原因碼的 400。
+
+    收事件與過濾都在這裡，端點拿到的已經是能直接送出去的東西——端點 SHALL NOT 自己去
+    碰 `game.log` 或 `room.events`（design 決策 3，test_online 有一條結構性測試釘著）。
+    """
+    from ..engine.engine import submit_pick
+    g = room.game
+    before = len(g.log)
+    submit_pick(g, seat, page)
+    fresh = record(room, g.log[before:])
+    room.seen = now()
+    return view_events(room, seat, since=fresh[0]["seq"] - 1) if fresh else []
+
+
+def view_events(room: Room, seat: int, since: int = 0) -> list[dict]:
+    """某個座位從 `since` 之後該看到的事件。
+
+    **事件離開房間的唯一出口。** 推送走它，`events?since=N` 的回放也走它——兩條路共用
+    同一個過濾（`views.event_view`）是 design 決策 3 的全部重點。今天兩者的內容相同，
+    所以分成兩條各自切 `room.events` 的程式碼不會有人看出問題；會出問題的是日後有人加
+    一則帶私有資料的事件，想到了推送那條路，沒想到回放那條。
+    """
+    from .views import event_view
+    return [event_view(e, seat) for e in room.events if e["seq"] > since]
+
+
+def latest_seq(room: Room) -> int:
+    """目前最後一則事件的序號。重連的人從這裡知道自己落後多少。"""
+    return room.events[-1]["seq"] if room.events else 0
+
+
+def attach(room: Room, seat: int, conn: Conn) -> None:
+    room.seats[seat].conns.add(conn)
+    room.seen = now()
+
+
+def detach(room: Room, seat: int, conn: Conn) -> None:
+    s = room.seats[seat]
+    if s is not None:
+        s.conns.discard(conn)
+
+
+def conns_of(room: Room, seat: int) -> set[Conn]:
+    s = room.seats[seat]
+    return set(s.conns) if s is not None else set()
+
+
+def push(room: Room, per_seat) -> None:
+    """推給房裡的每一條連線。`per_seat(seat)` 回傳該座位該收到的訊息，回 None 表示不推。
+
+    推給**每一條**連線，包括剛剛送出指令的那個人自己——他的 HTTP 回應裡已經有同樣的
+    事件了，所以會收到兩次。這是刻意的：客戶端依序號去重（事件都帶 `seq`），而「同一則
+    事件可能從兩條路到達」比「某些情況下不推給自己」好推理得多——後者要在每個呼叫點判斷
+    誰是自己，而那正是漏推的來源。
+    """
+    for i, s in enumerate(room.seats):
+        if s is None or not s.conns:
+            continue
+        msg = per_seat(i)
+        if msg is None:
+            continue
+        for c in list(s.conns):
+            c.queue.put_nowait(msg)
 
 
 # 房間表（單行程，見 openspec deployment〈容器化單行程服務〉）。

@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import mimetypes
 import os
@@ -13,7 +14,7 @@ import secrets
 import time
 from dataclasses import dataclass
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -448,7 +449,7 @@ def api_room_create(body: RoomCreate):
 
 
 @app.post("/api/room/{code}/join")
-def api_room_join(code: str, body: RoomJoin):
+async def api_room_join(code: str, body: RoomJoin):
     room = _room_or_404(code)
     if room.table is not None:
         # 牌桌的房間只能經牌桌入座，否則把房號貼出去就能繞過排隊。
@@ -460,6 +461,10 @@ def api_room_join(code: str, body: RoomJoin):
     except rooms.RoomFull:
         raise HTTPException(status_code=409,
                             detail=issue("room_full", room=code).as_dict())
+    # 等著的建房者正盯著「等待對手」的畫面，他不會自己重新整理（spec〈等待對手時看得出
+    # 在等〉）。開局這件事只能從這裡推出去。
+    rooms.push(room, lambda i: {"type": "start", "status": room.status,
+                                "snapshot": snapshot(room.game, i)})
     return {
         "code": room.code,
         "token": room.seats[seat].token,
@@ -490,7 +495,7 @@ def _playing_or_409(room: rooms.Room):
 
 
 @app.post("/api/room/{code}/pick")
-def api_room_pick(code: str, body: Pick, x_room_token: str = Header(default="")):
+async def api_room_pick(code: str, body: Pick, x_room_token: str = Header(default="")):
     """房間裡的出牌。
 
     token 走標頭而不是查詢字串：URL 會進通道的存取記錄、進瀏覽器歷史、進任何中間層的
@@ -502,12 +507,21 @@ def api_room_pick(code: str, body: Pick, x_room_token: str = Header(default=""))
     room = _room_or_404(code)
     seat = _seat_or_401(room, x_room_token)
     g = _playing_or_409(room)
-    before = len(g.log)
     try:
-        submit_pick(g, seat, body.page)
+        events = rooms.submit(room, seat, body.page)
     except IllegalCommand as e:
         raise HTTPException(status_code=400, detail=e.issue.as_dict())
-    events = g.log[before:]
+    if events:
+        # 結算了才推。對手在等的就是這個；自己也會收到一份（依序號去重，見 rooms.push）。
+        rooms.push(room, lambda i: {"type": "round", "status": room.status,
+                                    "snapshot": snapshot(g, i),
+                                    "events": rooms.view_events(
+                                        room, i, since=events[0]["seq"] - 1)})
+    else:
+        # 還沒結算，但對手該知道「這個人已經出手了」——不然他不知道在等的是自己。
+        rooms.push(room, lambda i: None if i == seat else {
+            "type": "opponent_picked", "status": room.status,
+            "snapshot": snapshot(g, i)})
     return {
         "code": room.code,
         "status": room.status,
@@ -516,6 +530,106 @@ def api_room_pick(code: str, body: Pick, x_room_token: str = Header(default=""))
         "snapshot": snapshot(g, seat),
         "events": events,
     }
+
+
+@app.get("/api/room/{code}/events")
+def api_room_events(code: str, since: int = 0, x_room_token: str = Header(default="")):
+    """`since` 之後的事件，經這個座位的視角過濾。
+
+    斷線回來的人走這條路補齊缺口。它與推送共用 `rooms.view_events`——兩條路同一個出口
+    是 design 決策 3 的重點，而回放正是最不容易在測試裡被看見的那一條。
+    """
+    room = _room_or_404(code)
+    seat = _seat_or_401(room, x_room_token)
+    return {
+        "code": room.code,
+        "status": room.status,
+        "events": rooms.view_events(room, seat, since=since),
+        "next_seq": rooms.latest_seq(room) + 1,
+    }
+
+
+# token 不合法時用的關閉碼。4000-4999 是應用自訂區間；4401 取 HTTP 401 的形狀，
+# 讓前端不必解析關閉原因的字串就知道「這不是網路問題，重連也沒用」。
+WS_BAD_TOKEN = 4401
+# 客戶端連上後遲遲不報身分就斷掉。沒有這個上限，任何人都能靠開著不說話的連線佔資源。
+WS_HELLO_TIMEOUT = 10.0
+# 心跳間隔。等待對手的房間可能很久都沒有事件，而通道與中介會關掉看起來沒事的連線——
+# 關掉之後我們這一端要到下一次推送失敗才會發現，而那時候玩家已經乾等很久了。
+WS_HEARTBEAT_SECONDS = 25.0
+
+
+@app.websocket("/api/room/{code}/ws")
+async def api_room_ws(ws: WebSocket, code: str):
+    """房間的推送連線。
+
+    token 走**連上之後的第一個訊息**，不走查詢字串：瀏覽器的 WebSocket 不能設標頭，
+    而 URL 會進通道的存取記錄、進瀏覽器歷史（design 決策 7）。這是 WebSocket 相對於
+    SSE 的實際差別之一——`EventSource` 連這條路都沒有。
+
+    這一層只負責搬運：該推什麼由 `rooms.push` 的呼叫端決定，這裡只是把佇列裡的東西
+    送出去，並在連線斷掉時把自己從登記簿移除。
+    """
+    await ws.accept()
+    try:
+        hello = await asyncio.wait_for(ws.receive_json(), timeout=WS_HELLO_TIMEOUT)
+    except (asyncio.TimeoutError, WebSocketDisconnect, ValueError, TypeError):
+        await ws.close(code=WS_BAD_TOKEN)
+        return
+
+    room = rooms.get(code)
+    seat = room.seat_of(str(hello.get("token") or "")) if room is not None else None
+    if room is None or seat is None:
+        await ws.close(code=WS_BAD_TOKEN)
+        return
+
+    conn = rooms.Conn()
+    rooms.attach(room, seat, conn)
+    try:
+        await ws.send_json({
+            "type": "welcome",
+            "seat": seat,
+            "status": room.status,
+            "snapshot": snapshot(room.game, seat) if room.game is not None else None,
+            # 落後的人拿這個去呼叫 events?since=N 補齊。這裡刻意不自己回放：
+            # 增量查詢是獨立的一條路（spec〈斷線重連〉），兩邊各做各的才驗得出一致。
+            "next_seq": rooms.latest_seq(room) + 1,
+        })
+        await _ws_pump(ws, conn)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        rooms.detach(room, seat, conn)
+
+
+async def _ws_pump(ws: WebSocket, conn: rooms.Conn) -> None:
+    """把佇列裡的訊息送出去，同時盯著對方有沒有斷線。
+
+    要同時等兩件事：佇列有東西（要送出去）、客戶端送了東西來（或關閉了）。只等其中一邊
+    的話，另一邊發生時這個協程還卡在原地——卡在 `receive` 就推不出去，卡在 `queue.get`
+    就不知道人已經走了，而「人已經走了」正是〈對手沒有回應〉的判定依據。
+    """
+    incoming = asyncio.create_task(ws.receive_text())
+    outgoing = asyncio.create_task(conn.queue.get())
+    try:
+        while True:
+            done, _ = await asyncio.wait({incoming, outgoing},
+                                         timeout=WS_HEARTBEAT_SECONDS,
+                                         return_when=asyncio.FIRST_COMPLETED)
+            if not done:
+                # 兩邊都沒動靜，送一下讓中介知道這條連線還活著。送不出去就會拋，
+                # 於是我們立刻知道對方已經不在了，而不是繼續對著一條死連線推訊息。
+                await ws.send_json({"type": "ping"})
+                continue
+            if outgoing in done:
+                await ws.send_json(outgoing.result())
+                outgoing = asyncio.create_task(conn.queue.get())
+            if incoming in done:
+                incoming.result()   # 斷線時在這裡拋 WebSocketDisconnect
+                incoming = asyncio.create_task(ws.receive_text())
+    finally:
+        for t in (incoming, outgoing):
+            t.cancel()
 
 
 # ---- 靜態資源（API 路由已於上方註冊，優先；mount 置於最後） ----
