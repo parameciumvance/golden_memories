@@ -3553,6 +3553,7 @@ function copyPreset(deckId) {
   return copyDeck(id, true, "start");
 }
 $("card-detail").onclick = (e) => { if (e.target === $("card-detail")) hideCardDetail(); };
+$("rules-btn").onclick = openRules;
 $("rules-top").onclick = openRules;
 $("rules-close").onclick = closeRules;
 $("rules").onclick = (e) => { if (e.target === $("rules")) closeRules(); };
