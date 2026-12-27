@@ -221,7 +221,11 @@
     "room_full": "這間房已經滿了",
     "room_table_only": "這是牌桌的房間，請從牌桌入座",
     "room_not_started": "這局還沒開始",
-    "bad_token": "這個身分無法在這間房出手"
+    "bad_token": "這個身分無法在這間房出手",
+    "room_close_started": "對局已經開始，不能關閉房間（可以棄權）",
+    "room_close_table": "牌桌的房間請從牌桌離開",
+    "opponent_present": "對手還在，沒有什麼好結束的",
+    "bad_choice": "不認得這個選擇：{action}"
   },
   "slot": {
     "L": "左",

@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import secrets
 import time
 import unicodedata
@@ -29,6 +30,30 @@ ROOM_CODE_LENGTH = 6
 # 暱稱長度上限。這個數字同時是版面的事：`battle-ui`〈畫面佈局穩定〉要求各區域固定
 # 高度，而暱稱會出現在對戰畫面的資訊列裡，一個沒有上限的暱稱能把那一列撐開。
 NICKNAME_MAX = 16
+
+# 一個座位沒有任何連線多久，算「沒有回應」。
+#
+# 姊妹案的判定是「輪到該方時該方沒有連線超過 60 秒」。我們是雙方同時出牌，沒有「輪到
+# 誰」，所以判定簡化為「這個座位沒有任何連線超過 60 秒」（design 決策 4）。連著但發呆的
+# 人不會被判定——那是刻意的：我們沒有辦法替人出一張沒有後果的牌，所以也不該假裝可以。
+UNRESPONSIVE_SECONDS = 60.0
+
+
+def _ttl_from_env(raw: str | None) -> float:
+    """房間的生存期（秒），自最後一次存取起算。缺省 1 小時，與單人對局同一個數量級。
+
+    壞值在匯入時就炸掉，不默默退回預設：打錯一個字就讓房間永遠不過期，而記憶體長出來
+    之前沒有任何徵兆（spec〈房間的生存期〉）。
+    """
+    if not raw:
+        return 3600.0
+    ttl = float(raw)
+    if ttl <= 0:
+        raise ValueError(f"GOLDEN_ROOM_TTL_SECONDS 必須為正數，得到 {raw!r}")
+    return ttl
+
+
+ROOM_TTL_SECONDS = _ttl_from_env(os.environ.get("GOLDEN_ROOM_TTL_SECONDS"))
 
 # 房間狀態。
 WAITING = "waiting"     # 建好了，對手還沒加入
@@ -105,6 +130,11 @@ class Seat:
     nickname: str | None = None
     # 這個座位目前的連線。推送、線上人數與〈對手沒有回應〉都讀它。
     conns: set[Conn] = field(default_factory=set)
+    # 從什麼時候起沒有任何連線。None 表示現在連著。
+    #
+    # 預設是「現在」而不是 None：一個從來沒有連上來的人就是沒有在回應，和連過又走掉的
+    # 人沒有分別。把沒連過當成「還好好的」會讓一個開了房就關掉分頁的人把對手卡在那裡。
+    gone_since: float | None = field(default_factory=now)
 
 
 @dataclass
@@ -121,6 +151,11 @@ class Room:
     # 「已送出」副本——斷線的人回來時要能從某個序號接下去，而 `game.log` 的索引會因為
     # 房間重建（牌桌再戰）而歸零，序號不會。
     events: list[dict] = field(default_factory=list)
+    # 每個座位目前是否被判定沒有回應。存起來而不是每次重算，是為了知道它「變了」——
+    # 變了才推送，不然每次心跳都推一次同樣的東西。
+    unresponsive: list[bool] = field(default_factory=lambda: [False, False])
+    # 這一局怎麼結束的。正常打完為 None；棄權為 "forfeit"，對手沒有回應被結束為 "absent"。
+    outcome: str | None = None
 
     @property
     def status(self) -> str:
@@ -189,14 +224,22 @@ def latest_seq(room: Room) -> int:
 
 
 def attach(room: Room, seat: int, conn: Conn) -> None:
-    room.seats[seat].conns.add(conn)
+    s = room.seats[seat]
+    s.conns.add(conn)
+    # 回來了就不再是沒有回應。清的是判定本身，不只是計時——spec〈對手沒有回應〉的
+    # 「回來就清除判定」釘的是這一句。
+    s.gone_since = None
+    room.unresponsive[seat] = False
     room.seen = now()
 
 
 def detach(room: Room, seat: int, conn: Conn) -> None:
     s = room.seats[seat]
-    if s is not None:
-        s.conns.discard(conn)
+    if s is None:
+        return
+    s.conns.discard(conn)
+    if not s.conns and s.gone_since is None:
+        s.gone_since = now()
 
 
 def conns_of(room: Room, seat: int) -> set[Conn]:
@@ -220,6 +263,64 @@ def push(room: Room, per_seat) -> None:
             continue
         for c in list(s.conns):
             c.queue.put_nowait(msg)
+
+
+def end_match(room: Room, winner: int, reason: str) -> list[dict]:
+    """由房間這一層宣告對局結束。回傳新產生的事件（已收進事件流）。
+
+    **為什麼不是引擎做這件事**：`battle-engine`〈對戰長度與勝負判定〉講的是 HP 歸零與
+    10 回合——那是**打出來的**結局。棄權與「對手不在了」不是遊戲規則，是房間層的事件，
+    和姊妹案把計時器與逾時代打放在 API 層、引擎無感是同一個哲學。
+
+    這裡只用 `Game` 的公開欄位與 `emit`，沒有動到任何規則：沒有任何卡、能力或結算會因為
+    這個函式而算出不同的數字。`game_over` 事件多帶一個 `reason`，正常打完的那條沒有它。
+    """
+    g = room.game
+    from ..engine.state import GAME_OVER
+    before = len(g.log)
+    g.phase = GAME_OVER
+    g.winner = winner
+    g.draw = False
+    g.emit("game_over", winner=winner, reason=reason,
+           hps=[p.hp for p in g.players])
+    room.outcome = reason
+    room.seen = now()
+    return record(room, g.log[before:])
+
+
+def is_unresponsive(room: Room, seat: int) -> bool:
+    """這個座位現在是否沒有回應。連著就不是，不管之前離開多久。"""
+    s = room.seats[seat]
+    if s is None or s.conns:
+        return False
+    return s.gone_since is not None and now() - s.gone_since >= UNRESPONSIVE_SECONDS
+
+
+def keep_waiting(room: Room, seat: int) -> None:
+    """「繼續等」：清掉這次的判定，並從現在起重新計時。
+
+    重新計時而不是單純清旗標——spec〈對手沒有回應〉說「自那時起再次沒有連線滿 60 秒」。
+    只清旗標的話，下一次心跳會立刻又判一次，「繼續等」就等於沒按。
+    """
+    room.unresponsive[seat] = False
+    s = room.seats[seat]
+    if s is not None and not s.conns:
+        s.gone_since = now()
+
+
+def refresh_unresponsive(room: Room) -> bool:
+    """重算兩個座位的判定，回傳有沒有變。
+
+    只在對局進行中判定：還沒開局時沒有對手可以等，而等待中的牌桌有它自己的規則
+    （`game-tables`〈等待中的離開與斷線〉）。
+    """
+    if room.status != PLAYING:
+        return False
+    fresh = [is_unresponsive(room, i) for i in range(len(room.seats))]
+    if fresh == room.unresponsive:
+        return False
+    room.unresponsive = fresh
+    return True
 
 
 # 房間表（單行程，見 openspec deployment〈容器化單行程服務〉）。
@@ -263,12 +364,57 @@ def join(room: Room, deck: Deck, nickname: str | None = None) -> int:
     return free
 
 
+def expired(room: Room) -> bool:
+    return now() - room.seen > ROOM_TTL_SECONDS
+
+
+def abandoned(room: Room) -> bool:
+    """對局中但兩個座位都沒有回應——沒有人會回來按任何按鈕了（spec〈雙方都沒有回應〉）。
+
+    這種房間不能靠心跳發現：兩邊都沒有連線，就沒有任何一條 `_ws_pump` 在跑。所以它只能
+    在有人來碰的時候、或下一次掃描時被收掉。
+    """
+    return room.status == PLAYING and all(is_unresponsive(room, i)
+                                          for i in range(len(room.seats)))
+
+
 def get(code: str) -> Room | None:
-    """取房間並重新起算生存期。取不到時回 None，由呼叫端決定回什麼。"""
+    """取房間並重新起算生存期。取不到、已過期、或已被丟下的房間都回 None。
+
+    過期與不存在回同一個結果：對客戶端而言那是同一件事，不需要新的處理路徑
+    （spec〈房間的生存期〉）。
+    """
     room = _rooms.get(code)
-    if room is not None:
-        room.seen = now()
+    if room is None:
+        return None
+    if expired(room) or abandoned(room):
+        _close(room)
+        return None
+    room.seen = now()
     return room
+
+
+def _close(room: Room) -> None:
+    """刪掉房間並踢掉還連著的人。牌桌的回收由 `game-tables` 那一層接手（第 4 組）。"""
+    for s in room.seats:
+        if s is None:
+            continue
+        for c in list(s.conns):
+            c.queue.put_nowait({"type": "closed", "reason": "room_gone"})
+    _rooms.pop(room.code, None)
+
+
+def sweep() -> list[Room]:
+    """掃掉過期與被丟下的房間，回傳被收掉的那些。
+
+    只在建房與查線上人數時呼叫，不在每次出牌時掃——出牌很頻繁，掃全表是白費的 O(n)
+    （與單人對局的 `_evict_expired` 同一個理由）。沒有人來碰的房間由這裡收，有人來碰的
+    由 `get` 當場收。
+    """
+    dead = [r for r in _rooms.values() if expired(r) or abandoned(r)]
+    for r in dead:
+        _close(r)
+    return dead
 
 
 def peek(code: str) -> Room | None:

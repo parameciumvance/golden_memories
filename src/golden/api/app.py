@@ -436,6 +436,7 @@ def _room_or_404(code: str) -> rooms.Room:
 
 @app.post("/api/room")
 def api_room_create(body: RoomCreate):
+    rooms.sweep()   # 建房時順手收掉過期與被丟下的房間，不開背景任務
     deck = _deck_or_400(body.deck, body.deck_spec)
     room = rooms.create(deck, nickname=body.nickname)
     return {
@@ -513,7 +514,7 @@ async def api_room_pick(code: str, body: Pick, x_room_token: str = Header(defaul
         raise HTTPException(status_code=400, detail=e.issue.as_dict())
     if events:
         # 結算了才推。對手在等的就是這個；自己也會收到一份（依序號去重，見 rooms.push）。
-        rooms.push(room, lambda i: {"type": "round", "status": room.status,
+        rooms.push(room, lambda i: {"type": "update", "status": room.status,
                                     "snapshot": snapshot(g, i),
                                     "events": rooms.view_events(
                                         room, i, since=events[0]["seq"] - 1)})
@@ -530,6 +531,117 @@ async def api_room_pick(code: str, body: Pick, x_room_token: str = Header(defaul
         "snapshot": snapshot(g, seat),
         "events": events,
     }
+
+
+def _push_update(room: rooms.Room, events: list[dict]) -> None:
+    """把一批新事件推給房裡每一條連線，各自經其座位過濾。
+
+    結算、棄權、對手不在了而結束——全部走這一條。型別只有一種（`update`）是刻意的：
+    客戶端只要會處理「事件 + 快照」就夠了，每多一種型別就多一個會被漏接的分支。
+    """
+    if not events:
+        return
+    since = events[0]["seq"] - 1
+    rooms.push(room, lambda i: {
+        "type": "update",
+        "status": room.status,
+        "snapshot": snapshot(room.game, i),
+        "events": rooms.view_events(room, i, since=since),
+    })
+
+
+class AbsentChoice(BaseModel):
+    """對手沒有回應時的兩個選擇。"""
+    action: str   # "end"（結束，我獲勝）或 "keep_waiting"（繼續等）
+
+
+@app.post("/api/room/{code}/forfeit")
+async def api_room_forfeit(code: str, x_room_token: str = Header(default="")):
+    """棄權。隨時可以，不限於自己尚未出牌時（spec〈棄權〉）。"""
+    room = _room_or_404(code)
+    seat = _seat_or_401(room, x_room_token)
+    _playing_or_409(room)
+    _push_update(room, rooms.end_match(room, winner=1 - seat, reason="forfeit"))
+    return {"code": room.code, "status": room.status, "outcome": room.outcome}
+
+
+@app.post("/api/room/{code}/absent")
+async def api_room_absent(code: str, body: AbsentChoice,
+                          x_room_token: str = Header(default="")):
+    """對手沒有回應時的處置：結束，或繼續等。
+
+    判定本身不判負——判負只在還在的那一方主動選擇結束時發生（spec〈對手沒有回應〉）。
+    對手好端端的時候呼叫這裡會被擋下來，免得有人拿它當第二個棄權鍵用在對方身上。
+    """
+    room = _room_or_404(code)
+    seat = _seat_or_401(room, x_room_token)
+    _playing_or_409(room)
+    other = 1 - seat
+    rooms.refresh_unresponsive(room)
+    if not room.unresponsive[other]:
+        raise HTTPException(status_code=409, detail=issue("opponent_present").as_dict())
+    if body.action == "keep_waiting":
+        rooms.keep_waiting(room, other)
+        rooms.push(room, lambda i: {"type": "room", "status": room.status,
+                                    "unresponsive": list(room.unresponsive)})
+        return {"code": room.code, "status": room.status,
+                "unresponsive": list(room.unresponsive)}
+    if body.action != "end":
+        raise HTTPException(status_code=400,
+                            detail=issue("bad_choice", action=body.action).as_dict())
+    _push_update(room, rooms.end_match(room, winner=seat, reason="absent"))
+    return {"code": room.code, "status": room.status, "outcome": room.outcome}
+
+
+@app.post("/api/room/{code}/close")
+async def api_room_close(code: str, x_room_token: str = Header(default="")):
+    """關閉還沒開局的房間（spec〈關閉房間〉）。開局後請用棄權。"""
+    room = _room_or_404(code)
+    _seat_or_401(room, x_room_token)
+    if room.table is not None:
+        raise HTTPException(status_code=409,
+                            detail=issue("room_close_table", room=code).as_dict())
+    if room.game is not None:
+        raise HTTPException(status_code=409,
+                            detail=issue("room_close_started", room=code).as_dict())
+    rooms.push(room, lambda i: {"type": "closed", "reason": "closed_by_host"})
+    rooms.delete(code)
+    return {"code": code, "closed": True}
+
+
+@app.get("/api/room/{code}")
+def api_room_info(code: str):
+    """房間資訊。不需 token——對手要先看得到這間房存在才加得進來。
+
+    回應裡 SHALL NOT 有 token、牌組內容或候選內容（spec〈房間資訊〉）。這裡逐欄列出而
+    不是把 Room 丟進去序列化，正是為了讓「多一個欄位」變成要動手寫的事。
+    """
+    room = _room_or_404(code)
+    rooms.refresh_unresponsive(room)
+    return {
+        "code": room.code,
+        "status": room.status,
+        "table": room.table,
+        "nicknames": [s.nickname if s is not None else None for s in room.seats],
+        "unresponsive": list(room.unresponsive),
+        "outcome": room.outcome,
+    }
+
+
+@app.get("/api/online")
+def api_online():
+    """目前線上人數（spec〈線上人數〉）。
+
+    玩家連線依（房號、座位）去重：同一個人開兩個分頁還是一個人。回應只有人數——
+    房號、暱稱、哪一間房有人，一個都不給。
+    """
+    rooms.sweep()
+    count = 0
+    for room in rooms.all_rooms():
+        for i, s in enumerate(room.seats):
+            if s is not None and s.conns:
+                count += 1
+    return {"count": count}
 
 
 @app.get("/api/room/{code}/events")
@@ -595,14 +707,15 @@ async def api_room_ws(ws: WebSocket, code: str):
             # 增量查詢是獨立的一條路（spec〈斷線重連〉），兩邊各做各的才驗得出一致。
             "next_seq": rooms.latest_seq(room) + 1,
         })
-        await _ws_pump(ws, conn)
+        await _ws_pump(ws, conn, room)
     except WebSocketDisconnect:
         pass
     finally:
         rooms.detach(room, seat, conn)
 
 
-async def _ws_pump(ws: WebSocket, conn: rooms.Conn) -> None:
+async def _ws_pump(ws: WebSocket, conn: rooms.Conn,
+                   room: rooms.Room | None = None) -> None:
     """把佇列裡的訊息送出去，同時盯著對方有沒有斷線。
 
     要同時等兩件事：佇列有東西（要送出去）、客戶端送了東西來（或關閉了）。只等其中一邊
@@ -617,8 +730,13 @@ async def _ws_pump(ws: WebSocket, conn: rooms.Conn) -> None:
                                          timeout=WS_HEARTBEAT_SECONDS,
                                          return_when=asyncio.FIRST_COMPLETED)
             if not done:
-                # 兩邊都沒動靜，送一下讓中介知道這條連線還活著。送不出去就會拋，
-                # 於是我們立刻知道對方已經不在了，而不是繼續對著一條死連線推訊息。
+                # 兩邊都沒動靜。這一拍順便重算「對手還在不在」——判定是時間到了自己
+                # 成立的，沒有任何請求會來觸發它，所以只能由還連著的那個人的心跳發現。
+                if room is not None and rooms.refresh_unresponsive(room):
+                    rooms.push(room, lambda i: {"type": "room", "status": room.status,
+                                                "unresponsive": list(room.unresponsive)})
+                # 送一下讓中介知道這條連線還活著。送不出去就會拋，於是我們立刻知道對方
+                # 已經不在了，而不是繼續對著一條死連線推訊息。
                 await ws.send_json({"type": "ping"})
                 continue
             if outgoing in done:

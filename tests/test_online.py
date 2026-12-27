@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -442,7 +443,7 @@ def test_both_sides_are_pushed_the_round_through_their_own_view():
 
         _pick(code, t1)
         m0, m1 = ws0.receive_json(), ws1.receive_json()
-        assert m0["type"] == m1["type"] == "round"
+        assert m0["type"] == m1["type"] == "update"
         assert m0["snapshot"]["viewer"] == 0
         assert m1["snapshot"]["viewer"] == 1
         assert m0["events"] == m1["events"], "事件本身是公開的，兩邊看到同一串"
@@ -575,5 +576,282 @@ def test_an_idle_connection_still_hears_from_the_server(monkeypatch):
         assert ws.receive_json()["type"] == "welcome"
         assert ws.receive_json()["type"] == "ping", "閒置了卻沒有心跳"
         assert ws.receive_json()["type"] == "ping", "心跳 SHALL 持續"
+    finally:
+        cm.__exit__(None, None, None)
+
+
+# ---------- 3.1 棄權 ----------
+
+def test_forfeiting_hands_the_win_to_the_opponent():
+    """spec〈棄權〉：隨時可棄權，不限於自己尚未出牌時。"""
+    code, t0, t1 = _two_player_room()
+    room = rooms.peek(code)
+    _pick(code, t1)   # 對手已出牌、還沒結算，照樣可以棄權
+
+    r = client.post(f"/api/room/{code}/forfeit", headers={"X-Room-Token": t0})
+    assert r.status_code == 200, r.text
+    assert r.json()["outcome"] == "forfeit"
+    assert room.status == rooms.FINISHED
+    assert room.game.winner == 1
+    over = [e for e in room.events if e["kind"] == "game_over"]
+    assert over and over[-1]["reason"] == "forfeit"
+
+
+def test_both_sides_are_told_about_the_forfeit():
+    code, t0, t1 = _two_player_room()
+    cm0, ws0 = _ws(code, t0)
+    cm1, ws1 = _ws(code, t1)
+    try:
+        ws0.receive_json(); ws1.receive_json()
+        client.post(f"/api/room/{code}/forfeit", headers={"X-Room-Token": t0})
+        for ws in (ws0, ws1):
+            m = ws.receive_json()
+            assert m["type"] == "update"
+            assert m["status"] == rooms.FINISHED
+            assert m["snapshot"]["over"] is True
+    finally:
+        cm1.__exit__(None, None, None); cm0.__exit__(None, None, None)
+
+
+def test_you_cannot_forfeit_a_match_that_has_not_started():
+    a = client.post("/api/room", json={"deck": "gash"}).json()
+    r = client.post(f"/api/room/{a['code']}/forfeit", headers={"X-Room-Token": a["token"]})
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "room_not_started"
+    assert rooms.peek(a["code"]).status == rooms.WAITING
+
+
+# ---------- 3.2 「沒有回應」的判定 ----------
+
+def _go_quiet(room, seat, seconds):
+    """讓某個座位看起來已經離線 `seconds` 秒。"""
+    room.seats[seat].conns.clear()
+    room.seats[seat].gone_since = rooms.now() - seconds
+
+
+def test_a_seat_with_no_connection_for_long_enough_is_marked():
+    code, t0, t1 = _two_player_room()
+    room = rooms.peek(code)
+
+    _go_quiet(room, 1, rooms.UNRESPONSIVE_SECONDS - 1)
+    assert rooms.refresh_unresponsive(room) is False
+    assert room.unresponsive == [False, False], "還沒到門檻就不該判"
+
+    _go_quiet(room, 1, rooms.UNRESPONSIVE_SECONDS + 1)
+    assert rooms.refresh_unresponsive(room) is True
+    assert room.unresponsive == [False, True]
+
+
+def test_coming_back_clears_the_mark():
+    """spec〈對手沒有回應〉：被標示的一方重新連線 SHALL 清除判定。"""
+    code, t0, t1 = _two_player_room()
+    room = rooms.peek(code)
+    _go_quiet(room, 1, rooms.UNRESPONSIVE_SECONDS + 1)
+    rooms.refresh_unresponsive(room)
+    assert room.unresponsive[1] is True
+
+    cm, ws = _ws(code, t1)
+    try:
+        ws.receive_json()
+        assert room.unresponsive[1] is False
+        assert rooms.is_unresponsive(room, 1) is False
+    finally:
+        cm.__exit__(None, None, None)
+
+
+def test_the_judgement_only_applies_during_a_match():
+    """還沒開局時沒有對手可以等——等待中的牌桌有它自己的規則。"""
+    a = client.post("/api/room", json={"deck": "gash"}).json()
+    room = rooms.peek(a["code"])
+    _go_quiet(room, 0, rooms.UNRESPONSIVE_SECONDS * 10)
+    assert rooms.refresh_unresponsive(room) is False
+    assert room.unresponsive == [False, False]
+
+
+# ---------- 3.3 結束與繼續等 ----------
+
+def test_ending_an_absent_opponents_match_gives_you_the_win():
+    code, t0, t1 = _two_player_room()
+    room = rooms.peek(code)
+    _go_quiet(room, 1, rooms.UNRESPONSIVE_SECONDS + 1)
+
+    r = client.post(f"/api/room/{code}/absent", json={"action": "end"},
+                    headers={"X-Room-Token": t0})
+    assert r.status_code == 200, r.text
+    assert r.json()["outcome"] == "absent"
+    assert room.game.winner == 0
+    assert [e for e in room.events if e.get("reason") == "absent"]
+
+
+def test_keeping_waiting_clears_the_mark_and_restarts_the_clock():
+    """「繼續等」不是只清旗標——不然下一拍心跳會立刻又判一次，等於沒按。"""
+    code, t0, t1 = _two_player_room()
+    room = rooms.peek(code)
+    _go_quiet(room, 1, rooms.UNRESPONSIVE_SECONDS + 1)
+    rooms.refresh_unresponsive(room)
+
+    r = client.post(f"/api/room/{code}/absent", json={"action": "keep_waiting"},
+                    headers={"X-Room-Token": t0})
+    assert r.status_code == 200, r.text
+    assert room.unresponsive[1] is False
+    assert rooms.is_unresponsive(room, 1) is False, "計時 SHALL 從現在重新起算"
+    assert room.status == rooms.PLAYING
+
+    _go_quiet(room, 1, rooms.UNRESPONSIVE_SECONDS + 1)
+    assert rooms.refresh_unresponsive(room) is True, "再滿一次 SHALL 再次判定"
+
+
+def test_you_cannot_end_a_match_whose_opponent_is_right_there():
+    code, t0, t1 = _two_player_room()
+    room = rooms.peek(code)
+    cm, ws = _ws(code, t1)
+    try:
+        ws.receive_json()
+        r = client.post(f"/api/room/{code}/absent", json={"action": "end"},
+                        headers={"X-Room-Token": t0})
+        assert r.status_code == 409
+        assert r.json()["detail"]["code"] == "opponent_present"
+        assert room.status == rooms.PLAYING
+    finally:
+        cm.__exit__(None, None, None)
+
+
+# ---------- 3.4 雙方都沒有回應 ----------
+
+def test_a_room_both_players_walked_away_from_is_closed():
+    code, t0, t1 = _two_player_room()
+    room = rooms.peek(code)
+    for seat in (0, 1):
+        _go_quiet(room, seat, rooms.UNRESPONSIVE_SECONDS + 1)
+
+    assert rooms.abandoned(room) is True
+    assert rooms.get(code) is None, "碰到它的時候 SHALL 當場收掉"
+    r = client.get(f"/api/room/{code}")
+    assert r.status_code == 404
+    assert r.json()["detail"]["code"] == "room_not_found"
+
+
+# ---------- 3.5 房間的生存期 ----------
+
+def test_the_room_lifetime_comes_from_the_environment():
+    assert rooms._ttl_from_env(None) == 3600.0
+    assert rooms._ttl_from_env("") == 3600.0
+    assert rooms._ttl_from_env("5") == 5.0
+    for bad in ("0", "-1", "一小時"):
+        with pytest.raises(ValueError):
+            rooms._ttl_from_env(bad)
+
+
+def test_an_idle_room_is_reaped():
+    code, t0, t1 = _two_player_room()
+    room = rooms.peek(code)
+    room.seen -= rooms.ROOM_TTL_SECONDS + 1
+    assert rooms.get(code) is None
+    assert client.get(f"/api/room/{code}").status_code == 404
+
+
+def test_a_room_still_being_played_is_not_reaped():
+    code, t0, t1 = _two_player_room()
+    room = rooms.peek(code)
+    for _ in range(4):
+        room.seen -= rooms.ROOM_TTL_SECONDS * 0.9
+        _play_round(code, t0, t1)
+        assert rooms.peek(code) is not None, "還在打的房間被收掉了"
+
+
+def test_an_expired_room_and_an_unknown_room_look_the_same():
+    code, t0, t1 = _two_player_room()
+    rooms.peek(code).seen -= rooms.ROOM_TTL_SECONDS + 1
+    gone = client.get(f"/api/room/{code}")
+    never = client.get("/api/room/ZZZZZZ")
+    assert gone.status_code == never.status_code == 404
+    assert gone.json()["detail"]["code"] == never.json()["detail"]["code"]
+    assert set(gone.json()["detail"]["values"]) == set(never.json()["detail"]["values"])
+
+
+# ---------- 3.6 關閉房間 ----------
+
+def test_the_host_can_close_a_room_nobody_joined():
+    a = client.post("/api/room", json={"deck": "gash"}).json()
+    r = client.post(f"/api/room/{a['code']}/close", headers={"X-Room-Token": a["token"]})
+    assert r.status_code == 200
+    assert client.post(f"/api/room/{a['code']}/join", json={"deck": "tio"}).status_code == 404
+
+
+def test_a_started_room_cannot_be_closed():
+    code, t0, t1 = _two_player_room()
+    r = client.post(f"/api/room/{code}/close", headers={"X-Room-Token": t0})
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "room_close_started"
+    assert rooms.peek(code).status == rooms.PLAYING
+
+
+# ---------- 3.7 房間資訊 ----------
+
+def test_room_info_needs_no_token_and_leaks_nothing():
+    code, t0, t1 = _two_player_room(nick0="阿賢", nick1="小美")
+    body = client.get(f"/api/room/{code}").json()
+    assert body["status"] == rooms.PLAYING
+    assert body["nicknames"] == ["阿賢", "小美"]
+    assert body["unresponsive"] == [False, False]
+
+    flat = json.dumps(body, ensure_ascii=False)
+    assert t0 not in flat and t1 not in flat, "回應 SHALL NOT 含 token"
+    for forbidden in ("deck", "pages", "candidates", "pool", "token"):
+        assert forbidden not in body, f"房間資訊不該有 {forbidden}"
+
+
+# ---------- 3.8 線上人數 ----------
+
+def test_two_players_connected_count_as_two():
+    code, t0, t1 = _two_player_room()
+    cm0, ws0 = _ws(code, t0); ws0.receive_json()
+    cm1, ws1 = _ws(code, t1); ws1.receive_json()
+    try:
+        assert client.get("/api/online").json() == {"count": 2}
+    finally:
+        cm1.__exit__(None, None, None); cm0.__exit__(None, None, None)
+
+
+def test_the_same_seat_twice_is_still_one_person():
+    code, t0, t1 = _two_player_room()
+    cm_a, ws_a = _ws(code, t0); ws_a.receive_json()
+    cm_b, ws_b = _ws(code, t0); ws_b.receive_json()
+    try:
+        assert client.get("/api/online").json()["count"] == 1
+    finally:
+        cm_b.__exit__(None, None, None); cm_a.__exit__(None, None, None)
+
+
+def test_a_host_waiting_for_an_opponent_counts():
+    a = client.post("/api/room", json={"deck": "gash"}).json()
+    cm, ws = _ws(a["code"], a["token"]); ws.receive_json()
+    try:
+        assert client.get("/api/online").json()["count"] == 1
+    finally:
+        cm.__exit__(None, None, None)
+
+
+def test_rooms_with_nobody_connected_do_not_count():
+    _two_player_room()
+    _two_player_room()
+    assert client.get("/api/online").json() == {"count": 0}
+
+
+def test_closing_the_last_connection_drops_the_count():
+    code, t0, t1 = _two_player_room()
+    cm, ws = _ws(code, t0); ws.receive_json()
+    assert client.get("/api/online").json()["count"] == 1
+    cm.__exit__(None, None, None)
+    assert client.get("/api/online").json()["count"] == 0
+
+
+def test_the_online_count_says_nothing_about_rooms():
+    code, t0, t1 = _two_player_room(nick0="阿賢")
+    cm, ws = _ws(code, t0); ws.receive_json()
+    try:
+        body = client.get("/api/online").json()
+        assert set(body) == {"count"}, f"回應只該有 count，實際有 {sorted(body)}"
+        assert code not in json.dumps(body)
     finally:
         cm.__exit__(None, None, None)

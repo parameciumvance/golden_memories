@@ -221,7 +221,11 @@
     "room_full": "This room is already full",
     "room_table_only": "This room belongs to a table; take a seat from the table",
     "room_not_started": "This match has not started yet",
-    "bad_token": "That identity cannot act in this room"
+    "bad_token": "That identity cannot act in this room",
+    "room_close_started": "The match has started; you cannot close the room (you can forfeit)",
+    "room_close_table": "Leave from the table instead",
+    "opponent_present": "Your opponent is still here",
+    "bad_choice": "Unrecognised choice: {action}"
   },
   "slot": {
     "L": "left",
