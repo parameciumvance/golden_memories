@@ -85,5 +85,5 @@ TTL 已經把佔用綁在「建立速率 × TTL」。再加一個總量上限，
 
 ## Open Questions
 
-- 公開網址用哪個子網域（姊妹案是 `card-battle.zatchholic.com`）。不影響做法，建通道時填入即可。
-- 第一個版本號（`v0.1.0`？）。tag 名稱即 `/api/meta` 回報的版本，推之前定即可。
+- ~~公開網址用哪個子網域~~ 已定：`golden-memories.zatchholic.com`（姊妹案是 `card-battle.zatchholic.com`）。網址沒有寫死在任何檔案裡——前端與 API 同源，通道的對應只存在 Cloudflare 後台，所以改子網域不需要動程式。
+- ~~第一個版本號~~ 已定：`v0.1.0`。tag 名稱即 `/api/meta` 回報的版本。
