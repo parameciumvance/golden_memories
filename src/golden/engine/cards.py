@@ -69,8 +69,18 @@ class Card:
         return GOLDEN_HP_BONUS if self.golden else 0
 
     @property
+    def golden_atk_bonus(self) -> int:
+        """金色化給這張卡的攻擊力加成。
+
+        `atk` 是卡面值、這裡是加成，兩者相加即 `effective_atk`——傷害推導要把它們
+        分開列出（`battle-engine`〈攻擊傷害的推導過程隨事件留存〉）。分開的是**說法**，
+        不是算法：`effective_atk` 的值與語意都沒變。
+        """
+        return GOLDEN_ATK_BONUS if self.golden else 0
+
+    @property
     def effective_atk(self) -> int:
-        return self.atk + (GOLDEN_ATK_BONUS if self.golden else 0)
+        return self.atk + self.golden_atk_bonus
 
     @property
     def implemented(self) -> bool:

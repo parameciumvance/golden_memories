@@ -346,6 +346,24 @@
       ["SET", "set"]
     ]
   },
+  "dmg": {
+    "title": "{who} 的攻擊",
+    "total": "傷害 {n}",
+    "result": "實際傷害",
+    "open": "計算過程",
+    "openOf": "查看傷害 {n} 的計算過程",
+    "cardAtk": "卡面攻擊力",
+    "golden": "金色化",
+    "consecutive": "連號加成",
+    "pageMod": "對頁加成",
+    "effect": "效果",
+    "crit": "會心",
+    "shield": "對手的盾",
+    "cap": "傷害上限",
+    "clamp0": "不低於 0",
+    "evaded": "被迴避",
+    "houseRule": "（本專案自訂）"
+  },
   "log": {
     "round": "── 第 {round} 回合（{who}先攻）",
     "reveal": "雙方開牌",
@@ -360,6 +378,8 @@
     "crit": "{who} 會心！攻擊力放大為 {atk}",
     "attack": "{who} 攻擊 {atk} → 傷害 {damage}",
     "attackShield": "{who} 攻擊 {atk}（盾擋 {shield}） → 傷害 {damage}",
+    "atkChange": "{src}\u3000{who} 的攻擊力 {before} → {after}",
+    "atkChangeAnon": "{who} 的攻擊力 {before} → {after}",
     "directDamage": "{who} 受到直接傷害 {value}",
     "directImmune": "{who} 免疫直接傷害 {value}",
     "heal": "{who} 回復 {value}",

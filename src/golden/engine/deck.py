@@ -87,6 +87,26 @@ class Page:
         return is_consecutive(self.left.number, self.right.number)
 
     @property
+    def atk_parts(self) -> list[dict]:
+        """頁面攻擊力的組成，供傷害推導逐項呈現。
+
+        每一項是 `{kind, card?, value}`：左右兩張卡的卡面攻擊力與金色化加成各自成項，
+        連號加成（若成立）再一項。相加即 `base_atk`——那條斷言是這個方法的意義所在，
+        組成與加總各算各的話，推導就會說出一個與傷害對不上的故事。
+
+        不帶 `after`（逐步累計值）：那要等推導組裝時才知道從哪個基準開始累。
+        """
+        parts: list[dict] = []
+        for card in (self.left, self.right):
+            parts.append({"kind": "card_atk", "card": card.number, "value": card.atk})
+            if card.golden_atk_bonus:
+                parts.append({"kind": "golden", "card": card.number,
+                              "value": card.golden_atk_bonus})
+        if self.consecutive:
+            parts.append({"kind": "consecutive", "value": CONSECUTIVE_BONUS})
+        return parts
+
+    @property
     def base_atk(self) -> int:
         atk = self.left.effective_atk + self.right.effective_atk
         if self.consecutive:

@@ -633,11 +633,21 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 /* 紀錄裡可點開卡片詳情的卡名。按鈕的預設外觀全部壓掉，字級與顏色繼承該行——
    它要讀起來像句子的一部分，而不是一顆按鈕。但焦點環必須留著：紀錄欄是深底，
    那是唯一看得出鍵盤走到哪的東西（決策 4）。 */
-.log .logcard { font: inherit; color: inherit; background: none; border: 0; padding: 0;
+.log .logcard, .dmg-label .logcard { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   max-width: 100%; cursor: pointer; text-decoration: underline dotted currentColor;
   text-underline-offset: 2px; }
-.log .logcard:hover { color: var(--gold); }
-.log .logcard:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; border-radius: 2px; }
+.log .logcard:hover, .dmg-label .logcard:hover { color: var(--gold); }
+.log .logcard:focus-visible, .dmg-label .logcard:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; border-radius: 2px; }
+/* 傷害值的入口與卡名同一個長相：同樣讀起來像句子的一部分，同樣看得出可點、
+   同樣留著焦點環。兩種入口在同一行裡並存，長得不一樣只會讓人以為其中一個不能點。 */
+.log .logdmg { font: inherit; color: inherit; background: none; border: 0; padding: 0;
+  cursor: pointer; text-decoration: underline dotted currentColor;
+  text-underline-offset: 2px; font-variant-numeric: tabular-nums; }
+.log .logdmg:hover { color: var(--gold); }
+.log .logdmg:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; border-radius: 2px; }
+/* 攻擊力被效果改動的那一行 */
+.log .buff { color: #9fd8a0; }
+.log .debuff { color: #e3a08f; }
 
 @media (prefers-reduced-motion: reduce) {
   .flip-in, .stat.bump, .float, .shake, .card.flash { animation: none !important; }
@@ -1002,3 +1012,26 @@ button.brand:hover { filter: brightness(1.15); }
   padding: 8px 16px; color: #f0dfb0; font-size: 14px; box-shadow: 0 6px 18px #0009;
 }
 .link-btns { display: flex; gap: 8px; }
+
+/* ---------- 傷害的計算過程 ---------- */
+/* 與卡片詳情同一種面板，不同的是內容：一欄標籤、一欄運算、一欄套用後的值。
+   三欄用 grid 而不是表格，因為標籤那一欄要放得下可點的卡名按鈕。 */
+.dmg-box { display: block; max-width: 520px; padding: 18px 20px; }
+/* padding-right 讓出關閉鈕的位置：總傷害靠右，不讓的話兩者會疊在一起 */
+.dmg-head { display: flex; justify-content: space-between; align-items: baseline;
+            gap: 12px; border-bottom: 1px solid var(--gold2); padding-bottom: 8px;
+            padding-right: 28px; }
+.dmg-title { font-weight: 700; }
+.dmg-total { color: var(--gold); font-weight: 700; font-size: 1.15em; white-space: nowrap; }
+.dmg-rows { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 14px;
+            margin-top: 10px; max-height: 50vh; overflow-y: auto; }
+.dmg-rows > * { padding: 3px 0; }
+.dmg-label { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.dmg-op { color: #c9b98f; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dmg-after { text-align: right; font-variant-numeric: tabular-nums; }
+/* 最後一列是結果，和上面的推導之間拉開 */
+.dmg-rows .dmg-row-result { border-top: 1px solid var(--gold2); margin-top: 4px;
+                            padding-top: 6px; font-weight: 700; }
+.dmg-rows .dmg-row-result.dmg-after { color: var(--gold); }
+/* 自訂數值：和規則說明用同一個記號，兩處說的是同一件事 */
+.dmg-house { color: #8a7a55; font-size: .85em; }

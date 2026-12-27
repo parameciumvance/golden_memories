@@ -373,6 +373,35 @@ def test_the_engine_emits_no_private_event_key_today():
         "真的該帶它——擋住只是不讓它外洩，不代表它該存在。")
 
 
+def test_the_damage_derivation_reads_the_same_from_both_seats():
+    """傷害推導 SHALL 通過視角過濾且兩邊看到的完全相同。
+
+    推導描述的是**雙方都已開牌之後**的結算，裡面只有已公開的東西——卡號是場上那兩張、
+    數值是雙方都看得到的攻擊力與盾。但「應該沒問題」不是驗證：這條實際比對兩個座位
+    拿到的同一則事件，順便讓未來有人往推導裡塞了不該塞的東西時當場紅掉。
+    """
+    from golden.api.views import PRIVATE_EVENT_KEYS
+    code, t0, t1 = _two_player_room()
+    room = rooms.peek(code)
+    while room.status == rooms.PLAYING:
+        _play_round(code, t0, t1)
+
+    seen = 0
+    a = {e["seq"]: e for e in rooms.view_events(room, 0, since=0)}
+    b = {e["seq"]: e for e in rooms.view_events(room, 1, since=0)}
+    assert a.keys() == b.keys(), "兩個座位拿到的事件序號不同"
+    for seq, ev in a.items():
+        if ev["kind"] != "attack":
+            continue
+        seen += 1
+        assert "breakdown" in ev, "推導被視角過濾吃掉了"
+        assert ev["breakdown"] == b[seq]["breakdown"], f"seq {seq} 的推導兩邊不同"
+        for part in ev["breakdown"]:
+            leaked = set(part) & PRIVATE_EVENT_KEYS
+            assert not leaked, f"推導項目帶了不該公開的欄位：{sorted(leaked)}"
+    assert seen, "打完一局 SHALL 有攻擊事件"
+
+
 def test_the_room_endpoints_never_reach_past_the_single_event_exit():
     """結構性檢查：房間的端點 SHALL NOT 自己去碰 `game.log` 或 `room.events`。
 

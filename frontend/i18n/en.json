@@ -345,6 +345,24 @@
       ["SET", "set"]
     ]
   },
+  "dmg": {
+    "title": "{who}'s attack",
+    "total": "{n} damage",
+    "result": "Damage dealt",
+    "open": "How this was calculated",
+    "openOf": "See how the {n} damage was calculated",
+    "cardAtk": "Printed attack",
+    "golden": "Golden bonus",
+    "consecutive": "Consecutive bonus",
+    "pageMod": "Page bonus",
+    "effect": "Effect",
+    "crit": "Critical",
+    "shield": "Opponent's shield",
+    "cap": "Damage cap",
+    "clamp0": "Not below 0",
+    "evaded": "Evaded",
+    "houseRule": "(our own value)"
+  },
   "log": {
     "round": "── Round {round} ({who} first)",
     "reveal": "Both sides reveal",
@@ -359,6 +377,8 @@
     "crit": "{who}: critical hit! Attack raised to {atk}",
     "attack": "{who}: attack {atk} → {damage} damage",
     "attackShield": "{who}: attack {atk} ({shield} blocked by shield) → {damage} damage",
+    "atkChange": "{src}\u3000{who}: attack {before} → {after}",
+    "atkChangeAnon": "{who}: attack {before} → {after}",
     "directDamage": "{who}: {value} direct damage",
     "directImmune": "{who}: immune to {value} direct damage",
     "heal": "{who}: healed {value}",
