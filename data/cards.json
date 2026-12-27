@@ -1,0 +1,1839 @@
+[
+  {
+    "number": "01-001L", "name_ja": "バオウ・ザケルガ", "color": "red", "atk": 20,
+    "rarity": "legend", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "【心10以上のとき】心を倍にする。次のラウンド開始時 心を0にする。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10},
+       "do": [{"type": "heart", "op": "mul", "value": 2, "of": "self"},
+              {"type": "scheduleNextRound", "phase": "start",
+               "do": [{"type": "heart", "op": "set", "value": 0, "of": "self"}]}]}
+    ],
+    "page_lock": "R7", "notes": "指定頁面 R7（第 7 回合抽到＝牌組第 9 對頁，已在 data 啟用）。"
+  },
+  {
+    "number": "01-002R", "name_ja": "バオウ・ザケルガ", "color": "red", "atk": 10,
+    "rarity": "legend", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "【心10以上のとき】心1につき攻+3。次のラウンド中 相手の攻+20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10},
+       "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "atk", "op": "add", "value": 3, "of": "self"}},
+              {"type": "scheduleNextRound", "phase": "round",
+               "do": [{"type": "atk", "op": "add", "value": 20, "of": "opponent"}]}]}
+    ],
+    "page_lock": "R7", "notes": "指定頁面 R7（第 7 回合抽到＝牌組第 9 對頁，已在 data 啟用）。"
+  },
+  {
+    "number": "01-003L", "name_ja": "湧き上がってくる何か", "color": "red", "atk": 13,
+    "rarity": "sr", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "【心8以上のとき】このラウンド中 心+5。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "heart", "op": "add", "value": 5, "duration": "round", "of": "self"}]}
+    ],
+    "page_lock": "R7", "notes": "指定頁面 R7（第 7 回合抽到＝牌組第 9 對頁，已在 data 啟用）。「このラウンド中 心+5」只在本回合算數（duration: round），持久值不動——作用是替同頁右卡與同回合後續的心之力條件墊高門檻。"
+  },
+  {
+    "number": "01-004R", "name_ja": "守る心", "color": "red", "atk": 10,
+    "rarity": "sr", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "【心8以上のとき】心1につき攻+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "atk", "op": "add", "value": 2, "of": "self"}}]}
+    ],
+    "page_lock": "R7", "notes": "指定頁面 R7（第 7 回合抽到＝牌組第 9 對頁，已在 data 啟用）。"
+  },
+  {
+    "number": "01-005L", "name_ja": "チェックメイトだ！", "color": "red", "atk": 12,
+    "rarity": "sr", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "【心3以上のとき】ラウンド7の攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "scheduleRound", "round": 7, "phase": "round", "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}]}
+    ],
+    "page_lock": "R3", "notes": "指定頁面 R3（第 3 回合抽到＝牌組第 5 對頁，已在 data 啟用）。「ラウンド7の攻+10」＝條件在打出的當下判定、加成排程到第 7 回合生效（scheduleRound），與角色能力「ラウンド7の雷見開きの⚡+10」同一個語意，見 design 決策 17。"
+  },
+  {
+    "number": "01-006R", "name_ja": "我が名はガッシュ", "color": "red", "atk": 14,
+    "rarity": "sr", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "【心3以上のとき】心1につきラウンド7の攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "perN", "stat": "heart", "n": 1, "of": "self", "each": {"type": "scheduleRound", "round": 7, "phase": "round", "do": [{"type": "atk", "op": "add", "value": 1, "of": "self"}]}}]}
+    ],
+    "page_lock": "R3", "notes": "指定頁面 R3（第 3 回合抽到＝牌組第 5 對頁，已在 data 啟用）。心之力在打出的當下換算，換算出幾份就排幾份到第 7 回合。"
+  },
+  {
+    "number": "01-007L", "name_ja": "戦うぞ！", "color": "blue", "atk": 10,
+    "rarity": "sr", "exclusive": true, "character": "ガッシュ", "attribute": null,
+    "effect_ja": "【心3以上のとき】心+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "heart", "op": "add", "value": 1, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-008R", "name_ja": "私の友達", "color": "blue", "atk": 7,
+    "rarity": "sr", "exclusive": true, "character": "ガッシュ", "attribute": null,
+    "effect_ja": "【心3以上のとき】手札・山札の雷見開きの攻+3。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "pageAtk", "scope": "both", "attribute": "雷", "value": 3, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-009L", "name_ja": "ザケルガ", "color": "red", "atk": 8,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "【心6以上のとき】攻+9。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "atk", "op": "add", "value": 9, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-010R", "name_ja": "ザケルガ", "color": "red", "atk": 10,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "【心6以上のとき】相手の盾-15。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "shield", "value": -15, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-011L", "name_ja": "ラシルド", "color": "red", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "心1につき盾+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "shield", "value": 2, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-012R", "name_ja": "ラシルド", "color": "red", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "盾1につき相手に直接ダメージ1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "perN", "stat": "shield", "n": 1, "of": "self", "each": {"type": "directDamage", "value": 1, "of": "opponent"}}]}
+    ],
+    "page_lock": null, "notes": "「盾1につき」的盾沒寫是誰的，照卡面語法的慣例取自己的（無指名＝自分）。"
+  },
+  {
+    "number": "01-013L", "name_ja": "ジケルド", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": null,
+    "effect_ja": "【心6以上のとき】次のラウンド中 相手の攻-10 自分の攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": -10, "of": "opponent"}, {"type": "atk", "op": "add", "value": 10, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-014R", "name_ja": "ジケルド", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": null,
+    "effect_ja": "SET：心+2。心6以上で雷見開きを使用すると発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"all": [{"stat": "heart", "op": ">=", "value": 6}, {"stat": "pageAttribute", "has": "雷"}]}, "do": [{"type": "heart", "op": "add", "value": 2, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "教學1+ 拿這張卡示範 SET 的讀法（SET 效果＋SET 條件兩段）。"
+  },
+  {
+    "number": "01-015L", "name_ja": "ザケル", "color": "red", "atk": 10,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "効果なし。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": "素材是全第1彈唯一的金框（金色化後）截圖，卡面 11 已含金色化的 +1，故基礎攻記 10。金色化是一次性的（教學4：消耗王の資質×1＋金色化EXP 800/800），沒有等級，所以扣除額確定是 1。"
+  },
+  {
+    "number": "01-016R", "name_ja": "ザケル", "color": "red", "atk": 10,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": "雷",
+    "effect_ja": "効果なし。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-017L", "name_ja": "清麿の武勇伝", "color": "blue", "atk": 3,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": null,
+    "effect_ja": "次のラウンド中 雷見開きの攻+8。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "雷"}, "do": [{"type": "atk", "op": "add", "value": 8, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "「次のラウンド中 雷見開きの攻+8」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
+  },
+  {
+    "number": "01-018R", "name_ja": "せいぎのみかた作戦", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": true, "character": "ガッシュ", "attribute": null,
+    "effect_ja": "SET：心+1。雷見開きを使用すると発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "雷"}, "do": [{"type": "heart", "op": "add", "value": 1, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "SET 的發動條件是「自己打出的見開き是雷見開き」，正是 eval_cond 的 pageAttribute（讀 actor 的 current_page）。SET 在回合結束結算，故打出這張的那一回合若該頁就是雷見開き，當場即發動。"
+  },
+  {
+    "number": "01-019L", "name_ja": "アイアン・グラビレイ", "color": "red", "atk": 15,
+    "rarity": "legend", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "【心7以上のとき】心-2。相手の攻を半分にする。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 7},
+       "do": [{"type": "heart", "op": "add", "value": -2, "of": "self"},
+              {"type": "atk", "op": "half", "of": "opponent"}]}
+    ],
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
+  },
+  {
+    "number": "01-020R", "name_ja": "アイアン・グラビレイ", "color": "red", "atk": 16,
+    "rarity": "legend", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "【相手より攻が高いとき】心1につき相手の盾-4。自分の攻が相手を上回っている分、相手に直接ダメージ。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "atk", "cmp": "self_gt_opp"},
+       "do": [{"type": "perN", "stat": "heart", "n": 1,
+               "each": {"type": "shield", "op": "add", "value": -4, "of": "opponent"}},
+              {"type": "atkDiffDamage", "of": "opponent"}]}
+    ],
+    "page_lock": "R6",
+    "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
+  },
+  {
+    "number": "01-021L", "name_ja": "ギガノ・レイス", "color": "red", "atk": 10,
+    "rarity": "sr", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "【心6以上のとき】自分に直接ダメージ10。相手の攻-20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "directDamage", "value": 10, "of": "self"}, {"type": "atk", "op": "add", "value": -20, "of": "opponent"}]}
+    ],
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
+  },
+  {
+    "number": "01-022R", "name_ja": "ギガノ・レイス", "color": "red", "atk": 15,
+    "rarity": "sr", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "【相手より攻が高いとき】心-2。相手に直接ダメージ20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "atk", "cmp": "self_gt_opp"}, "do": [{"type": "heart", "op": "add", "value": -2, "of": "self"}, {"type": "directDamage", "value": 20, "of": "opponent"}]}
+    ],
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。卡面的「心-2」沒有「相手の」前綴，依原作慣例＝自己（同 01-137R）。"
+  },
+  {
+    "number": "01-023L", "name_ja": "ブラゴの変化", "color": "blue", "atk": 9,
+    "rarity": "sr", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "【心3以上のとき】手札・山札の攻+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "pageAtk", "scope": "both", "value": 2, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "「手札・山札の」＝ pageAtk 的 scope both。沒有屬性前綴，故不分屬性。"
+  },
+  {
+    "number": "01-024R", "name_ja": "王たる風格", "color": "blue", "atk": 9,
+    "rarity": "sr", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "【心3以上のとき】相手の手札・山札の攻-2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "pageAtk", "scope": "both", "value": -2, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-025L", "name_ja": "二人一緒に", "color": "blue", "atk": 5,
+    "rarity": "sr", "exclusive": true, "character": "ブラゴ", "attribute": null,
+    "effect_ja": "【心5以上のとき】相手の攻-8。次のラウンド中、相手の攻-8。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "atk", "op": "add", "value": -8, "of": "opponent"}, {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": -8, "of": "opponent"}]}]}
+    ],
+    "page_lock": null, "notes": "排到下一回合的那次扣攻，是把 _apply_pending_round 從 _apply_pick 搬出來的起因——原本它會在對手開牌前套用、接著被 current_atk 覆寫。見 tests/test_engine.py 的 test_a_scheduled_debuff_on_the_opponent_survives_their_reveal。"
+  },
+  {
+    "number": "01-026R", "name_ja": "マシな人間", "color": "blue", "atk": 8,
+    "rarity": "sr", "exclusive": true, "character": "ブラゴ", "attribute": null,
+    "effect_ja": "SET：次のラウンド中 相手の攻-15。心6以上で重力見開きを使用すると発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"all": [{"stat": "heart", "op": ">=", "value": 6}, {"stat": "pageAttribute", "has": "重力"}]}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": -15, "of": "opponent"}]}]}
+    ],
+    "page_lock": null, "notes": "SET 的發動條件是「心6以上」且「打出的見開き是重力見開き」兩個一起，故用複合條件 all。SET 在回合結束結算，排程的扣攻於下一回合開牌後套用。"
+  },
+  {
+    "number": "01-027L", "name_ja": "グラビレイ", "color": "red", "atk": 4,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "自分に直接ダメージ5。相手の攻-10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "directDamage", "value": 5, "of": "self"}, {"type": "atk", "op": "add", "value": -10, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-028R", "name_ja": "グラビレイ", "color": "red", "atk": 7,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "【相手より攻が高いとき】相手に直接ダメージ10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "atk", "cmp": "self_gt_opp"}, "do": [{"type": "directDamage", "value": 10, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-029L", "name_ja": "ギガノ・レイス", "color": "red", "atk": 15,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "自分に直接ダメージ5。相手の攻-7。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "directDamage", "value": 5, "of": "self"}, {"type": "atk", "op": "add", "value": -7, "of": "opponent"}]}
+    ],
+    "page_lock": "R4", "notes": "指定頁面 R4（第 4 回合抽到＝牌組第 6 對頁，已在 data 啟用）。"
+  },
+  {
+    "number": "01-030R", "name_ja": "ギガノ・レイス", "color": "red", "atk": 10,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "【相手より攻が高いとき】相手に直接ダメージ10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "atk", "cmp": "self_gt_opp"}, "do": [{"type": "directDamage", "value": 10, "of": "opponent"}]}
+    ],
+    "page_lock": "R4", "notes": "指定頁面 R4（第 4 回合抽到＝牌組第 6 對頁，已在 data 啟用）。效果文與 01-028R 相同，差在攻擊力與指定回合。"
+  },
+  {
+    "number": "01-031L", "name_ja": "お引き取りねがいます", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": null,
+    "effect_ja": "自分に直接ダメージ5。次のラウンド中 重力見開きの攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "directDamage", "value": 5, "of": "self"}, {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "重力"}, "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}]}]}
+    ],
+    "page_lock": null,
+    "notes": "前半的自傷 5 是這張卡的代價，照實作。「次のラウンド中 重力見開きの攻+10」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
+  },
+  {
+    "number": "01-032R", "name_ja": "ケツを守るのはゴメンだ", "color": "blue", "atk": 6,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": null,
+    "effect_ja": "SET：心+1。心3以上で重力見開きを使用すると発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"all": [{"stat": "heart", "op": ">=", "value": 3}, {"stat": "pageAttribute", "has": "重力"}]}, "do": [{"type": "heart", "op": "add", "value": 1, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "與 01-026R 同句型（心N以上＋重力見開き），門檻與報酬不同。"
+},
+  {
+    "number": "01-033L", "name_ja": "レイス", "color": "red", "atk": 14,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "自分に直接ダメージ5。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "directDamage", "value": 5, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-034R", "name_ja": "レイス", "color": "red", "atk": 9,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": "重力",
+    "effect_ja": "効果なし。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-035L", "name_ja": "燃え盛る憎悪", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": null,
+    "effect_ja": "次のラウンド中 重力見開きの攻+5。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "重力"}, "do": [{"type": "atk", "op": "add", "value": 5, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "「次のラウンド中 重力見開きの攻+5」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
+},
+  {
+    "number": "01-036R", "name_ja": "黒白の邂逅", "color": "blue", "atk": 3,
+    "rarity": "r", "exclusive": true, "character": "ブラゴ", "attribute": null,
+    "effect_ja": "SET：相手に直接ダメージ10。重力見開きを使用すると発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "重力"}, "do": [{"type": "directDamage", "value": 10, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-037L", "name_ja": "ゴウ・バウレン", "color": "red", "atk": 8,
+    "rarity": "legend", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "【心7以上のとき】攻2につき攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 7},
+       "do": [{"type": "perN", "stat": "atk", "n": 2, "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
+  },
+  {
+    "number": "01-038R", "name_ja": "ゴウ・バウレン", "color": "red", "atk": 20,
+    "rarity": "legend", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "【心7以上のとき】攻3につき 次のラウンド中 攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 7},
+       "do": [{"type": "perN", "stat": "atk", "n": 3,
+               "each": {"type": "scheduleNextRound", "phase": "round",
+                        "do": [{"type": "atk", "op": "add", "value": 1, "of": "self"}]}}]}
+    ],
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
+  },
+  {
+    "number": "01-039L", "name_ja": "あなたを守る", "color": "blue", "atk": 4,
+    "rarity": "sr", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
+    "effect_ja": "【心5以上のとき】次のラウンド中 格闘見開きの攻+20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "格闘"}, "do": [{"type": "atk", "op": "add", "value": 20, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "頭像是リィエン（ウォンレイ 的搭檔）。本卡屬性是信愛，加成對象卻是格闘見開き——兩者不必相同。「次のラウンド中 格闘見開きの攻+20」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
+},
+  {
+    "number": "01-040R", "name_ja": "あなたを守りぬこう", "color": "blue", "atk": 12,
+    "rarity": "sr", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
+    "effect_ja": "【心5以上のとき】次のラウンド中 格闘見開きの攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "格闘"}, "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "與 01-039L 成對（同句型、加成值不同）。「次のラウンド中 格闘見開きの攻+10」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
+},
+  {
+    "number": "01-041L", "name_ja": "ゴウ・レドルク", "color": "red", "atk": 10,
+    "rarity": "sr", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "【心6以上のとき】攻3につき攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "perN", "stat": "atk", "n": 3, "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。與 01-037L 同句型，除數不同。"
+},
+  {
+    "number": "01-042R", "name_ja": "ゴウ・レドルク", "color": "red", "atk": 15,
+    "rarity": "sr", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "【心6以上のとき】攻4につき 次のラウンド中 攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "perN", "stat": "atk", "n": 4, "each": {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 1, "of": "self"}]}}]}
+    ],
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。與 01-038R 同句型，除數不同。"
+},
+  {
+    "number": "01-043L", "name_ja": "レルド", "color": "red", "atk": 0,
+    "rarity": "sr", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "【心3以上のとき】盾+10。次のラウンド中 盾+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "shield", "value": 10, "of": "self"}, {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "shield", "value": 10, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "盾是每回合重置的，所以「次のラウンド中 盾+10」要排程而不是一次加 20。排程效果在下一回合重置之後才套用（engine._apply_pending_round）。"
+},
+  {
+    "number": "01-044R", "name_ja": "レルド", "color": "red", "atk": 5,
+    "rarity": "sr", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "【心3以上のとき】攻1につき盾+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "perN", "stat": "atk", "n": 1, "each": {"type": "shield", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-045L", "name_ja": "腕ずくの交渉", "color": "red", "atk": 10,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "効果なし。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-046R", "name_ja": "白王・虎爪", "color": "red", "atk": 5,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "攻4につき攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "perN", "stat": "atk", "n": 4, "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-047L", "name_ja": "一緒に王様に", "color": "blue", "atk": 4,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
+    "effect_ja": "【心3以上のとき】次のラウンド中 格闘見開きの攻+12。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "格闘"}, "do": [{"type": "atk", "op": "add", "value": 12, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "「次のラウンド中 格闘見開きの攻+12」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
+},
+  {
+    "number": "01-048R", "name_ja": "私のうしろへ", "color": "blue", "atk": 8,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
+    "effect_ja": "【心3以上のとき】次のラウンド中 格闘見開きの攻+5。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "格闘"}, "do": [{"type": "atk", "op": "add", "value": 5, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "與 01-047L 成對（同句型、加成值不同）。「次のラウンド中 格闘見開きの攻+5」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
+},
+  {
+    "number": "01-049L", "name_ja": "ガル・レドルク", "color": "red", "atk": 5,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "【心3以上のとき】攻3につき攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "perN", "stat": "atk", "n": 3, "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-050R", "name_ja": "ガル・レドルク", "color": "red", "atk": 9,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "格闘",
+    "effect_ja": "【心3以上のとき】攻2につき相手の盾-1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "perN", "stat": "atk", "n": 2, "each": {"type": "shield", "value": -1, "of": "opponent"}}]}
+    ],
+    "page_lock": null, "notes": "削盾在使用效果階段發生，先攻方先削——這是教學3 明文的結算順序的必然結果（design Resolved）。"
+},
+  {
+    "number": "01-051L", "name_ja": "リィエンの依頼", "color": "blue", "atk": 4,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
+    "effect_ja": "次のラウンド中 格闘見開きの攻+7。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "格闘"}, "do": [{"type": "atk", "op": "add", "value": 7, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "「次のラウンド中 格闘見開きの攻+7」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
+},
+  {
+    "number": "01-052R", "name_ja": "ウォンレイの決意", "color": "blue", "atk": 10,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
+    "effect_ja": "効果なし。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-053L", "name_ja": "見い出した光", "color": "blue", "atk": 1,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
+    "effect_ja": "次のラウンド中 格闘見開きの攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "格闘"}, "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "「次のラウンド中 格闘見開きの攻+10」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
+},
+  {
+    "number": "01-054R", "name_ja": "再見！！", "color": "blue", "atk": 2,
+    "rarity": "r", "exclusive": true, "character": "ウォンレイ", "attribute": "信愛",
+    "effect_ja": "SET：♡+10。格闘見開きを使用すると発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "格闘"}, "do": [{"type": "heal", "value": 10, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "卡面的粉紅愛心是 HP（同 01-088R），藍色寶石才是心之力。"
+},
+  {
+    "number": "01-055L", "name_ja": "遅れてきた英雄", "color": "red", "atk": 19,
+    "rarity": "legend", "exclusive": true, "character": "キャンチョメ", "attribute": null,
+    "effect_ja": "【心7以上のとき】このバトル中 常に幸運状態になる。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 7},
+       "do": [{"type": "guaranteeLucky", "scope": "battle", "of": "self"}]}
+    ],
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
+  },
+  {
+    "number": "01-056R", "name_ja": "無敵の英雄", "color": "red", "atk": 20,
+    "rarity": "legend", "exclusive": true, "character": "キャンチョメ", "attribute": null,
+    "effect_ja": "【相手より♡が多いとき】幸運:お互いの♡の差1につき攻+1。不運:自分に直接ダメージ30。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "cmp": "self_gt_opp"},
+       "do": [{"type": "luck",
+               "lucky": [{"type": "perN", "stat": "hp", "diff": true, "n": 1,
+                          "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}],
+               "unlucky": [{"type": "directDamage", "value": 30, "of": "self"}]}]}
+    ],
+    "page_lock": null,
+    "notes": null
+  },
+  {
+    "number": "01-057L", "name_ja": "一緒に戦ってくれるかい", "color": "red", "atk": 3,
+    "rarity": "sr", "exclusive": true, "character": "キャンチョメ", "attribute": null,
+    "effect_ja": "【心3以上のとき】次のラウンド中 幻惑見開きの攻+15。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "when", "cond": {"stat": "pageAttribute", "has": "幻惑"}, "do": [{"type": "atk", "op": "add", "value": 15, "of": "self"}]}]}]}
+    ],
+    "page_lock": null, "notes": "頭像是フォルゴレ（キャンチョメ 的搭檔）。「次のラウンド中 幻惑見開きの攻+15」＝排程一個帶條件的動作（when）到下一回合：排程佇列存的是裸動作，條件因此要包成動作才帶得過去。判定時點是下一回合開牌後（_apply_pending_round），那時 current_page 才定得下來。見 TODO 1.8、design 決策 14。"
+},
+  {
+    "number": "01-058R", "name_ja": "ルシカに笑顔を", "color": "red", "atk": 2,
+    "rarity": "sr", "exclusive": true, "character": "キャンチョメ", "attribute": null,
+    "effect_ja": "SET：♡+20。心3以上で幻惑の見開きを使用すると発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"all": [{"stat": "heart", "op": ">=", "value": 3}, {"stat": "pageAttribute", "has": "幻惑"}]}, "do": [{"type": "heal", "value": 20, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-059L", "name_ja": "ポルク", "color": "blue", "atk": 12,
+    "rarity": "sr", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "【心10以上のとき】幸運：現在のラウンド数1につき攻+4。不運：自分に直接ダメージ20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10}, "do": [{"type": "luck", "lucky": [{"type": "perN", "stat": "round", "n": 1, "each": {"type": "atk", "op": "add", "value": 4, "of": "self"}}], "unlucky": [{"type": "directDamage", "value": 20, "of": "self"}]}]}
+    ],
+    "page_lock": "FR", "notes": "指定頁面 FR（最終回合抽到＝牌組第 12 對頁，已在 data 啟用）。「現在のラウンド数1につき」＝ perN 以對局層級的 round 當基數。round 原本只有條件認得、perN 認不得（兩套取值），現已收斂到同一個 stat_value。見 TODO 1.9、design 決策 14。"
+},
+  {
+    "number": "01-060R", "name_ja": "ポルク", "color": "blue", "atk": 7,
+    "rarity": "sr", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "【心10以上のとき】幸運：心1につき攻+4。不運：お互いに直接ダメージ20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10}, "do": [{"type": "luck", "lucky": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "atk", "op": "add", "value": 4, "of": "self"}}], "unlucky": [{"type": "directDamage", "value": 20, "of": "both"}]}]}
+    ],
+    "page_lock": "FR", "notes": "指定頁面 FR（最終回合抽到＝牌組第 12 對頁，已在 data 啟用）。與 01-059L 同名，但基數是心之力不是回合數——059L 那張才卡在 TODO 1.9。"
+},
+  {
+    "number": "01-061L", "name_ja": "コポルク", "color": "blue", "atk": 4,
+    "rarity": "sr", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "【心5以上のとき】幸運：現在のラウンド数1につき攻+3。不運：自分に直接ダメージ12。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "luck", "lucky": [{"type": "perN", "stat": "round", "n": 1, "each": {"type": "atk", "op": "add", "value": 3, "of": "self"}}], "unlucky": [{"type": "directDamage", "value": 12, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "頭像是フォルゴレ。「現在のラウンド数1につき」＝ perN 以對局層級的 round 當基數。round 原本只有條件認得、perN 認不得（兩套取值），現已收斂到同一個 stat_value。見 TODO 1.9、design 決策 14。"
+},
+  {
+    "number": "01-062R", "name_ja": "コポルク", "color": "blue", "atk": 8,
+    "rarity": "sr", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "【心5以上のとき】幸運：心1につき攻+2。不運：自分に直接ダメージ8。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "luck", "lucky": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "atk", "op": "add", "value": 2, "of": "self"}}], "unlucky": [{"type": "directDamage", "value": 8, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-063L", "name_ja": "街中の大スター", "color": "red", "atk": 12,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": null,
+    "effect_ja": "【心6以上のとき】次のラウンド中 幸運状態になる。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "scheduleNextRound", "phase": "start", "do": [{"type": "guaranteeLucky", "scope": "round", "of": "self"}]}]}
+    ],
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。頭像是フォルゴレ。「次のラウンド中」＝排到下一回合開始時才把單回合的幸運狀態設上去（scope: round）。"
+},
+  {
+    "number": "01-064R", "name_ja": "戦いの始まり", "color": "red", "atk": 5,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": null,
+    "effect_ja": "【相手より♡が多いとき】幸運：相手に直接ダメージ10。不運：自分に直接ダメージ15。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "cmp": "self_gt_opp"}, "do": [{"type": "luck", "lucky": [{"type": "directDamage", "value": 10, "of": "opponent"}], "unlucky": [{"type": "directDamage", "value": 15, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-065L", "name_ja": "ポルク", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "幸運：♡+15。不運：自分に直接ダメージ7。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "luck", "lucky": [{"type": "heal", "value": 15, "of": "self"}], "unlucky": [{"type": "directDamage", "value": 7, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "頭像是フォルゴレ。無條件的幸運判定。"
+},
+  {
+    "number": "01-066R", "name_ja": "ポルク", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "幸運：盾+20。不運：自分に直接ダメージ7。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "luck", "lucky": [{"type": "shield", "value": 20, "of": "self"}], "unlucky": [{"type": "directDamage", "value": 7, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "與 01-065L 成對：幸運時一邊回血一邊擋刀，不運的代價相同。"
+},
+  {
+    "number": "01-067L", "name_ja": "絶世の美男子", "color": "red", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": null,
+    "effect_ja": "盾+5。♡+7。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "shield", "value": 5, "of": "self"}, {"type": "heal", "value": 7, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "頭像是フォルゴレ。無條件。"
+},
+  {
+    "number": "01-068R", "name_ja": "自慢のポケット", "color": "red", "atk": 9,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": null,
+    "effect_ja": "SET：次のラウンド中 幸運状態になる。1ラウンド経過すると発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "roundsSinceSet", "op": ">=", "value": 1}, "do": [{"type": "scheduleNextRound", "phase": "start", "do": [{"type": "guaranteeLucky", "scope": "round", "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。「1ラウンド経過すると発動」＝登記的下一個回合結束才發動（roundsSinceSet），發動時再把單回合的幸運狀態排到更下一回合開始。"
+},
+  {
+    "number": "01-069L", "name_ja": "ポルク", "color": "blue", "atk": 2,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "幸運：盾+10。不運：自分に直接ダメージ3。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "luck", "lucky": [{"type": "shield", "value": 10, "of": "self"}], "unlucky": [{"type": "directDamage", "value": 3, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "頭像是フォルゴレ。"
+},
+  {
+    "number": "01-070R", "name_ja": "ポルク", "color": "blue", "atk": 6,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "幸運：相手の攻-6。不運：自分に直接ダメージ3。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "luck", "lucky": [{"type": "atk", "op": "add", "value": -6, "of": "opponent"}], "unlucky": [{"type": "directDamage", "value": 3, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-071L", "name_ja": "ポルク", "color": "blue", "atk": 6,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "幸運：心1につき攻+1。不運：自分に直接ダメージ3。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "luck", "lucky": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}], "unlucky": [{"type": "directDamage", "value": 3, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "頭像是フォルゴレ。"
+},
+  {
+    "number": "01-072R", "name_ja": "ポルク", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "キャンチョメ", "attribute": "幻惑",
+    "effect_ja": "幸運：相手に直接ダメージ15。不運：自分に直接ダメージ8。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "luck", "lucky": [{"type": "directDamage", "value": 15, "of": "opponent"}], "unlucky": [{"type": "directDamage", "value": 8, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-073L", "name_ja": "マ・セシルド", "color": "blue", "atk": 0,
+    "rarity": "legend", "exclusive": true, "character": "ティオ", "attribute": "守護",
+    "effect_ja": "【心7以上のとき】心1につき盾+10。このラウンド中、30以下の直接ダメージを受けない。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 7},
+       "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "shield", "value": 10, "of": "self"}},
+              {"type": "immuneDirectLE", "value": 30, "of": "self"}]}
+    ],
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
+  },
+  {
+    "number": "01-074R", "name_ja": "マ・セシルド", "color": "blue", "atk": 0,
+    "rarity": "legend", "exclusive": true, "character": "ティオ", "attribute": "守護",
+    "effect_ja": "SET：次ラウンドの攻+50。受けた攻撃ダメージが15以下のとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "dmgTakenAttack", "op": "<=", "value": 15},
+       "do": [{"type": "scheduleNextRound", "phase": "round",
+               "do": [{"type": "atk", "op": "add", "value": 50, "of": "self"}]}]}
+    ],
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
+  },
+  {
+    "number": "01-075L", "name_ja": "仲間という希望", "color": "blue", "atk": 9,
+    "rarity": "sr", "exclusive": true, "character": "ティオ", "attribute": "守護",
+    "effect_ja": "【心5以上のとき】心1につき盾+3。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "shield", "value": 3, "of": "self"}}]}
+    ],
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。頭像是ココ（ティオ 的搭檔）。"
+},
+  {
+    "number": "01-076R", "name_ja": "頼もしい仲間", "color": "blue", "atk": 6,
+    "rarity": "sr", "exclusive": true, "character": "ティオ", "attribute": "守護",
+    "effect_ja": "【心5以上のとき】盾+20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "shield", "value": 20, "of": "self"}]}
+    ],
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
+},
+  {
+    "number": "01-077L", "name_ja": "恵のコンサート", "color": "blue", "atk": 0,
+    "rarity": "sr", "exclusive": true, "character": "ティオ", "attribute": "守護",
+    "effect_ja": "【心5以上のとき】盾+15。次のラウンド中 相手の攻-10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "shield", "value": 15, "of": "self"}, {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": -10, "of": "opponent"}]}]}
+    ],
+    "page_lock": null, "notes": "頭像是ココ（本名恵）。排到下回合的扣攻要等雙方都開完牌才套用，見 engine._apply_pending_round。"
+},
+  {
+    "number": "01-078R", "name_ja": "ティオの激励", "color": "blue", "atk": 0,
+    "rarity": "sr", "exclusive": true, "character": "ティオ", "attribute": "守護",
+    "effect_ja": "【心5以上のとき】盾+15。次のラウンド中 攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "shield", "value": 15, "of": "self"}, {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "與 01-077L 成對：一個削對手、一個補自己。"
+},
+  {
+    "number": "01-079L", "name_ja": "信じられる人", "color": "blue", "atk": 0,
+    "rarity": "sr", "exclusive": true, "character": "ティオ", "attribute": "守護",
+    "effect_ja": "【心3以上のとき】相手の心1につき盾+4。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "perN", "stat": "heart", "of": "opponent", "n": 1, "each": {"type": "shield", "value": 4, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "頭像是ココ。基數取對手的心之力、盾加在自己身上。「相手の○1につき」＝ perN 的 of 指定**基數取對手的值**；效果打在誰身上由 each 自己的 of 決定，兩者獨立。見 TODO 1.9、design 決策 14。"
+},
+  {
+    "number": "01-080R", "name_ja": "どっちが勝っても", "color": "blue", "atk": 0,
+    "rarity": "sr", "exclusive": true, "character": "ティオ", "attribute": "守護",
+    "effect_ja": "【心3以上のとき】盾+10。次のラウンド中 盾+15。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "shield", "value": 10, "of": "self"}, {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "shield", "value": 15, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "卡面寫的是「次ラウンド中」（省略了の），語意同「次のラウンド中」，effect_ja 統一記成後者。"
+},
+  {
+    "number": "01-081L", "name_ja": "セウシル", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": "守護",
+    "effect_ja": "盾+10。このラウンド中、20以下の直接ダメージを受けない。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "shield", "value": 10, "of": "self"}, {"type": "immuneDirectLE", "value": 20, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "頭像是ココ。immuneDirectLE 本來就是單回合的（reset_round_transient 會清），正合「このラウンド中」。"
+},
+  {
+    "number": "01-082R", "name_ja": "セウシル", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": "守護",
+    "effect_ja": "盾+15。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "shield", "value": 15, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-083L", "name_ja": "サイス", "color": "red", "atk": 3,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
+    "effect_ja": "【前のラウンドに受けた攻撃ダメージが10以下のとき】攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "prevDmgTakenAttack", "op": "<=", "value": 10, "of": "self"}, "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "頭像是ココ。條件與 01-088R 相同。"
+},
+  {
+    "number": "01-084R", "name_ja": "サイス", "color": "red", "atk": 7,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
+    "effect_ja": "【前のラウンドに受けた攻撃ダメージが10以下のとき】会心率+30%。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "prevDmgTakenAttack", "op": "<=", "value": 10, "of": "self"}, "do": [{"type": "critRate", "value": 30, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "会心率是本專案自訂的數值（基礎率與倍率見 data/house-rules.json），不是原作數值——原作停服後查不到，使用者 2026-12-19 拍板採折衷：機制照做、數字明講是編的（見 design 決策 13、TODO 1.3）。+30 是加 30 個百分點（基礎 10% → 40%），不是乘。"
+},
+  {
+    "number": "01-085L", "name_ja": "結構強いのよ！！！", "color": "red", "atk": 5,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
+    "effect_ja": "次のラウンド中、相手の攻-5。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": -5, "of": "opponent"}]}]}
+    ],
+    "page_lock": null, "notes": "頭像是ココ。"
+},
+  {
+    "number": "01-086R", "name_ja": "首絞めティオ", "color": "red", "atk": 8,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
+    "effect_ja": "SET：次のラウンド中 攻+15。受けた攻撃ダメージが5以下のとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "dmgTakenAttack", "op": "<=", "value": 5}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 15, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "卡面寫「次ラウンドの⚡+15」，與 01-180R 的「次のラウンド中 攻+15」同義，effect_ja 統一記成後者。"
+},
+  {
+    "number": "01-087L", "name_ja": "楽しい休日", "color": "red", "atk": 8,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
+    "effect_ja": "【前のラウンドに受けた攻撃ダメージが10以下のとき】心+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "prevDmgTakenAttack", "op": "<=", "value": 10, "of": "self"}, "do": [{"type": "heart", "op": "add", "value": 1, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "頭像是ココ。"
+},
+  {
+    "number": "01-088R", "name_ja": "ティオのお弁当", "color": "red", "atk": 0,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
+    "effect_ja": "【前のラウンドに受けた攻撃ダメージが10以下のとき】♡+15。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "prevDmgTakenAttack", "op": "<=", "value": 10, "of": "self"},
+       "do": [{"type": "heal", "value": 15, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-089L", "name_ja": "コンビネーションアタック", "color": "red", "atk": 7,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
+    "effect_ja": "【前のラウンドに受けた攻撃ダメージが5以下のとき】相手に直接ダメージ10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "prevDmgTakenAttack", "op": "<=", "value": 5, "of": "self"}, "do": [{"type": "directDamage", "value": 10, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "卡圖畫的是ガッシュ與ティオ，但星框頭像是ティオ，牌組歸屬照星框。"
+},
+  {
+    "number": "01-090R", "name_ja": "それはどうかしら？", "color": "red", "atk": 7,
+    "rarity": "r", "exclusive": true, "character": "ティオ", "attribute": null,
+    "effect_ja": "【前のラウンドに受けた攻撃ダメージが5以下のとき】攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "prevDmgTakenAttack", "op": "<=", "value": 5, "of": "self"}, "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-091L", "name_ja": "ヨポポの踊り", "color": "blue", "atk": 0,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "相手と同じ攻になる。このラウンド中 自分の攻は変化しない。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "atk", "op": "setEqualOpponent", "of": "self"},
+                                 {"type": "block", "what": "atkChange", "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "後半句「このラウンド中 自分の攻は変化しない」詮釋為全面凍結（任何來源都不准動），不是只擋對手的調降——原文沒寫「相手の効果で」，而且「このラウンド中」這個期間限定語在單純快照的讀法下是贅字。代價是同回合右頁的加攻會失效（左頁先結算），這張卡因此是一面純鏡子。見 design 決策 20。"
+  },
+  {
+    "number": "01-092R", "name_ja": "ありがとうヨポポ", "color": "blue", "atk": 0,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：♡+20 心+1。次のラウンド中 攻+15。40以上の攻撃ダメージを与えたとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "dmgDealtAttack", "op": ">=", "value": 40},
+       "do": [{"type": "heal", "value": 20, "of": "self"},
+              {"type": "heart", "op": "add", "value": 1, "of": "self"},
+              {"type": "scheduleNextRound", "phase": "round",
+               "do": [{"type": "atk", "op": "add", "value": 15, "of": "self"}]}]}
+    ],
+    "page_lock": null,
+    "notes": null
+  },
+  {
+    "number": "01-093L", "name_ja": "我が息子", "color": "blue", "atk": 7,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【♡50以下のとき】お互いの心を5にする。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "op": "<=", "value": 50, "of": "self"},
+       "do": [{"type": "heart", "op": "set", "value": 5, "of": "both"}]}
+    ],
+    "page_lock": null, "notes": null
+  },
+  {
+    "number": "01-094R", "name_ja": "一人前の仕事", "color": "blue", "atk": 10,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心12以上のとき】このラウンド中、受ける攻撃ダメージは最大40になる。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 12},
+       "do": [{"type": "damageCap", "value": 40, "of": "self"}]}
+    ],
+    "page_lock": "R6", "notes": "指定頁面 R6（第 6 回合抽到＝牌組第 8 對頁，已在 data 啟用）。"
+  },
+  {
+    "number": "01-095L", "name_ja": "極上のブリ", "color": "blue", "atk": 0,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【♡75以下のとき】編成された金色メモリー1枚につき♡+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "op": "<=", "value": 75}, "do": [{"type": "perN", "stat": "goldenCards", "n": 1, "each": {"type": "heal", "value": 2, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。「編成された金色メモリー1枚につき」＝ perN 以 goldenCards 當基數，實際去數牌組裡金色化的卡。本作全卡固定金色化所以現在恆為 24，但不寫死 24——那會把現行設定烤進資料，金色化哪天變成可選的就會靜默算錯。見 TODO 1.9、design 決策 14。"
+},
+  {
+    "number": "01-096L", "name_ja": "変わらない心", "color": "red", "atk": 4,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "心+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "heart", "op": "add", "value": 1, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。卡號從這裡起不再嚴格 L/R 交替：095L、096L、097L 連三張 L。"
+},
+  {
+    "number": "01-097L", "name_ja": "鬼の清麿", "color": "blue", "atk": 0,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心6以上のとき】心1につき相手に直接ダメージ2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "directDamage", "value": 2, "of": "opponent"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。"
+},
+  {
+    "number": "01-098R", "name_ja": "いでよ電撃", "color": "blue", "atk": 8,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心8以上のとき】ラウンド7の攻+20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "scheduleRound", "round": 7, "phase": "round", "do": [{"type": "atk", "op": "add", "value": 20, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。心8 最早要第 7 回合才湊得出來（需心之力加成），剛好打在第 7 回合時 scheduleRound 當場執行，見 effects._schedule。"
+},
+  {
+    "number": "01-099L", "name_ja": "音のない世界の会話", "color": "red", "atk": 10,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心8以上のとき】相手の心1につき相手の攻-2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "perN", "stat": "heart", "of": "opponent", "n": 1, "each": {"type": "atk", "op": "add", "value": -2, "of": "opponent"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。基數與對象都是對手，故兩個 of 各寫各的。「相手の○1につき」＝ perN 的 of 指定**基數取對手的值**；效果打在誰身上由 each 自己的 of 決定，兩者獨立。見 TODO 1.9、design 決策 14。"
+},
+  {
+    "number": "01-100R", "name_ja": "渾身の突撃", "color": "red", "atk": 5,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心8以上のとき】自分の攻が相手を上回っている分、相手に直接ダメージ。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "atkDiffDamage", "of": "opponent"}]}
+    ],
+    "page_lock": "R8", "notes": "通用卡（圓框）。指定頁面 R8（第 8 回合抽到＝牌組第 10 對頁，已在 data 啟用）。與 01-020R 用同一個 atkDiffDamage。"
+},
+  {
+    "number": "01-101L", "name_ja": "もんでました！！", "color": "red", "atk": 3,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "♡+5。次のラウンド中 幸運状態になる。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "heal", "value": 5, "of": "self"}, {"type": "scheduleNextRound", "phase": "start", "do": [{"type": "guaranteeLucky", "scope": "round", "of": "self"}]}]}
+    ],
+    "page_lock": null,
+    "notes": "通用卡（圓框）。"
+},
+  {
+    "number": "01-102R", "name_ja": "あの通路まで", "color": "blue", "atk": 8,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": "幻惑",
+    "effect_ja": "【心3以上のとき】幸運：現在のラウンド数1につき♡+2。不運：自分に直接ダメージ8。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "luck", "lucky": [{"type": "perN", "stat": "round", "n": 1, "each": {"type": "heal", "value": 2, "of": "self"}}], "unlucky": [{"type": "directDamage", "value": 8, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。「現在のラウンド数1につき」＝ perN 以對局層級的 round 當基數。round 原本只有條件認得、perN 認不得（兩套取值），現已收斂到同一個 stat_value。見 TODO 1.9、design 決策 14。"
+},
+  {
+    "number": "01-103L", "name_ja": "悲痛な訴え", "color": "red", "atk": 7,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": "信愛",
+    "effect_ja": "【♡50以下のとき】攻+25。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "op": "<=", "value": 50, "of": "self"}, "do": [{"type": "atk", "op": "add", "value": 25, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": null
+},
+  {
+    "number": "01-104R", "name_ja": "これでいい", "color": "red", "atk": 5,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": "信愛",
+    "effect_ja": "自分に直接ダメージ20。ラウンド6の攻+15。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "directDamage", "value": 20, "of": "self"}, {"type": "scheduleRound", "round": 6, "phase": "round", "do": [{"type": "atk", "op": "add", "value": 15, "of": "self"}]}]}
+    ],
+    "page_lock": null,
+    "notes": "前半的自傷 20 是這張卡的代價；後半「ラウンド6の攻+15」排程到第 6 回合。"
+},
+  {
+    "number": "01-105L", "name_ja": "待たせてゴメンネ", "color": "blue", "atk": 0,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": "守護",
+    "effect_ja": "【前のラウンドに受けた攻撃ダメージが5以下のとき】♡+25。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "prevDmgTakenAttack", "op": "<=", "value": 5, "of": "self"}, "do": [{"type": "heal", "value": 25, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "條件與 01-083L 同型，門檻較低（5）。"
+},
+  {
+    "number": "01-106R", "name_ja": "敵じゃない人がいる", "color": "blue", "atk": 0,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": "守護",
+    "effect_ja": "【心6以上のとき】盾+18。次のラウンド中 攻+7。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 6}, "do": [{"type": "shield", "value": 18, "of": "self"}, {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 7, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-043L 同型：後半要排程，因為那是下一回合的加成；排程的動作本身沒有條件，所以不卡 1.8。"
+},
+  {
+    "number": "01-107R", "name_ja": "スポーツバッグ", "color": "blue", "atk": 10,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【先攻のとき】このラウンド中、40以下の直接ダメージを受けない。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "isFirst", "op": "==", "value": 1}, "do": [{"type": "immuneDirectLE", "value": 40, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。「【先攻のとき】」＝條件讀 isFirst（本回合先攻為 1、後攻為 0）。先後攻記在 Game 上、不在任一方的狀態裡，故走對局層級的取值。見 TODO 1.12、design 決策 14。"
+},
+  {
+    "number": "01-108R", "name_ja": "今日はハッピーデー", "color": "blue", "atk": 7,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心4以上のとき】会心率+50%。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 4, "of": "self"}, "do": [{"type": "critRate", "value": 50, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。会心率是本專案自訂的數值（基礎率與倍率見 data/house-rules.json），不是原作數值——原作停服後查不到，使用者 2026-12-19 拍板採折衷：機制照做、數字明講是編的（見 design 決策 13、TODO 1.3）。+50 個百分點（基礎 10% → 60%）。"
+},
+  {
+    "number": "01-109L", "name_ja": "石版解放の呪文", "color": "blue", "atk": 7,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "♡を半分にする。心+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "hp", "op": "half", "of": "self"}, {"type": "heart", "op": "add", "value": 2, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。「♡を半分にする」走 hp/half，是狀態變更不是傷害——不經直傷免疫、不計入攻擊傷害統計，見 effects._act_hp。"
+},
+  {
+    "number": "01-110R", "name_ja": "噛みつき", "color": "blue", "atk": 2,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【相手より心が多いとき】次のラウンド中 相手の攻-7 自分の攻+7。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "cmp": "self_gt_opp"}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": -7, "of": "opponent"}, {"type": "atk", "op": "add", "value": 7, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。排程的兩個動作都沒有條件，所以不卡 1.8；對手那一半要等雙方開完牌才套用（engine._apply_pending_round）。"
+},
+  {
+    "number": "01-111L", "name_ja": "戦いのルール", "color": "blue", "atk": 7,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心5以上のとき】次のラウンド中 相手の攻-10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": -10, "of": "opponent"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-013L、01-025L 同型的排程扣攻。"
+},
+  {
+    "number": "01-112R", "name_ja": "次の王", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【相手に盾があるとき】相手の盾-15。攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "shield", "op": ">=", "value": 1, "of": "opponent"}, "do": [{"type": "shield", "value": -15, "of": "opponent"}, {"type": "atk", "op": "add", "value": 10, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。"
+},
+  {
+    "number": "01-113L", "name_ja": "バカーー！", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "幻惑",
+    "effect_ja": "【心4以上のとき】幸運：♡+20。不運：自分に直接ダメージ10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 4}, "do": [{"type": "luck", "lucky": [{"type": "heal", "value": 20, "of": "self"}], "unlucky": [{"type": "directDamage", "value": 10, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-114R 成對：同條件、幸運各給不同好處。"
+},
+  {
+    "number": "01-114R", "name_ja": "うわーーん！", "color": "blue", "atk": 3,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "幻惑",
+    "effect_ja": "【心4以上のとき】幸運：相手の攻-15。不運：自分に直接ダメージ8。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 4}, "do": [{"type": "luck", "lucky": [{"type": "atk", "op": "add", "value": -15, "of": "opponent"}], "unlucky": [{"type": "directDamage", "value": 8, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-113L 成對。"
+},
+  {
+    "number": "01-115L", "name_ja": "リィエンの手当て", "color": "blue", "atk": 8,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "格闘",
+    "effect_ja": "【心5以上のとき】攻3につき 次のラウンド中 攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 5}, "do": [{"type": "perN", "stat": "atk", "n": 3, "each": {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 1, "of": "self"}]}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-038R、01-042R 同型，只差門檻與除數。"
+},
+  {
+    "number": "01-116R", "name_ja": "小鳥の安らぐ魔物", "color": "blue", "atk": 6,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "格闘",
+    "effect_ja": "攻3につき盾+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "perN", "stat": "atk", "n": 3, "each": {"type": "shield", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-044R 同型，無條件、除數 3。"
+},
+  {
+    "number": "01-117L", "name_ja": "今日のために…", "color": "red", "atk": 8,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【前のラウンドに受けた攻撃ダメージが10以下のとき】会心率+20%。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "prevDmgTakenAttack", "op": "<=", "value": 10, "of": "self"}, "do": [{"type": "critRate", "value": 20, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。條件與 01-084R 相同，加成少 10 點。会心率是本專案自訂的數值（基礎率與倍率見 data/house-rules.json），不是原作數值——原作停服後查不到，使用者 2026-12-19 拍板採折衷：機制照做、數字明講是編的（見 design 決策 13、TODO 1.3）。"
+},
+  {
+    "number": "01-118R", "name_ja": "楽しみにしてたのよ！", "color": "red", "atk": 8,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【先攻のとき】このラウンド中、20以下の直接ダメージを受けない。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "isFirst", "op": "==", "value": 1}, "do": [{"type": "immuneDirectLE", "value": 20, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-107R 同句型，只差門檻。「【先攻のとき】」＝條件讀 isFirst（本回合先攻為 1、後攻為 0）。先後攻記在 Game 上、不在任一方的狀態裡，故走對局層級的取值。見 TODO 1.12、design 決策 14。"
+},
+  {
+    "number": "01-119L", "name_ja": "本当の家族", "color": "blue", "atk": 7,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【先攻のとき】このラウンド中 お互いの♡は回復しない。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "isFirst", "op": "==", "value": 1}, "do": [{"type": "block", "what": "heal", "of": "both"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。「お互いの♡は回復しない」連自己這回合的回血一起封——那是這張卡的代價。"
+},
+  {
+    "number": "01-120R", "name_ja": "大好きなおねーちゃん", "color": "blue", "atk": 3,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【♡100以下のとき】心1につき♡+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "op": "<=", "value": 100, "of": "self"}, "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "heal", "value": 2, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。"
+},
+  {
+    "number": "01-121L", "name_ja": "大嫌い", "color": "red", "atk": 3,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "お互いの心-1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "heart", "op": "add", "value": -1, "of": "both"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。"
+},
+  {
+    "number": "01-122R", "name_ja": "ジェムのため", "color": "red", "atk": 0,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【先攻のとき】このラウンド中、相手の心-2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "isFirst", "op": "==", "value": 1}, "do": [{"type": "heart", "op": "add", "value": -2, "duration": "round", "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。壓的是對手本回合算數的心之力，回合結束就還原。"
+},
+  {
+    "number": "01-123L", "name_ja": "ダレイド", "color": "blue", "atk": 6,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "自分に直接ダメージ10。相手の心-1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "directDamage", "value": 10, "of": "self"}, {"type": "heart", "op": "add", "value": -1, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。咒語名，中譯沿用姊妹專案 ../gash_card_battle 的「達雷特」。"
+},
+  {
+    "number": "01-124R", "name_ja": "ポレイド", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：相手の心-2。3ラウンド経過したとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "roundsSinceSet", "op": ">=", "value": 3}, "do": [{"type": "heart", "op": "add", "value": -2, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。「3ラウンド経過したとき発動」＝登記後第 3 個回合結束發動。咒語名中譯沿用姊妹專案的「波雷特」。"
+},
+  {
+    "number": "01-125R", "name_ja": "ドグラケル", "color": "red", "atk": 7,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：相手に直接ダメージ15。相手に30以上の攻撃ダメージを与えたとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "dmgDealtAttack", "op": ">=", "value": 30}, "do": [{"type": "directDamage", "value": 15, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-092R 同一種 SET 條件，門檻 30。咒語名中譯沿用姊妹專案的「特庫拉克爾」。"
+},
+  {
+    "number": "01-126L", "name_ja": "オル・ドグラケル", "color": "red", "atk": 35,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "効果なし。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": "FR", "notes": "通用卡（圓框）。指定頁面 FR（最終回合抽到＝牌組第 12 對頁，已在 data 啟用）——攻 35 沒有效果，代價就是那個限制。卡面明寫「効果なし」，不算待實作。咒語名中譯沿用姊妹專案的「歐魯・特庫拉克爾」。"
+},
+  {
+    "number": "01-127L", "name_ja": "夢を叶える道具", "color": "blue", "atk": 6,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【相手の心が10以上のとき】相手の心-3。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10, "of": "opponent"}, "do": [{"type": "heart", "op": "add", "value": -3, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。條件看的是對手的心之力，故 cond 帶 of: opponent。"
+},
+  {
+    "number": "01-128R", "name_ja": "ギコル", "color": "blue", "atk": 8,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "氷結",
+    "effect_ja": "相手の回避率を0にする。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "zeroEvasion", "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-178R 的「相手の会心率を0にする」同型，整回合壓制。回避率是本專案自訂的數值（見 data/house-rules.json）；第 1 彈沒有任何卡「提高」回避率，所以這張壓的只有基礎回避率。咒語名中譯沿用姊妹專案的「基葛爾」。氷結是這批新出現的屬性。"
+},
+  {
+    "number": "01-129L", "name_ja": "グランセン", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "大地",
+    "effect_ja": "自分の攻が相手を上回っている分、相手に直接ダメージ。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "atkDiffDamage", "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-100R 同型，但無條件。咒語名中譯沿用姊妹專案的「葛嵐先」。大地是這批新出現的屬性。"
+},
+  {
+    "number": "01-130R", "name_ja": "グランバイソン", "color": "blue", "atk": 8,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "大地",
+    "effect_ja": "【相手の盾が60以上のとき】相手に直接ダメージ30。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "shield", "op": ">=", "value": 60, "of": "opponent"}, "do": [{"type": "directDamage", "value": 30, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。咒語名中譯沿用姊妹專案的「葛蘭拜頌」。"
+},
+  {
+    "number": "01-131L", "name_ja": "ゼベルオン", "color": "blue", "atk": 6,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "鋼鉄",
+    "effect_ja": "【相手の盾が30以上のとき】相手に直接ダメージ20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "shield", "op": ">=", "value": 30, "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-130R 同句型、門檻較低。咒語名中譯沿用姊妹專案的「捷貝嚕嗡」。鋼鉄是這批新出現的屬性。"
+},
+  {
+    "number": "01-132R", "name_ja": "ゼベルセン", "color": "blue", "atk": 8,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "鋼鉄",
+    "effect_ja": "このラウンド中、受ける攻撃ダメージは最大100になる。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "damageCap", "value": 100, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-094R 同型，但無條件、上限較寬（100）。咒語名中譯沿用姊妹專案的「捷貝嚕先」。"
+},
+  {
+    "number": "01-133L", "name_ja": "セッコロ", "color": "red", "atk": 0,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【SETがあるとき】お互いのSETを破壊する。♡+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hasSet", "op": ">=", "value": 1}, "do": [{"type": "destroySet", "of": "both"}, {"type": "heal", "value": 10, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。「【SETがあるとき】」沒指名是誰的，取**自己的**——同一個機制的 01-174L 特地寫了「相手にSETがあるとき」，對照之下無指名即自分。這也讓它成為一張有代價的卡（拿自己的 SET 換掉對手的）。見 design 決策 18。咒語名中譯沿用姊妹專案的「賽克羅」。"
+},
+  {
+    "number": "01-134R", "name_ja": "馬場杏杏", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【♡100以下のとき】お互いの♡+25。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "op": "<=", "value": 100, "of": "self"}, "do": [{"type": "heal", "value": 25, "of": "both"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。雙方都回復，條件只看自己。"
+},
+  {
+    "number": "01-135L", "name_ja": "高嶺華", "color": "blue", "atk": 6,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心3以上のとき】♡+7。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "heal", "value": 7, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。高嶺清麿的母親。"
+},
+  {
+    "number": "01-136R", "name_ja": "高嶺清太郎", "color": "blue", "atk": 7,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心3以上のとき】盾+8。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "shield", "value": 8, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。高嶺清麿的父親。"
+},
+  {
+    "number": "01-137R", "name_ja": "ジュロン", "color": "red", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
+    "effect_ja": "心-1。相手の攻-10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse",
+       "do": [{"type": "heart", "op": "add", "value": -1, "of": "self"},
+              {"type": "atk", "op": "add", "value": -10, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。"
+  },
+  {
+    "number": "01-138L", "name_ja": "ラージア・ジュガロ", "color": "red", "atk": 24,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
+    "effect_ja": "効果なし。",
+    "effect_icon": null,
+    "effects": [],
+    "page_lock": "R8", "notes": "通用卡（圓框）。指定頁面 R8（第 8 回合抽到＝牌組第 10 對頁，已在 data 啟用）——攻 24 沒有效果，代價就是那個回合限制，與 01-126L（FR、攻 35）同一個路數。卡面明寫「効果なし」，不算待實作。咒語名中譯沿用姊妹專案的「啦及亞・茱喀蘿」。"
+},
+  {
+    "number": "01-139R", "name_ja": "バルンルン", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：次のラウンド開始時 先攻後攻は入れ替わらない。25以上の攻撃ダメージを与えたとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "dmgDealtAttack", "op": ">=", "value": 25}, "do": [{"type": "keepTurnOrder"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。咒語名中譯沿用姊妹專案的「巴倫倫」。"
+},
+  {
+    "number": "01-140L", "name_ja": "水野スズメ", "color": "blue", "atk": 6,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "心+1。相手の心+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse",
+       "do": [{"type": "heart", "op": "add", "value": 1, "of": "self"},
+              {"type": "heart", "op": "add", "value": 2, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。"
+  },
+  {
+    "number": "01-141L", "name_ja": "ナオミちゃんの救い", "color": "blue", "atk": 0,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "守護",
+    "effect_ja": "【♡100以下のとき】盾+20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "op": "<=", "value": 100, "of": "self"}, "do": [{"type": "shield", "value": 20, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。ナオミ 的中譯沿用姊妹專案的「直美」。"
+},
+  {
+    "number": "01-142L", "name_ja": "山中浩", "color": "red", "atk": 7,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【先攻のとき】攻+8。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "isFirst", "op": "==", "value": 1}, "do": [{"type": "atk", "op": "add", "value": 8, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-143R 成對：一張看先攻、一張看後攻。「【先攻のとき】」＝條件讀 isFirst（本回合先攻為 1、後攻為 0）。先後攻記在 Game 上、不在任一方的狀態裡，故走對局層級的取值。見 TODO 1.12、design 決策 14。"
+},
+  {
+    "number": "01-143R", "name_ja": "岩島守", "color": "red", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【後攻のとき】盾+13。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "isFirst", "op": "==", "value": 0}, "do": [{"type": "shield", "value": 13, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-142L 成對；後攻＝同一個 stat 取 0，不另開名字。「【先攻のとき】」＝條件讀 isFirst（本回合先攻為 1、後攻為 0）。先後攻記在 Game 上、不在任一方的狀態裡，故走對局層級的取值。見 TODO 1.12、design 決策 14。"
+},
+  {
+    "number": "01-144R", "name_ja": "ブリ", "color": "blue", "atk": 3,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【先攻のとき】このラウンド中 相手の心の最大値は15になる。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "isFirst", "op": "==", "value": 1}, "do": [{"type": "heartCap", "value": 15, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。天花板只套本回合，持久值不動——回合結束被壓住的心之力原樣回來。"
+},
+  {
+    "number": "01-145R", "name_ja": "金山剛", "color": "red", "atk": 3,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "自分に直接ダメージ10。相手のSETを破壊する。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "directDamage", "value": 10, "of": "self"}, {"type": "destroySet", "of": "opponent"}]}
+    ],
+    "page_lock": null,
+    "notes": "通用卡（圓框）。前半的自傷 10 是這張卡的代價。與 01-031L 同一個判斷。"
+},
+  {
+    "number": "01-146R", "name_ja": "ギガノ・ガランズ", "color": "red", "atk": 0,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "鋼鉄",
+    "effect_ja": "【相手に盾があるとき】相手に直接ダメージ20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "shield", "op": ">=", "value": 1, "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。咒語名中譯沿用姊妹專案的「基加諾・卡蘭茲」。"
+},
+  {
+    "number": "01-147L", "name_ja": "フレイド", "color": "blue", "atk": 7,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "爆炎",
+    "effect_ja": "【先攻のとき】相手に直接ダメージ5。このラウンド中 相手は♡を回復できない。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "isFirst", "op": "==", "value": 1}, "do": [{"type": "directDamage", "value": 5, "of": "opponent"}, {"type": "block", "what": "heal", "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-119L 同組，只是這張只封鎖對手。咒語名中譯沿用姊妹專案的「夫雷度」。爆炎是這批新出現的屬性。"
+},
+  {
+    "number": "01-148L", "name_ja": "木山つくし", "color": "blue", "atk": 4,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
+    "effect_ja": "【心10以上のとき】心+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10}, "do": [{"type": "heart", "op": "add", "value": 2, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。中譯沿用姊妹專案的「木山筑紫」。"
+},
+  {
+    "number": "01-149L", "name_ja": "ルシカ", "color": "red", "atk": 3,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【♡50以下のとき】心+3。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "op": "<=", "value": 50, "of": "self"}, "do": [{"type": "heart", "op": "add", "value": 3, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。譯名與 01-058R「給露西卡一個笑容」一致。"
+},
+  {
+    "number": "01-150R", "name_ja": "バルカンのはか", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：相手に直接ダメージ20。相手が格闘見開きを使用したとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "格闘", "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-151R、01-152R 是同一組，只差觸發屬性。setCond 帶 of: opponent 讀的是對手那一頁——SET 在雙方都開完牌之後才結算，那時對手的頁面已經有值（見 tests/test_engine.py 的 test_a_set_condition_can_read_the_opponents_page）。バルカン 的中譯沿用姊妹專案的「巴爾漢」。"
+},
+  {
+    "number": "01-151R", "name_ja": "泣き虫みかちゃん", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：相手に直接ダメージ20。相手が重力見開きを使用したとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "重力", "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-150R 同組，觸發屬性為重力。"
+},
+  {
+    "number": "01-152R", "name_ja": "にょきまろ", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "植物",
+    "effect_ja": "SET：相手に直接ダメージ20。相手が幻惑見開きを使用したとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "幻惑", "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-150R 同組，觸發屬性為幻惑。卡名是賈修替盆栽取的名字，姊妹專案沒有對照，取意譯「冒芽丸」（にょき＝冒出來的狀聲詞）。"
+},
+  {
+    "number": "01-153R", "name_ja": "恵のお弁当", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：相手に直接ダメージ20。相手が雷見開きを使用したとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "雷", "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-150R〜01-152R 同組，觸發屬性為雷。"
+},
+  {
+    "number": "01-154L", "name_ja": "冷凍食品", "color": "blue", "atk": 3,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【先攻のとき】このラウンド中 相手の効果で心は下がらない。心1につき 次のラウンド中 攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "isFirst", "op": "==", "value": 1}, "do": [{"type": "block", "what": "heartDown", "of": "self"}, {"type": "perN", "stat": "heart", "n": 1, "of": "self", "each": {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 1, "of": "self"}]}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。封鎖的是「對手的效果扣我的心」，自己付代價降心不受影響，見 effects._by_opponent。"
+},
+  {
+    "number": "01-155L", "name_ja": "洋ナシちゃん", "color": "red", "atk": 1,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "編成された金色メモリー2枚につき攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "perN", "stat": "goldenCards", "n": 2, "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。本張是「2枚につき」，故 n=2。「編成された金色メモリー1枚につき」＝ perN 以 goldenCards 當基數，實際去數牌組裡金色化的卡。本作全卡固定金色化所以現在恆為 24，但不寫死 24——那會把現行設定烤進資料，金色化哪天變成可選的就會靜默算錯。見 TODO 1.9、design 決策 14。"
+},
+  {
+    "number": "01-156R", "name_ja": "ティーナ", "color": "blue", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：相手に直接ダメージ20。相手が守護見開きを使用したとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "pageAttribute", "has": "守護", "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-150R〜01-153R 同組，觸發屬性為守護，這組共五張。中譯沿用姊妹專案的「緹娜」。"
+},
+  {
+    "number": "01-157L", "name_ja": "私も一人", "color": "red", "atk": 5,
+    "rarity": "c", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "心-1。次のラウンド中 攻+12。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "heart", "op": "add", "value": -1, "of": "self"}, {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 12, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。第 1 彈第一張ノーマル（rarity c）。"
+},
+  {
+    "number": "01-158R", "name_ja": "オレの番", "color": "red", "atk": 5,
+    "rarity": "c", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "自分に直接ダメージ10。心+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "directDamage", "value": 10, "of": "self"}, {"type": "heart", "op": "add", "value": 1, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。ノーマル。"
+},
+  {
+    "number": "01-159R", "name_ja": "走ってしまえ！！！", "color": "red", "atk": 8,
+    "rarity": "c", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心10以上のとき】攻+14。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 10}, "do": [{"type": "atk", "op": "add", "value": 14, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。ノーマル。"
+},
+  {
+    "number": "01-160L", "name_ja": "黒の来訪者", "color": "red", "atk": 15,
+    "rarity": "c", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "心-1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "heart", "op": "add", "value": -1, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。ノーマル，攻 15 配一個純代價的心-1。"
+},
+  {
+    "number": "01-161R", "name_ja": "あがるぞ", "color": "red", "atk": 8,
+    "rarity": "c", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：相手の心-1。25以上の攻撃ダメージを与えたとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "dmgDealtAttack", "op": ">=", "value": 25}, "do": [{"type": "heart", "op": "add", "value": -1, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。ノーマル。SET 條件與 01-139R 同為 25 以上攻擊傷害，但這張的動作做得到。"
+},
+  {
+    "number": "01-162R", "name_ja": "サイス", "color": "blue", "atk": 4,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：次のラウンド中 攻+20。相手の効果で攻が下がったとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "atkCutByOpponent", "op": ">=", "value": 1}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 20, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。偵測的是「對手的效果」扣的攻，自己付代價降攻不算，見 effects._by_opponent。同名卡另有 01-083L、01-084R，效果各不相同。"
+},
+  {
+    "number": "01-163L", "name_ja": "お昼ご飯", "color": "blue", "atk": 4,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": "守護",
+    "effect_ja": "【相手の攻が50以上のとき】相手に直接ダメージ20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "atk", "op": ">=", "value": 50, "of": "opponent"}, "do": [{"type": "directDamage", "value": 20, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。條件讀的是對手本回合那一頁的攻擊力（_stat_value 的 atk 即 current_atk）。"
+},
+  {
+    "number": "01-164R", "name_ja": "セウシル", "color": "blue", "atk": 7,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【先攻のとき】攻+6。このラウンド中、相手の効果で攻は下がらない。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "isFirst", "op": "==", "value": 1}, "do": [{"type": "atk", "op": "add", "value": 6, "of": "self"}, {"type": "block", "what": "atkDown", "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-162R 是同一件事的正反兩面。先攻才成立，所以封鎖一定排在對手的減攻之前。咒語名與 01-081L 同為「仙希爾」。"
+},
+  {
+    "number": "01-165R", "name_ja": "やさしい王様を目指して", "color": "red", "atk": 4,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心8以上のとき】編成中の金色メモリー1枚につき攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "perN", "stat": "goldenCards", "n": 1, "each": {"type": "atk", "op": "add", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（彩虹圓框）。與 01-166L 成對，一張加攻一張加盾。「編成された金色メモリー1枚につき」＝ perN 以 goldenCards 當基數，實際去數牌組裡金色化的卡。本作全卡固定金色化所以現在恆為 24，但不寫死 24——那會把現行設定烤進資料，金色化哪天變成可選的就會靜默算錯。見 TODO 1.9、design 決策 14。"
+},
+  {
+    "number": "01-166L", "name_ja": "王にしたい気持ち", "color": "red", "atk": 8,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心8以上のとき】編成中の金色メモリー1枚につき盾+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "perN", "stat": "goldenCards", "n": 1, "each": {"type": "shield", "value": 1, "of": "self"}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（彩虹圓框）。與 01-165R 成對。「編成された金色メモリー1枚につき」＝ perN 以 goldenCards 當基數，實際去數牌組裡金色化的卡。本作全卡固定金色化所以現在恆為 24，但不寫死 24——那會把現行設定烤進資料，金色化哪天變成可選的就會靜默算錯。見 TODO 1.9、design 決策 14。"
+},
+  {
+    "number": "01-167L", "name_ja": "清麿の入院", "color": "red", "atk": 3,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【相手より♡が少ないとき】♡+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "cmp": "self_lt_opp"}, "do": [{"type": "heal", "value": 10, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。第 1 彈第一張用到 self_lt_opp 的卡（既有的都是 self_gt_opp）。"
+},
+  {
+    "number": "01-168R", "name_ja": "ガッシュの追跡", "color": "red", "atk": 4,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【相手より♡が少ないとき】次のラウンド中 攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hp", "cmp": "self_lt_opp"}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。與 01-167L 同為落後時才發動的卡。"
+},
+  {
+    "number": "01-169L", "name_ja": "気持ちがいいや", "color": "red", "atk": 15,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "心1につき攻+3。心を0にする。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "perN", "stat": "heart", "n": 1, "each": {"type": "atk", "op": "add", "value": 3, "of": "self"}}, {"type": "heart", "op": "set", "value": 0, "of": "self"}]}
+    ],
+    "page_lock": "R9", "notes": "通用卡（彩虹圓框）。指定頁面 R9（第 9 回合抽到＝牌組第 11 對頁，已在 data 啟用）。兩個動作的順序是關鍵：先依當下心之力加攻，再把心之力歸零——反過來就永遠加 0。"
+},
+  {
+    "number": "01-170R", "name_ja": "ディノ・リグノオン", "color": "red", "atk": 25,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "お互いの心の差1につき攻+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "do": [{"type": "perN", "stat": "heart", "diff": true, "n": 1, "each": {"type": "atk", "op": "add", "value": 2, "of": "self"}}]}
+    ],
+    "page_lock": "R9", "notes": "通用卡（彩虹圓框）。指定頁面 R9（第 9 回合抽到＝牌組第 11 對頁，已在 data 啟用）。perN 的 diff: true＝取雙方該 stat 的差額絕對值，與 01-056R 的「お互いの♡の差1につき」同一個用法。咒語名中譯沿用姊妹專案的「迪諾・呤固嗡」。"
+},
+  {
+    "number": "01-171R", "name_ja": "涙の強化呪文", "color": "blue", "atk": 7,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心8以上のとき】次のラウンド中 攻+10。♡+20。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 10, "of": "self"}]}, {"type": "heal", "value": 20, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（彩虹圓框）。卡面「次のラウンド中 ⚡+10」與「♡+20」分兩行；此處讀作「次のラウンド中」只修飾同一行的加攻，回復為即時。理由：這個詞在卡池裡一律修飾「持續一個回合」的東西（加攻、盾、免疫），而回復是一次性的，掛上回合範圍沒有意義。"
+},
+  {
+    "number": "01-172L", "name_ja": "コルルとの約束", "color": "blue", "atk": 0,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心8以上のとき】編成された金色メモリー1枚につき 次のラウンド中 攻+1。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 8}, "do": [{"type": "perN", "stat": "goldenCards", "n": 1, "each": {"type": "scheduleNextRound", "phase": "round", "do": [{"type": "atk", "op": "add", "value": 1, "of": "self"}]}}]}
+    ],
+    "page_lock": null, "notes": "通用卡（彩虹圓框）。コルル 的中譯沿用姊妹專案的「可魯魯」。each 沒有 value 可放大，故 perN 改為重複套用 scale 次——排進下一回合的就是 24 個 +1，合計與 +24 相同。「編成された金色メモリー1枚につき」＝ perN 以 goldenCards 當基數，實際去數牌組裡金色化的卡。本作全卡固定金色化所以現在恆為 24，但不寫死 24——那會把現行設定烤進資料，金色化哪天變成可選的就會靜默算錯。見 TODO 1.9、design 決策 14。"
+},
+  {
+    "number": "01-173R", "name_ja": "バルカン300", "color": "blue", "atk": 15,
+    "rarity": "legend", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：次のラウンド開始時 先攻後攻は入れ替わらない。相手より多く攻撃ダメージを与えたとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "dmgDealtAttack", "cmp": "self_gt_opp"}, "do": [{"type": "keepTurnOrder"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（彩虹圓框）。同 01-139R，只是發動條件改成「相手より多く」。中譯沿用姊妹專案的「巴爾漢300」。"
+},
+  {
+    "number": "01-174L", "name_ja": "ナオミちゃん", "color": "red", "atk": 3,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【相手にSETがあるとき】相手のSETを破壊する。相手に直接ダメージ10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "hasSet", "op": ">=", "value": 1, "of": "opponent"}, "do": [{"type": "destroySet", "of": "opponent"}, {"type": "directDamage", "value": 10, "of": "opponent"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。ナオミ 的中譯與 01-141L 一致。"
+},
+  {
+    "number": "01-175L", "name_ja": "自由の旅人", "color": "red", "atk": 10,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【心3以上のとき】お互いの心+2。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "op": ">=", "value": 3}, "do": [{"type": "heart", "op": "add", "value": 2, "of": "both"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。雙方都加，條件只看自己。"
+},
+  {
+    "number": "01-176R", "name_ja": "王様になろう", "color": "red", "atk": 7,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【相手より心が少ないとき】攻+15。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "heart", "cmp": "self_lt_opp"}, "do": [{"type": "atk", "op": "add", "value": 15, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。self_lt_opp 用在心之力上（01-167L、01-168R 用在 HP）。"
+},
+  {
+    "number": "01-177L", "name_ja": "わしらで取り戻す", "color": "red", "atk": 10,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "【攻が初期値より低いとき】攻+15。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse", "cond": {"stat": "atkDownFromInitial", "op": ">=", "value": 1}, "do": [{"type": "atk", "op": "add", "value": 15, "of": "self"}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。比的是開牌當下的攻擊力，不問是誰弄低的——與 01-162R 偵測「對手弄低的」不是同一件事，見 TODO 1.20 vs 1.21。"
+},
+  {
+    "number": "01-178R", "name_ja": "身を挺した守り", "color": "red", "atk": 0,
+    "rarity": "sr", "exclusive": false, "character": null, "attribute": "守護",
+    "effect_ja": "心-2。盾+30。相手の会心率を0にする。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse",
+       "do": [{"type": "heart", "op": "add", "value": -2, "of": "self"},
+              {"type": "shield", "value": 30, "of": "self"},
+              {"type": "zeroCritRate", "of": "opponent"}]}
+    ],
+    "page_lock": null,
+    "notes": "通用卡。三句都實作了。「相手の会心率を0にする」採整回合壓制（壓過對手的任何会心率加成），不是「當下把數值設成 0」——後者會讓結果取決於先後攻與左右卡順序，見 design 決策 13。会心率是本專案自訂的數值（基礎率與倍率見 data/house-rules.json），不是原作數值——原作停服後查不到，使用者 2026-12-19 拍板採折衷：機制照做、數字明講是編的（見 design 決策 13、TODO 1.3）。（這張一度漏標 unimplemented，2026-12-19 盤點時補上，同日会心系統做出來後解除。）"
+  },
+  {
+    "number": "01-179L", "name_ja": "何言ってるかわかんねーや！", "color": "red", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "次のラウンド中 お互いの攻+10。",
+    "effect_icon": null,
+    "effects": [
+      {"timing": "onUse",
+       "do": [{"type": "scheduleNextRound", "phase": "round",
+               "do": [{"type": "atk", "op": "add", "value": 10, "of": "both"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。"
+  },
+  {
+    "number": "01-180R", "name_ja": "カカカカカカカカカカカカカ", "color": "red", "atk": 5,
+    "rarity": "r", "exclusive": false, "character": null, "attribute": null,
+    "effect_ja": "SET：次のラウンド中 攻+15。40以上の攻撃ダメージを受けたとき発動。",
+    "effect_icon": "set",
+    "effects": [
+      {"timing": "set", "setCond": {"stat": "dmgTakenAttack", "op": ">=", "value": 40},
+       "do": [{"type": "scheduleNextRound", "phase": "round",
+               "do": [{"type": "atk", "op": "add", "value": 15, "of": "self"}]}]}
+    ],
+    "page_lock": null, "notes": "通用卡（圓框）。"
+  }
+]

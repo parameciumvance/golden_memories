@@ -1,0 +1,254 @@
+{
+  "title": "How to play",
+  "toc": "Contents",
+  "close": "Close",
+  "sections": [
+    {
+      "id": "goal",
+      "title": "The goal",
+      "blocks": [
+        {
+          "p": "A battle runs for at most {maxRounds} rounds. The first side whose HP reaches 0 loses immediately and the battle ends there."
+        },
+        {
+          "p": "If both sides still have HP above 0 after {maxRounds} rounds, whoever has more HP left wins. Equal HP is a draw."
+        },
+        {
+          "p": "HP never goes below 0 — damage beyond your remaining HP stops at 0."
+        }
+      ]
+    },
+    {
+      "id": "page",
+      "title": "Memories and pages",
+      "blocks": [
+        {
+          "p": "Cards are called memories here. Two memories side by side make a page (見開き), and the page — not the single card — is what you actually play."
+        },
+        {
+          "figure": {
+            "kind": "spread",
+            "caption": "One page: 01-001L on the left, 01-002R on the right. They are played together, and their attack adds up."
+          }
+        },
+        {
+          "p": "The two cards on a page must share a colour: red with red, blue with blue. Never red with blue."
+        },
+        {
+          "p": "The suffix on a card's number fixes which side it goes on: L cards go left, R cards go right. You cannot swap them, and you cannot build a page from two cards of the same side."
+        },
+        {
+          "p": "A page's attack is the sum of its two cards' attack."
+        }
+      ]
+    },
+    {
+      "id": "deck",
+      "title": "Decks",
+      "blocks": [
+        {
+          "p": "A deck is {deckPages} pages and names one character."
+        },
+        {
+          "p": "It may only hold that character's exclusive cards (star frame) and common cards (round frame). Another character's exclusive cards are rejected when the deck is checked."
+        },
+        {
+          "p": "Starting HP comes from the character, not from the cards: the character's base HP plus +{goldenHpBonus} for each golden card in the deck."
+        },
+        {
+          "p": "The deck is never shuffled. You open with the first {candidatesPerRound} pages of the deck, and each round, after you play one, the next page in deck order takes its place. So which page you draw on which round is decided entirely by where it sits in the deck — your choices do not affect it."
+        }
+      ]
+    },
+    {
+      "id": "icons",
+      "title": "The icons on a card",
+      "blocks": [
+        {
+          "figure": {
+            "kind": "cardface",
+            "parts": [
+              "Artwork",
+              "Card name",
+              "Effect text",
+              "Card number and rarity"
+            ],
+            "caption": "A single card's attack is not printed on the field — what you see there is the page's total. For the individual numbers, right-click a card."
+          }
+        },
+        {
+          "p": "Values in effect text and on the info bars are shown as icons. Hovering an icon also shows its name."
+        },
+        {
+          "icons": true
+        },
+        {
+          "p": "Numbers in effect text are coloured: green for an increase, red for a decrease. Other numbers — thresholds, counts — stay white."
+        }
+      ]
+    },
+    {
+      "id": "turn",
+      "title": "How a round runs",
+      "blocks": [
+        {
+          "p": "At the start of each round both sides gain +{heartPerRound} heart. Then each side picks one of the {candidatesPerRound} pages in hand and plays it."
+        },
+        {
+          "p": "Once both sides have revealed, the round resolves in a fixed order:"
+        },
+        {
+          "ol": [
+            "Effects scheduled from last round (\"during the next round…\") apply first, the first player's before the second's",
+            "The first player uses effects, left page then right",
+            "The second player uses effects, left page then right",
+            "The first player attacks",
+            "The second player attacks",
+            "The first player's SET effect resolves, if its condition is met",
+            "The second player's SET effect resolves, if its condition is met"
+          ]
+        },
+        {
+          "p": "If any step takes a side to 0 HP, the battle ends there and the remaining steps do not happen."
+        },
+        {
+          "figure": {
+            "kind": "screen",
+            "parts": [
+              "The field: the pages both sides played this round. The opponent's above, yours below.",
+              "The number inside the star is that page's total attack.",
+              "Your info bar: HP, heart, shield, and whether you go first. The opponent's is at the top of the screen.",
+              "The round you are on.",
+              "The {candidatesPerRound} pages you can pick from this round: click one, or press 1-{candidatesPerRound}.",
+              "The battle log: what actually happened this round. Click a card name to open its details."
+            ],
+            "caption": "The battle screen: the field and both info bars on the left, this round's candidates and the battle log on the right."
+          }
+        }
+      ]
+    },
+    {
+      "id": "order",
+      "title": "Going first",
+      "blocks": [
+        {
+          "p": "Who goes first in round 1 is random; after that it alternates every round."
+        },
+        {
+          "p": "Going first decides who comes first in the order above — who uses effects first, who attacks first, whose SET resolves first."
+        }
+      ]
+    },
+    {
+      "id": "damage",
+      "title": "Attack damage, direct damage and shields",
+      "blocks": [
+        {
+          "p": "An attack deals damage equal to the attacker's attack for that round."
+        },
+        {
+          "p": "A shield cancels that much attack damage for the round; what actually comes off your HP after the shield is the \"attack damage\". A shield is flat reduction — it does not wear down when it absorbs a hit — but it lasts only that round and is gone when the round ends."
+        },
+        {
+          "p": "Damage marked as direct damage ignores shields."
+        },
+        {
+          "p": "A shield never goes negative: an effect that cuts the opponent's shield can at most take it to 0, never turn it into extra damage."
+        },
+        {
+          "p": "When an effect's condition talks about attack damage, it means the HP actually lost after the shield, not the attack value before it."
+        }
+      ]
+    },
+    {
+      "id": "heart",
+      "title": "Heart",
+      "blocks": [
+        {
+          "p": "Heart rises by {heartPerRound} at the start of every round, and it is the threshold that decides whether an effect can fire."
+        },
+        {
+          "p": "Card effects raise and lower it too. An effect that names a heart threshold will not fire until you have reached it."
+        }
+      ]
+    },
+    {
+      "id": "set",
+      "title": "SET effects",
+      "blocks": [
+        {
+          "p": "An effect marked SET does not fire when you play it. It is registered into your SET slot along with the condition it is waiting for."
+        },
+        {
+          "p": "It fires at the END of the round in which that condition is met. Nothing visible happening on the round you played it is normal."
+        },
+        {
+          "p": "There is only one SET slot: registering a new effect over an existing one replaces it."
+        }
+      ]
+    },
+    {
+      "id": "combo",
+      "title": "The consecutive bonus",
+      "blocks": [
+        {
+          "p": "When the two cards on a page are a native pair, the page gets +{consecutiveBonus} attack."
+        },
+        {
+          "p": "A native pair means: same set, the left card numbered n with the L suffix, and the right card numbered n+1 with the R suffix."
+        },
+        {
+          "p": "The check has a direction. Adjacent numbers in any other arrangement do not count, and cards from different sets are never a native pair."
+        }
+      ]
+    },
+    {
+      "id": "golden",
+      "title": "Golden cards",
+      "blocks": [
+        {
+          "p": "A golden card has +{goldenAtkBonus} attack and gives its owner +{goldenHpBonus} base HP."
+        },
+        {
+          "p": "This remake drops the original's levelling, so in a normal battle every card is golden."
+        }
+      ]
+    },
+    {
+      "id": "locked",
+      "title": "Round-locked pages",
+      "blocks": [
+        {
+          "p": "A few cards carry a round marker at the bottom right — R7 means it is drawn on round 7, FR means the final round."
+        },
+        {
+          "p": "Because the deck is never shuffled and is drawn in order, that marker is really a rule about where the page sits in the deck. Put it elsewhere and the deck check rejects it and tells you which slot it belongs in."
+        },
+        {
+          "p": "This is only checked while building. With a valid deck the page arrives in hand on its round by itself, and nothing restricts when you may play it during the battle."
+        }
+      ]
+    },
+    {
+      "id": "house",
+      "title": "Numbers this project invented",
+      "blocks": [
+        {
+          "callout": [
+            "The critical rate, critical multiplier and evasion rate are this project's own numbers, not the original's — the original game has shut down and the real values cannot be checked.",
+            "If you have the original game's real values, or screenshots, tutorial images or records that evidence them, they would be very welcome."
+          ]
+        },
+        {
+          "p": "An attack first checks whether the defender evades; only if it does not is the attacker's critical checked. An evaded attack deals no damage and never counts as a critical."
+        },
+        {
+          "p": "A critical multiplies the attacker's attack, and the shield is subtracted from the multiplied value."
+        },
+        {
+          "p": "\"Critical rate +X%\" in effect text adds X percentage points; it does not multiply. The resulting rate is clamped to 0–100."
+        }
+      ]
+    }
+  ]
+}

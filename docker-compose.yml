@@ -1,0 +1,49 @@
+# VPS 部署用。對外經 Cloudflare Tunnel：cloudflared 主動向 Cloudflare 建立 outbound 連線，
+# 公開網域的請求經通道轉送到 app。所有服務都不發布埠（Docker 發布的埠會繞過 ufw），
+# VPS 不需要為網頁服務開放任何 inbound 埠。通道 token 放在同目錄的 `.env`（見 README），
+# 卡圖 volume 需手動放入（見 README「卡圖」）。
+# 更新機制是 watchtower 定期 poll registry，不是 CI 主動 SSH 進來重啟——CI 只需要能 push
+# image，完全不用碰這台機器的網路邊界。鏡像 ../gash_card_battle。
+#
+# **這裡沒有 watchtower**：本服務與姊妹專案 ../gash_card_battle 跑在同一台 VPS，那邊已經
+# 有一個 watchtower 在跑。watchtower 是以 **label** 篩選要管理的容器，不是以 compose 專案
+# 篩選，而且它掛載的是整台機器的 Docker socket——同一台機器上跑兩個，兩邊都會看到對方的
+# 容器、都會去拉、都會 WATCHTOWER_CLEANUP 去清 image，變成重複的工作與互相搶著重啟。
+# 下面兩個服務只要帶著 com.centurylinklabs.watchtower.enable=true 這個 label，就會被既有的
+# 那一個接管（代價：更新節奏跟著它的 WATCHTOWER_POLL_INTERVAL，目前 300 秒）。
+# 部署到一台還沒有 watchtower 的機器時，照 ../gash_card_battle/docker-compose.yml 補一份。
+services:
+  app:
+    # github.repository 小寫化後即此名稱；若你的 GHCR 命名空間不同請改這一行。
+    image: ghcr.io/parameciumvance/golden_memories:latest
+    restart: unless-stopped
+    environment:
+      - GOLDEN_ASSETS_DIR=/app/assets
+    volumes:
+      - card-assets:/app/assets
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/meta')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # 轉送規則（golden.<你的網域> → http://app:8000）設定在 Cloudflare 後台，
+  # 這裡只需要通道 token。`:?` 讓沒設定 token 時 compose 直接失敗，不會啟動一個連不上的連接器。
+  # 版本更新交給那台機器上既有的 watchtower（所以關掉 cloudflared 自己的 autoupdate）：
+  # 重啟連接器只會讓連線斷線後自動重連，不像重啟 app 會讓對局消失。
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN:?在 .env 設定 Cloudflare Tunnel 的 token（見 README）}
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    depends_on:
+      - app
+
+volumes:
+  card-assets:

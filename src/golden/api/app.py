@@ -1,0 +1,410 @@
+"""FastAPI 應用：建立/操作對局、視角快照、版本中繼、托管靜態前端與卡圖。
+
+引擎為唯一規則權威；對局狀態存於行程記憶體（MUST 單一 uvicorn 行程，見 openspec deployment）。
+玩家固定為 index 0，對手為 index 1（NPC）。
+"""
+
+from __future__ import annotations
+
+import json
+import mimetypes
+import os
+import secrets
+import time
+from dataclasses import dataclass
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from ..engine.cards import GOLDEN_ATK_BONUS, GOLDEN_HP_BONUS
+from ..engine.deck import (CANDIDATES_PER_ROUND, CONSECUTIVE_BONUS, DECK_PAGES, MAX_ROUNDS,
+                          DeckError, deck_from_pairs, draw_round_of, load_deck,
+                          required_index_for, validate_deck)
+from ..engine.characters import CharacterDataError
+from ..engine.engine import IllegalCommand, legal_picks, new_game, submit_pick
+from ..engine.issues import RuleError, issue
+from ..engine.state import GAME_OVER, HEART_PER_ROUND, Game
+from .. import npc
+from ..paths import frontend_dir, resolve_assets
+from ..version import app_version
+from .views import (catalog, character_full_view, character_view, skill_view,
+                    snapshot)
+
+mimetypes.add_type("image/webp", ".webp")
+
+FRONTEND = frontend_dir()
+ASSETS = resolve_assets()
+if not ASSETS.installed:
+    try:  # 先建好掛載點，卡圖放入後重新整理即生效（免重啟）
+        ASSETS.dir.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+
+app = FastAPI(title="golden-memories")
+
+
+@app.middleware("http")
+async def _no_store_for_api(request, call_next):
+    """`/api/*` 的回應 SHALL NOT 被存起來重用。
+
+    盤面快照、合法選項、版本中繼——沒有一個是「過一陣子再說也行」的。少了這個標頭，
+    瀏覽器會自己猜一個期限；猜中 /api/meta 的話，rule_numbers 會停在上一版，
+    介面上的數字就跟著停在上一版。靜態檔用 no-cache（存、但每次先問），
+    這裡用 no-store（根本不要存）：那趟往返本來就省不掉，存了只會製造不一致。
+    """
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["cache-control"] = "no-store"
+    return response
+
+
+def _ttl_from_env(raw: str | None) -> float:
+    """對局的生存期（秒），自最後一次存取起算。缺省 1 小時。
+
+    1 小時遠長於任何合理的「中途離開一下」——一局 10 回合，教學對局更慢，玩家去倒杯水
+    再回來是正常的——又短到讓記憶體佔用只與一小時內的訪客數有關，而不是與開站以來的
+    累計訪客數有關。
+
+    壞值在這裡就炸掉，讓行程起不來。相對的那個選擇是悄悄退回預設值，那會讓一個打錯的
+    環境變數看起來生效了；而在請求時才炸，`/api/meta` 的健康檢查照樣是綠的，服務看起來
+    活著卻每一次開局都 500。
+    """
+    if not raw:
+        return 3600.0
+    ttl = float(raw)
+    if ttl <= 0:
+        raise ValueError(f"GOLDEN_MATCH_TTL_SECONDS 必須為正數，得到 {raw!r}")
+    return ttl
+
+
+MATCH_TTL_SECONDS = _ttl_from_env(os.environ.get("GOLDEN_MATCH_TTL_SECONDS"))
+
+
+@dataclass
+class _Match:
+    """一局，加上它最後一次被碰的時刻。
+
+    時刻取 `time.monotonic()` 而非 wall clock：NTP 校正或容器時間跳動會讓以牆上時鐘
+    算出的閒置時間變成負數或暴增，monotonic 不會倒退。
+    """
+    game: Game
+    seen: float
+
+
+# 對局記憶體（單行程）
+_matches: dict[str, _Match] = {}
+
+PLAYER = 0
+AI = 1
+
+
+class DeckSpec(BaseModel):
+    """自組牌組：角色 id、兩側能力的日文名、12 對頁的卡號。
+
+    伺服器不存它——沒有帳號系統，自訂牌組留在瀏覽器（見 TODO §3）。
+    每次開局隨請求送上來，引擎照樣跑一次 `validate_deck`：規則權威在引擎，
+    前端的檢查只是為了即時回饋，不是把關。
+    """
+    name: str = "自訂牌組"
+    character: str
+    skills: list[str] = []
+    pages: list[list[str]]
+
+
+class NewMatch(BaseModel):
+    deck: str = "gash"
+    opponent_deck: str = "tio"
+    seed: int | None = None
+    # 有 deck_spec 時取代 `deck`（玩家側）；對手側維持預設牌組。
+    deck_spec: DeckSpec | None = None
+
+
+class Pick(BaseModel):
+    page: int | None = None
+
+
+def _why(e: Exception) -> dict[str, object]:
+    """把例外轉成語言無關的理由。
+
+    規則層的例外自帶 `Issue`（見 engine/issues.py），原樣取用。其餘（`KeyError`、`OSError`
+    這類）是資料或環境出事而非玩家做錯事，收斂成一個種類並帶上例外型別——不把 `str(e)` 放進去，
+    那會讓某一種語言的句子（或 Python 的英文訊息）又漏回回應裡。
+    """
+    if isinstance(e, RuleError):
+        return e.issue.as_dict()
+    return issue("internal_error", kind=type(e).__name__).as_dict()
+
+
+def _get(match_id: str):
+    m = _matches.get(match_id)
+    if m is None:
+        raise HTTPException(status_code=404, detail=issue("match_not_found", match_id=match_id).as_dict())
+    m.seen = time.monotonic()   # 碰過就重新起算：還在打的對局不會被逐出
+    return m.game
+
+
+def _evict_expired() -> None:
+    """移除閒置超過生存期的對局。
+
+    只在建立新對局時呼叫，不開背景任務：記憶體**只在建立對局時成長**，所以在建立時收
+    就夠了，佔用的上界是「一個生存期內建立的對局數」，與服務閒置多久無關。背景任務買到
+    的唯一好處是「沒有流量時也會釋放」，代價是一條要管啟動、關閉與例外的生命週期，
+    以及測試裡得等真實時間過去。
+
+    也不在每次存取時掃：`/api/pick` 在對局進行中會被頻繁呼叫，每次掃全表是白費的 O(n)。
+    存取只更新自己那一筆的時間戳（見 `_get`）。
+    """
+    now = time.monotonic()
+    for match_id in [k for k, m in _matches.items() if now - m.seen > MATCH_TTL_SECONDS]:
+        del _matches[match_id]
+
+
+def _ai_and_resolve(g) -> None:
+    """玩家已送出 pick 後：由 AI 選頁並觸發該回合結算（AI 不讀玩家的 pick）。"""
+    if g.phase != GAME_OVER and g.picks[AI] is None:
+        submit_pick(g, AI, npc.decide(g, AI))
+
+
+# 取不到瀏覽器語言、或瀏覽器語言不在清單裡時落這一個。
+DEFAULT_LANGUAGE = "zh-TW"
+
+
+def _languages() -> list[dict]:
+    """可用語言，掃 `frontend/i18n/` 得出。
+
+    為什麼掃目錄而不是在這裡列一份清單：清單寫兩處必然會漂移。語言「存不存在」的唯一事實
+    就是它有沒有介面文本檔——卡片文字缺了會回退到日文原值（design 決策 2），介面文字缺了
+    則連按鈕都沒有字，所以文本檔才是那個定義。
+
+    語言的顯示名稱由該語言自己提供（`lang.name`）：英文選單裡該寫 English 而不是「英文」。
+    """
+    out: list[dict] = []
+    for path in sorted((frontend_dir() / "i18n").glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        name = (data.get("lang") or {}).get("name")
+        out.append({"code": path.stem, "name": name or path.stem})
+    return out
+
+
+@app.get("/api/meta")
+def meta():
+    return {
+        "version": app_version(),
+        "decks": _deck_list(),
+        # 全角色與它們兩側的能力：牌組編輯器要據此讓人選角色、選能力
+        "characters": _character_list(),
+        "deck_pages": DECK_PAGES,
+        # 組牌用的位置資訊：每個對頁位置在第幾回合抽到、以及各指定頁面標記該放哪一格。
+        # 由引擎算給前端，介面不自己推——推錯了只會讓人組出一副開局才被擋下的牌。
+        "draw_rounds": [draw_round_of(i) for i in range(DECK_PAGES)],
+        "page_lock_slots": _page_lock_slots(),
+        "assets_installed": resolve_assets().installed,
+        "cards": catalog(),
+        # 自訂規則數值一併送出：会心率／倍率／回避率是本專案編的，不是原作數值，
+        # 介面要能把這件事講給人看，而不是只有翻 repo 的人才知道（見 design 決策 13）。
+        "house_rules": _house_rules(),
+        # 規則說明會引用到的數字。一律轉述引擎既有的常數，這裡不自己定義任何一個——
+        # 否則說明文、介面與引擎會各自漂移，而最先被發現的是說明文寫錯（最晚被發現的也是）。
+        "rule_numbers": _rule_numbers(),
+        # 可用語言：介面不自己寫死一份清單（localization〈可用語言由伺服器回報〉）。
+        "languages": _languages(),
+        "default_language": DEFAULT_LANGUAGE,
+    }
+
+
+def _rule_numbers() -> dict:
+    """規則說明引用的數字。鍵名是前端佔位符的名字（小駝峰），值來自引擎常數。"""
+    return {
+        "maxRounds": MAX_ROUNDS,
+        "candidatesPerRound": CANDIDATES_PER_ROUND,
+        "deckPages": DECK_PAGES,
+        "consecutiveBonus": CONSECUTIVE_BONUS,
+        "goldenAtkBonus": GOLDEN_ATK_BONUS,
+        "goldenHpBonus": GOLDEN_HP_BONUS,
+        "heartPerRound": HEART_PER_ROUND,
+    }
+
+
+def _house_rules() -> dict:
+    from ..engine.rules import house_rules
+    r = house_rules()
+    return {
+        "crit_base_rate_percent": r.crit_base_rate_percent,
+        "crit_damage_percent": r.crit_damage_percent,
+        "evasion_base_rate_percent": r.evasion_base_rate_percent,
+        # 只送事實，不送句子。這幾個數字是本專案編的（design 決策 13），而「那是編的」
+        # 這件事該讓玩家看到——但那句話是介面文字，成句在前端（文本鍵 start.houseRules）。
+        # 原本這裡釘著一句中文，於是日文與英文介面要嘛看到中文、要嘛什麼都看不到。
+        "invented": True,
+    }
+
+
+def _page_lock_slots() -> dict:
+    """卡池裡出現過的指定頁面標記 → 它該放的對頁位置（0-based）。"""
+    from ..engine.cards import card_db
+    locks = {c.page_lock for c in card_db().values() if c.page_lock}
+    out = {}
+    for lock in sorted(locks):
+        idx = required_index_for(lock)
+        if idx is not None and 0 <= idx < DECK_PAGES:
+            out[lock] = idx
+    return out
+
+
+def _character_list() -> list[dict]:
+    from ..engine.characters import character_db
+    return [character_full_view(ch) for ch in character_db().values()]
+
+
+def _deck_list() -> list[dict]:
+    from ..engine.deck import list_decks
+    out = []
+    for name in list_decks():
+        try:
+            d = load_deck(name)
+        except (DeckError, OSError):
+            continue
+        out.append({
+            "id": name,
+            "name": d.name,
+            "character": character_view(d.character),
+            "skills": [skill_view(s) for s in d.skills],
+            "pages": len(d.pages),
+            "hp": d.base_hp,
+        })
+    return out
+
+
+def _build_spec(spec: DeckSpec):
+    """把自組牌組的規格變成 Deck；卡號或角色不存在時以 DeckError 回報。"""
+    if len(spec.pages) != DECK_PAGES:
+        raise DeckError("deck_wrong_page_count", expected=DECK_PAGES, actual=len(spec.pages))
+    for pair in spec.pages:
+        if len(pair) != 2:
+            raise DeckError("spec_page_not_a_pair", received=pair)
+    try:
+        return deck_from_pairs(spec.name, [list(p) for p in spec.pages],
+                               spec.character, None, tuple(spec.skills))
+    except CharacterDataError:
+        # 角色 id 不存在。這個 docstring 本來就宣稱會以 DeckError 回報，但實際上
+        # `CharacterDataError` 逃過了呼叫端的 `except (DeckError, KeyError)`，
+        # 結果是 500 而不是「這副牌組不合法」。前端的匯入檢查擋得住一般情況，
+        # 但 API 才是權威——直接 POST 或一份舊的匯出檔都能走到這裡。
+        raise DeckError("character_not_found", character=spec.character) from None
+
+
+@app.get("/api/deck/{name}")
+def api_deck(name: str):
+    """預設牌組的完整組成，格式與 DeckSpec 相同——編輯器以它為底複製一份來改。"""
+    try:
+        d = load_deck(name)
+    except (DeckError, OSError, KeyError) as e:
+        raise HTTPException(status_code=404,
+                            detail=issue("deck_not_found", deck=name, why=_why(e)).as_dict())
+    return {
+        "id": name,
+        "name": d.name,
+        "character": d.character.id,
+        "skills": [s.name_ja for s in d.skills],
+        "pages": [[p.left.number, p.right.number] for p in d.pages],
+    }
+
+
+@app.post("/api/deck/validate")
+def api_validate_deck(spec: DeckSpec):
+    """組牌驗證：回傳錯誤清單（空＝合法）。編輯器邊組邊問，不必先開局才知道。"""
+    try:
+        deck = _build_spec(spec)
+    except (DeckError, KeyError) as e:
+        return {"ok": False, "errors": [_why(e)], "hp": None}
+    errs = validate_deck(deck)
+    return {"ok": not errs, "errors": [x.as_dict() for x in errs],
+            "hp": deck.base_hp if not errs else None}
+
+
+@app.post("/api/new")
+def api_new(body: NewMatch):
+    _evict_expired()
+    try:
+        d0 = _build_spec(body.deck_spec) if body.deck_spec else load_deck(body.deck)
+        d1 = load_deck(body.opponent_deck)
+    except (DeckError, OSError, KeyError) as e:
+        raise HTTPException(status_code=400,
+                            detail=issue("deck_load_failed", why=_why(e)).as_dict())
+    for d in (d0, d1):
+        errs = validate_deck(d)
+        if errs:
+            raise HTTPException(
+                status_code=400,
+                detail=issue("deck_illegal", issues=[x.as_dict() for x in errs]).as_dict())
+    seed = body.seed if body.seed is not None else secrets.randbelow(2**31)
+    # 不傳顯示名：引擎的 name 是內部標籤（預設 "you"／"ai"），「你」「AI」怎麼說
+    # 由呈現層決定（design 決策 4）。原本在這裡釘了中文，於是日文與英文介面的
+    # 資訊列照樣寫著「你」。
+    g = new_game(d0, d1, seed=seed)
+    match_id = secrets.token_urlsafe(9)
+    _matches[match_id] = _Match(game=g, seen=time.monotonic())
+    return {"match_id": match_id, "snapshot": snapshot(g, PLAYER)}
+
+
+@app.get("/api/state/{match_id}")
+def api_state(match_id: str):
+    g = _get(match_id)
+    return {"match_id": match_id, "snapshot": snapshot(g, PLAYER)}
+
+
+@app.post("/api/pick/{match_id}")
+def api_pick(match_id: str, body: Pick):
+    g = _get(match_id)
+    if g.phase == GAME_OVER:
+        raise HTTPException(status_code=409, detail=issue("match_over").as_dict())
+    before = len(g.log)
+    try:
+        submit_pick(g, PLAYER, body.page)   # 先驗證並記錄玩家選頁
+        _ai_and_resolve(g)                   # AI 選頁 → 該回合結算
+    except IllegalCommand as e:
+        raise HTTPException(status_code=400, detail=e.issue.as_dict())
+    return {
+        "match_id": match_id,
+        "snapshot": snapshot(g, PLAYER),
+        "events": g.log[before:],
+    }
+
+
+# ---- 靜態資源（API 路由已於上方註冊，優先；mount 置於最後） ----
+
+# 靜態檔一律附帶的快取指示。`no-cache` 不是「不要快取」——瀏覽器照存，只是每次用之前
+# 都要回來問一聲，拿 etag 換一個 304，省掉的是檔案本身而不是那趟往返。
+#
+# 不附這個標頭的後果不是「不快取」，是瀏覽器自己猜一個期限。改完 i18n 目錄重新整理，
+# 首頁印出 ⟦start.rules⟧：HTML 是新的、app.js 是新的、zh-TW.json 是上一版，
+# 於是 t() 找不到那個鍵，照設計印出鍵名。看起來像程式壞了，其實是三個檔不同版。
+#
+# 這裡的每一個檔都會改——文案、樣式、卡圖就地對齊過一次——而且都是開發者改完就想看到。
+# 省那趟往返換來的是「我改了但畫面沒變」，這個專案裡沒有一個檔值得這筆交換。
+CACHE_CONTROL = "no-cache"
+
+
+class RevalidatingStatic(StaticFiles):
+    """StaticFiles，但每個回應都帶上 `CACHE_CONTROL`。"""
+
+    def file_response(self, *args, **kwargs):   # type: ignore[override]
+        response = super().file_response(*args, **kwargs)
+        response.headers.setdefault("cache-control", CACHE_CONTROL)
+        return response
+
+
+@app.get("/assets/cards/{name}")
+def card_asset(name: str):
+    path = resolve_assets().dir / "cards" / name
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail=issue("card_art_missing", name=name).as_dict())
+    return FileResponse(path, headers={"cache-control": CACHE_CONTROL})
+
+
+app.mount("/", RevalidatingStatic(directory=str(FRONTEND), html=True), name="frontend")

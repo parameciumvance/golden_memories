@@ -1,0 +1,953 @@
+:root {
+  --bg: #15110c;
+  --bg2: #241a10;
+  --gold: #e8b84b;
+  --gold2: #b8862a;
+  --ink: #f4ecd8;
+  --red: #c7452e;
+  --blue: #2f6fb0;
+  --legend: linear-gradient(135deg,#ffd76a,#ff7bd0,#7ad0ff,#9affa0);
+  --sr: #e86aa8;
+  --r: #39b0a0;
+  --c: #9a9a9a;
+  --panel: #1d150d;
+  --cw: 116px;  /* 卡寬預設值；.field（對戰場）／.handrow（候選列）各自覆寫 */
+  /* 五個數值圖示的顏色，取自卡面量測（量法與驗算見 docs/icons-ja.md）。
+     一組值、一處定義：效果文裡的圖示與資訊列上的是同一個 SVG、同一個顏色，
+     否則同一個數值在同一個畫面上會有兩種長相。 */
+  --i-hp: #F668C4;
+  --i-heart: #73D5F0;
+  --i-heart-ray: #BFEEFF;
+  --i-atk: #E8BA3E;
+  --i-shield: #1BC34C;
+  --i-set: #E2B158;
+  /* 數值的增減在卡面上是上色的：+N 綠、-N 紅（量到 #4DE03B／#D2151A，
+     87 張與 27 張取中位數）。其餘數字是白的，見 docs/icons-ja.md。 */
+  --n-up: #4DE03B;
+  --n-down: #D2151A;
+}
+/* 卡面效果文在原作上是白字（量到 #FAFAFA〜#FBFBFB，見 docs/icons-ja.md）。
+   原作那是白字加深色描邊——描邊是為了從卡面那個灰／紅的效果框裡浮出來，
+   我們的效果區本來就是深底，所以只取白字。 */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: radial-gradient(circle at 50% 0%, #3a2a12, var(--bg) 60%);
+  color: var(--ink);
+  font-family: "Noto Sans TC", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+#topbar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 16px; border-bottom: 1px solid var(--gold2);
+  background: #0e0b07;
+}
+/* 字標。名稱三語相同、不經文本目錄，所以它的字寫在版面上——localization 那條
+   「介面文字不寫死在程式裡」為專有名詞開的唯一例外，代價是必須掛 aria-label。 */
+@font-face {
+  font-family: "Oswald Title"; font-weight: 200 700; font-display: swap;
+  src: url("/fonts/oswald-title.woff2") format("woff2");
+}
+.wordmark {
+  display: inline-flex; align-items: center; gap: var(--wm-gap); line-height: 1;
+  font-family: "Oswald Title", "Oswald", sans-serif;
+}
+.wm-badge { width: var(--wm-badge); height: var(--wm-badge); flex-shrink: 0; }
+/* 三行沿同一條中線置中；字距會在字尾多出一段空白，以等量左內距平衡，墨色才對齊中線 */
+.wm-text { display: flex; flex-direction: column; align-items: center; gap: var(--wm-lg); }
+.wm-gash { font-weight: 700; font-size: var(--wm-g); letter-spacing: .03em; color: var(--gold); }
+/* 副標兩行與 REVIVE 同色：金＋米白會讓最長的那一行搶走 GASH 的注意力 */
+.wm-sub { font-weight: 500; font-size: var(--wm-s); letter-spacing: .2em;
+  padding-left: .2em; color: var(--gold2); }
+.wordmark.large { --wm-badge: 104px; --wm-gap: 22px; --wm-g: 76px; --wm-s: 23px; --wm-lg: 6px; }
+/* 小尺寸擠在頂列裡，三段排成一列。19px 不是隨便取的：頂列是固定高度的區域
+   （8 + 19 + 8 + 1 = 36px），而對頁與候選卡寬的兩個常數（312／307）裡都包著這個高度，
+   把頂列撐高，寬螢幕就會重新開始滾動。 */
+.wordmark.small { --wm-badge: 19px; --wm-gap: 8px; --wm-g: 15px; --wm-s: 11px; --wm-lg: 0; }
+.wordmark.small .wm-text { flex-direction: row; align-items: baseline; gap: 8px; }
+.wordmark.small .wm-sub { letter-spacing: .12em; padding-left: 0; }
+.version { font-size: 12px; color: #8a7a55; }
+/* 語言切換與版本號同一組，靠右。#topbar 是 space-between，
+   包成一個才不會讓第三個子元素把版本號推到中間去。 */
+.topright { display: flex; align-items: center; gap: 12px; }
+.langpick { display: inline-flex; gap: 4px; }
+/* 頂列上的按鈕。尺寸與 .langpick .lang 一致（量過的 18px），因為頂列是固定高度區域。 */
+.topbtn {
+  font: inherit; font-size: 12px; line-height: 14px; padding: 1px 9px;
+  background: none; color: var(--gold2); border: 1px solid #3a2f1c;
+  border-radius: 6px; cursor: pointer;
+}
+.topbtn:hover { color: var(--gold); border-color: var(--gold2); }
+/* 高度刻意不超過品牌字（頂列是固定高度的區域之一，見 design 決策 7）：
+   14px 行高 + 上下各 1px padding + 1px 邊框 = 18px，低於品牌字那一行，頂列高度不變。 */
+.langpick .lang {
+  font: inherit; font-size: 12px; line-height: 14px; padding: 1px 7px;
+  background: none; color: #8a7a55; border: 1px solid #3a2f1c;
+  border-radius: 6px; cursor: pointer;
+}
+.langpick .lang:hover { color: var(--gold2); border-color: var(--gold2); }
+.langpick .lang.on {
+  color: var(--gold); border-color: var(--gold2); background: #1a1409; cursor: default;
+}
+
+.screen { max-width: 920px; margin: 0 auto; padding: 18px; }
+.hidden { display: none !important; }
+/* 佔位但不顯示：用於切換可見性時不可改變版面高度的元素 */
+.invisible { visibility: hidden; }
+
+/* 開始畫面 */
+#start { text-align: center; padding-top: 6vh; }
+/* 字標自己帶顏色與字型，h1 只負責在版面裡置中 */
+#start h1 { margin: 0 auto 4px; }
+/* 出處與免責。字級刻意小於 .hint：它是常駐的腳註，不是提示。 */
+.disclaimer { margin: 46px auto 0; padding-top: 18px; max-width: 760px;
+  border-top: 1px solid #2a2014; }
+.disclaimer p { margin: 5px 0; font-size: 11.5px; line-height: 1.6; color: #8a7a55; }
+.sub { color: #c9b98f; }
+.deckpick { display: flex; gap: 20px; justify-content: center; margin: 24px 0; flex-wrap: wrap; }
+.deckpick label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #d9c79a; }
+/* 下拉的寬度是由最長的那個選項撐出來的，所以它隨語言變：繁中 322px 並排得下，
+   日文 442、英文 460 就擠不下 884px 的容器，兩個下拉折成上下兩列、開始畫面高 80px。
+   釘一個上限讓三種語言都並排（420×2＋20 ＝ 860 ≤ 884）；選項被截斷不要緊，
+   拉開下拉就看得到全文，而牌組名的前半（角色）本來就是辨識用的那一半。 */
+/* 頭像佔掉 80px，下拉的上限要跟著讓：74（兩個頭像）＋8（間距）＋340 ＝ 422，
+   兩欄加中間的 20 是 864，仍在 884 之內，三種語言都還並排得下。 */
+.deckpick select { max-width: 340px; text-overflow: ellipsis; }
+.deckface { display: flex; align-items: center; gap: 8px; }
+/* 這裡的頭像不是按鈕：不放大、不換游標，只是認人用的。 */
+.deckface .avatar { cursor: default; }
+.deckface .avatar:hover { border-color: #4a3a1a; transform: none; }
+select {
+  background: var(--panel); color: var(--ink); border: 1px solid var(--gold2);
+  padding: 8px 10px; border-radius: 8px; min-width: 180px; font-size: 15px;
+}
+button.primary {
+  background: linear-gradient(180deg,var(--gold),var(--gold2));
+  color: #2a1c06; border: none; padding: 12px 28px; border-radius: 10px;
+  font-weight: 800; font-size: 16px; cursor: pointer; box-shadow: 0 3px 0 #7a580f;
+}
+button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f; }
+.hint { color: #a08a5a; font-size: 13px; min-height: 18px; }
+
+/* 玩家資訊列：兩列。HP 是一條橫跨整列的粗條，照原作擺在畫面最外緣——對手的在最上、
+ * 我方的在最下（見教學2 的中央截圖）。上下順序只由這裡的 column／column-reverse 決定，
+ * HTML 兩邊是同一份（見 app.js 的 barHtml）。 */
+.playerbar { display: flex; flex-direction: column; gap: 6px; padding: 7px 12px;
+  background: var(--panel); border: 1px solid var(--gold2); border-radius: 10px;
+  position: relative; }
+.side.you .playerbar { flex-direction: column-reverse; }
+.hprow { display: flex; align-items: center; gap: 8px; }
+.inforow { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+.pname { font-weight: 700; color: #c9b98f; font-size: 13px; }
+/* HP 的心。原本是個 ♥ 字元——長相由平台的字型決定、顏色也控制不了，
+   所以換成與效果文同一個 SVG（add-stat-icons 決策 1、2） */
+.hpheart { display: inline-flex; line-height: 1; }
+.hpheart .sicon { width: 17px; height: 17px; vertical-align: 0; }
+/* 血條與合計攻擊力都不以顏色分敵我：靠位置（對手在上、我方在下）區分即可 */
+.hpbar { flex: 1; height: 16px; background: #0b0805; border-radius: 4px; overflow: hidden;
+  border: 1px solid #000; box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+.hpfill { height: 100%; background: linear-gradient(180deg,#8ff07a,#39b544 60%,#1f8a35);
+  transition: width .4s; }
+.hpnum { font-size: 17px; font-weight: 900; color: #fff; letter-spacing: -.5px;
+  text-shadow: 0 1px 0 #000; min-width: 76px; }
+.hpnum small { font-size: 11px; font-weight: 600; color: #a08a5a; letter-spacing: 0; }
+.stat { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 2px 8px;
+  background: #0e0b07; border-radius: 20px; border: 1px solid #4a3a1a; }
+.stat.heart { color: #7fd3ff; }
+.stat.shield { color: var(--i-shield); }
+.stat.off { opacity: .28; }
+/* 角色頭像：魔物＋搭檔各一，點擊看該側能力（原作教學2 的做法）。
+ * 頭像是卡圖上星框那一塊，以 background-position 裁切，故不需要獨立素材。 */
+.avatars { display: inline-flex; gap: 6px; flex: 0 0 auto; }
+.avatar { width: 34px; height: 34px; padding: 0; border-radius: 50%;
+  border: 2px solid #4a3a1a; background-color: #0e0b07; background-repeat: no-repeat;
+  cursor: pointer; overflow: hidden; position: relative; transition: border-color .15s, transform .15s; }
+.avatar:hover, .avatar:focus-visible { border-color: var(--gold2); transform: scale(1.08); outline: none; }
+.avatar.open { border-color: #c9a3f0; box-shadow: 0 0 0 2px rgba(201,163,240,.35); }
+/* 有卡圖時背景蓋住首字；沒卡圖就看得到它 */
+.avatar .initial { position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 15px; font-weight: 800; color: #d9c79a; }
+.avatar:not(.noart) .initial { display: none; }
+
+/* 能力浮層：掛在 body 上絕對定位，資訊列的固定高度不會被撐開 */
+.skillpop { position: absolute; z-index: 60; display: none; width: 290px; max-width: calc(100vw - 16px);
+  padding: 10px 12px; border-radius: 10px; background: #15100a;
+  border: 1px solid #c9a3f0; box-shadow: 0 8px 26px rgba(0,0,0,.6); }
+.skillpop.show { display: block; }
+.sk-owner { font-weight: 800; color: #c9a3f0; margin-bottom: 6px; }
+.sk + .sk { margin-top: 10px; border-top: 1px solid #3a2e1a; padding-top: 8px; }
+.sk-name { font-weight: 700; font-size: 14px; color: #e8d9b0; }
+.sk-ja { font-weight: 400; font-size: 12px; color: #9b8a63; margin-left: 6px; }
+.sk-text { font-size: 13px; color: #d9c79a; margin-top: 3px; }
+.sk-ja-text { font-size: 12px; color: #8d7a52; margin-top: 2px; }
+.sk-none { font-size: 13px; color: #8d7a52; }
+.stat.bump { animation: bump .32s ease-out; }
+@keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.4); } 100% { transform: scale(1); } }
+#hpnum-you.bump, #hpnum-opp.bump { display: inline-block; animation: bump .32s ease-out; color: #8fe08f; }
+/* 先／後：原作是資訊列最左的一枚大徽章，藍＝先攻、粉＝後攻，只有一個字 */
+.firsttag { flex: 0 0 auto; width: 28px; height: 28px; display: grid; place-items: center;
+  font-size: 16px; font-weight: 900; border-radius: 7px; line-height: 1;
+  box-shadow: 0 2px 0 rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.45); }
+.firsttag.first { background: linear-gradient(180deg,#9fe6ff,#2f9fd8); color: #05293c; }
+.firsttag.second { background: linear-gradient(180deg,#ffa6dc,#d4479e); color: #3d0825; }
+
+/* 心之力：原作是一枚藍寶石加數字，不是文字藥丸 */
+.gem { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 9px 2px 5px; border-radius: 7px; background: #0b1420;
+  border: 1px solid #2d5c7d; font-weight: 900; font-size: 15px; color: #fff;
+  text-shadow: 0 1px 0 #000; line-height: 1; min-height: 24px; }
+/* 心之力原本畫成一枚旋轉 45 度的方塊（「青寶石」）。放大原檔量測才發現卡面上畫的是
+   一顆帶放射光芒的心——心の力，本來就是心。換成與效果文同一個 SVG，見 docs/icons-ja.md */
+.gem .sicon { width: 16px; height: 16px; vertical-align: 0;
+  filter: drop-shadow(0 0 4px rgba(90,200,255,.65)); }
+
+/* set格：原作資訊列最外側那個圓形凹槽（教學2 右欄的圖示）。空著是壓暗的鐵灰凹槽，
+   保存中才亮起來。原作此處沒有山札剩餘數，畫面上任何地方都沒有。 */
+.setslot { flex: 0 0 auto; margin-left: auto; width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 10px; font-weight: 800; letter-spacing: -.5px;
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.85), 0 1px 0 rgba(255,255,255,.07);
+  transition: color .2s, border-color .2s, background .2s; }
+.setslot.empty { color: #5d5444; border: 2px solid #3b362c;
+  background: radial-gradient(circle at 38% 32%, #46413a, #22201c); }
+.setslot.held { color: #1d1304; border: 2px solid var(--gold);
+  background: radial-gradient(circle at 38% 32%, #ffe59a, var(--i-set) 55%, #a9741a);
+  box-shadow: inset 0 1px 2px rgba(255,255,255,.5), 0 0 8px rgba(240,180,60,.55); }
+
+/* 行內數值圖示。以 em 定尺寸，所以字多大它就多大；
+   vertical-align 取 -.17em 是讓圖示的視覺重心落在字的重心上（圖示沒有基線）。
+   明確給 line-height: 1，圖示才不會自己帶一份行高把固定高度區域撐開。 */
+.sicon { width: 1.12em; height: 1.12em; vertical-align: -.17em; line-height: 1;
+  flex: 0 0 auto; }
+.sp-hp { fill: var(--i-hp); }
+.sp-heart { fill: var(--i-heart); }
+.sp-heartRay { fill: var(--i-heart-ray); }
+.sp-atk { fill: var(--i-atk); }
+.sp-shield { fill: var(--i-shield); }
+.sp-set { fill: var(--i-set); }
+/* 效果文裡的增減數字。卡面上連正負號一起上色，後面的 % 不上 */
+.num-up { color: var(--n-up); }
+.num-down { color: var(--n-down); }
+/* 關鍵詞自己的顏色。「金色回憶」用的就是 +N 那個綠——量到的 #3AD036 與 #4EE03B 差在
+ * 字的粗細（長詞的筆畫與深底混得多），同一個綠不必分兩個。屬性名量到 #70C7E1，與心之力
+ * 圖示的 #73D5F0 同色相、只是暗一點，同樣是筆畫混底造成的，所以沿用心之力那個水藍。 */
+.kw-gold { color: var(--n-up); }
+.kw-attr { color: var(--i-heart); }
+
+/* 戰場 */
+.field { margin: 12px 0; }
+/* 輔助文字（回合／VS／跳過）集中一區，不夾在兩個對頁之間佔直向空間 */
+/* 合計攻擊力壓在對頁上緣那一帶，有一截探到對頁之上，這裡要讓得出來：
+   半個星芒 0.21 × --cw，減去星芒中心離對頁上緣的 0.112 × --cw，約 0.1 × --cw。 */
+.fieldaux { display: flex; align-items: center; justify-content: center; gap: 16px;
+  min-height: 62px; margin-bottom: calc(var(--cw) * 0.1 + 8px); }
+/* 回合數：原作是畫面左上角一塊金邊小牌子（教學2 的「R1」） */
+.roundinfo { text-align: center; color: #ffe29a; font-weight: 800; font-size: 13px;
+  padding: 5px 10px; border-radius: 8px; line-height: 1.25;
+  background: linear-gradient(180deg,#4a3614,#231906); border: 1px solid var(--gold2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.15); }
+.roundinfo small { font-size: 11px; font-weight: 600; color: #a08a5a; }
+/* gap 不只是留白：合計攻擊力的星芒就站在兩個對頁之間，gap 太小它會蓋掉上面那張卡的卡號。 */
+.field { --cw: 120px; }   /* 宣告在 .field 而非 .pages：.fieldaux 讓位給星芒時也要用到卡寬 */
+.pages { display: flex; flex-direction: column; align-items: center; gap: 32px;
+  position: relative; }
+.page-slot { height: calc(var(--cw) * 1.45 + 8px); display: flex; gap: 6px;
+  justify-content: center; align-items: center; }
+.page { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.cardrow { display: flex; gap: 6px; justify-content: center; }
+/* 本回合合計攻擊力：白色大字配金色星芒，放在該方見開き的正中央。
+ * 絕對定位（.pages 已是 position: relative），所以它多大都不會動到固定的版面高度。
+ * 一個 .page-slot 的高是 --cw × 1.45 + 8，.pages 的 gap 是 32，由此推兩個中心點。
+ *
+ * 會蓋到卡面自己的攻擊力——原作就是這樣：原作場上的卡只畫合計、不畫單張攻擊力。
+ * 我們的卡圖是完整卡面、數字烤在圖裡，所以乾脆整塊遮掉（見 .atkover）。
+ * 尺寸照原作量：教學3 的「8」字高約見開き寬的 0.104，兩張卡＝2×--cw，
+ * 故字高 ≈ 0.21 × --cw，字級 ≈ 字高 ÷ 0.72 ≈ 0.29 × --cw。 */
+.atk-total { position: absolute; left: 50%; z-index: 6; pointer-events: none;
+  transform: translate(-50%, -50%);
+  display: flex; align-items: center; line-height: 1; white-space: nowrap; }
+/* 放在「兩塊遮罩合起來那一帶」的正中央：橫向是兩卡交界，直向是遮罩高度的一半。
+   遮罩高 = 卡圖高 × 15.5% = (--cw − 4) × 1.44595 × 0.155 = (--cw − 4) × 0.2241，
+   取一半 0.1121；再加 6px＝卡片在 .page-slot 裡上方的空隙 4px ＋ 卡片上邊框 2px
+   （box-sizing 是 border-box，卡圖是從邊框內側才開始的）。 */
+#atk-opp { top: calc(6px + (var(--cw) - 4px) * 0.1121); }
+#atk-you { top: calc(var(--cw) * 1.45 + 8px + 32px + 6px + (var(--cw) - 4px) * 0.1121); }
+.atk-burst { position: relative; display: grid; place-items: center;
+  width: 1.45em; height: 1.45em;
+  font-size: clamp(18px, calc(var(--cw) * 0.29), 70px); }   /* 上限夠高，--cw 到 230 都還是等比 */
+/* 原作是放射狀的尖芒，不是暈開的光圈，所以用 clip-path 切 8 芒星而非 radial-gradient */
+.atk-burst::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, #fff0b4, #f3b733 52%, #c8820f);
+  clip-path: polygon(50% 0%, 60% 30%, 85% 15%, 70% 40%, 100% 50%, 70% 60%,
+                     85% 85%, 60% 70%, 50% 100%, 40% 70%, 15% 85%, 30% 60%,
+                     0% 50%, 30% 40%, 15% 15%, 40% 30%);
+  filter: drop-shadow(0 2px 5px rgba(0,0,0,.8)); }
+.atk-num { position: relative; font-size: 1em; font-weight: 900; letter-spacing: -.04em; color: #fff;
+  text-shadow: 0 0 3px #a9661a, 2px 2px 0 #6b3c06, -2px 2px 0 #6b3c06,
+               2px -2px 0 #6b3c06, -2px -2px 0 #6b3c06; }
+.atk-total.empty .atk-burst::before { display: none; }
+.atk-total.empty .atk-num { color: #6a5a3a; text-shadow: none; }
+.atk-num.bump { display: inline-block; animation: bump .32s ease-out; }
+.flip-in { animation: flipin .28s ease-out; }
+@keyframes flipin { from { transform: rotateY(90deg) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* 卡片：外框尺寸由 --cw（卡寬）推導——高 1.45×（近實卡 300:420），各區改 --cw 即等比縮放。
+   內部則是「名稱列／效果四行／卡號列」高度固定，插圖吸收剩餘空間：
+   卡愈大插圖佔比愈高，而效果永遠保證看得到四行 */
+.card {
+  width: var(--cw); height: calc(var(--cw) * 1.45);
+  background: #0d0a06; border-radius: 8px; overflow: hidden;
+  border: 2px solid var(--c); position: relative;
+  font-size: clamp(9px, calc(var(--cw) * 0.085), 15px);
+  display: flex; flex-direction: column;
+}
+.card.legend { border: 2px solid transparent; background:
+  linear-gradient(#0d0a06,#0d0a06) padding-box,
+  linear-gradient(135deg,#ffd76a,#ff7bd0,#7ad0ff,#9affa0) border-box; }
+.card.sr { border-color: var(--sr); }
+.card.r { border-color: var(--r); }
+.card.c { border-color: var(--c); }
+.card .art { flex: 1 1 auto; min-height: 0; background-color: #241a10; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; color: #6a5a3a; font-size: 1em; }
+/* 有卡圖時改為上緣對齊：卡圖比插圖區高，露出的是上半截（含攻擊力與頭像），下半截裁掉。
+   卡圖自己的日文名稱帶位置是固定的——180 張全量過，帶子上緣落在 302〜308 之間
+   （中位數 306/535 = 0.572；tools/align_cards.py 把每張都裁成同一個卡框，所以對得準）。
+   我們自己在插圖下方就畫了一條中文名稱帶，日文那條露出來只是重複，所以切在它上面。
+
+   切點 = 插圖區高 ÷ 卡圖高。卡片下半（名稱帶＋效果框＋卡號列）的高度在字級封頂後
+   就不再長大，卡片卻還在長，切點於是隨卡寬往下跑，卡寬超過約 180px 就會切進名稱帶。
+   解法是直接把插圖區的高度釘成卡圖寬的 0.80 倍（= 1.4459 × 0.553，比最上面那條帶子
+   還高 2% 左右），多出來的高度交給效果框吸收——卡片總高仍由 .card 決定，版面不動。
+   小卡上空間本來就不夠，max-height 不會生效，自然就切在更上面，一樣安全。 */
+.card .art.hasimg { align-items: flex-start; position: relative;
+  flex: 0 1 auto; max-height: calc((var(--cw) - 4px) * 0.80); }
+
+/* 卡圖與其上的覆蓋層。.artwrap 與卡圖等大，覆蓋層的百分比才是對卡圖算的——
+   .art 會把卡圖下半截裁掉，拿它當基準會算錯。 */
+.artwrap { position: relative; width: 100%; flex: 0 0 auto; }
+.artimg { display: block; width: 100%; }
+/* 蓋掉卡圖印的「金色化前」攻擊力。不補印正確值——原作場上的卡只畫合計攻擊力、
+   不畫單張（見 app.js 的 artWithOverlay）。29% 寬、15.5% 高是卡圖對齊後
+   （tools/align_cards.py）量出來的數字框範圍；180 張做成接觸印樣驗過沒有漏字。
+
+   填法照那一角本來長什麼樣：把 180 張的該區取逐像素中位數來看，結構是
+   「靠卡片內側的一條斜鋼條 ＋ 另一半是暗底」——插圖視窗的上內角本來就被斜切掉。
+   所以不是整塊塗一個顏色，而是沿著那條斜邊鋪一塊灰三角，剩下補暗底。
+   L 卡數字印在右上（遮罩在右，鋼條在遮罩左下）、R 卡鏡像，故兩邊的斜向相反。 */
+.atkover { position: absolute; top: 0; width: 29%; height: 15.5%;
+  /* 下緣收邊：數字最深只到遮罩高的 90%，所以 90% 以下可以淡出，
+     免得灰塊在插圖上切出一條硬邊 */
+  -webkit-mask-image: linear-gradient(to bottom, #000 90%, transparent 100%);
+          mask-image: linear-gradient(to bottom, #000 90%, transparent 100%); }
+/* 色值是從中位數圖上取的：鋼條約 rgb(170..212)，暗側約 rgb(58..76)——是壓暗的卡框，
+   不是全黑，所以這裡最深只到 rgb(40)，塗成純黑就會變回一塊洞。 */
+.atkover.left  { left: 0;  border-radius: 0 0 8px 0;
+  background: linear-gradient(to top left,
+    rgb(166,167,161) 0 12%, rgb(205,206,200) 25%, rgb(158,159,153) 37%,
+    rgb(46,46,42) 41%, rgb(62,62,58) 45%, rgb(44,44,40) 100%); }
+.atkover.right { right: 0; border-radius: 0 0 0 8px;
+  background: linear-gradient(to top right,
+    rgb(166,167,161) 0 12%, rgb(205,206,200) 25%, rgb(158,159,153) 37%,
+    rgb(46,46,42) 41%, rgb(62,62,58) 45%, rgb(44,44,40) 100%); }
+.card.red .banner { background: var(--red); }
+.card.blue .banner { background: var(--blue); }
+.card .banner { flex: 0 0 auto; padding: 3px 5px; font-weight: 700; color: #fff; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+.card .atk { position: absolute; top: 2px; left: 4px; font-weight: 900;
+  font-size: clamp(14px, calc(var(--cw) * 0.16), 26px);
+  color: #fff; text-shadow: 0 0 4px #000, 1px 1px 0 #000; z-index: 1; }
+/* 效果區固定「四行」高（5em＝line-height 1.25 的四行），插圖吸收剩餘空間。
+   先前是效果區吃剩餘空間，小視窗下會被壓到只剩兩行多。
+   三行是量過之後加到四行的：190px 的場上卡在三行下仍有 16 張 SET 卡的條件句放不下，
+   四行剩 2 張，而插圖只少 7px（寬螢幕下插圖本來就封頂，一個像素都沒少）。
+   候選卡那一格則是連同卡寬一起放大，見 .handrow 的 --cw。 */
+/* flex: 1 1 auto + min-height：插圖區封頂後多出來的高度由效果區吸收（見上方註解），
+   卡片總高不變。下限是四行，窄卡上行為與先前相同。 */
+.card .eff { flex: 1 1 auto; min-height: calc(5em + 8px); overflow: hidden; padding: 4px 5px;
+  color: #fff; line-height: 1.25;
+  /* 縱向彈性容器：SET 卡的兩段要分配這一格的高度，而「剩下幾行」排版完才知道——
+     常數行數表達不出它（wrap-set-condition 決策 1）。 */
+  display: flex; flex-direction: column; }
+/* SET 卡：上行效果（最多兩行，讓得出位置給下一段）、末行發動條件 */
+/* flex: 0 0 auto——不跟著縮。給 0 1 auto 的話兩段會「按比例一起縮」，空間夠的時候
+   也照縮：190px 下 01-036R 兩段的自然高合計 4 行、格子 3.63 行，結果兩段各被縮成
+   1.81 行，連「做什麼」的第二行都被切掉。短少的部分一律由條件句吸收。
+   這不會把條件句擠光：效果區的下限是三行，而這一段最多兩行。 */
+.card .eff-do:not(:only-child) { flex: 0 0 auto; display: -webkit-box;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* 發動條件：拿剩下的高度（原本的 white-space: nowrap 想保的是「至少看得到一行」，
+   但它不看還剩多少高度，差一點寬度就打點——效果區還空著一行半也照切）。
+   「至少一行」不靠 min-height 保：格子下限是四行、「做什麼」上限兩行，剩下的必然
+   還有兩行。寫一條 min-height: 1.25em 看起來像保險，實際上是碰不到的死碼——
+   試著拿掉它跑測試，一條都不會紅。
+   顏色壓暗一階。原作兩行同樣是白的——但原作的卡面不會被截，我們的會，所以這一階是
+   為了讓「做什麼」與「何時發動」在 9px 下還分得開。 */
+.card .eff-cond { flex: 1 1 auto; overflow: hidden; color: #bdb7ac; }
+/* 放不下的效果文：下緣淡出＝「下面還有」。本專案已經在用這個語彙（卡圖攻擊力遮罩的
+ * 下緣就是淡出）。不能常駐——沒溢出時它會把最後一行的下緣一起壓暗，所以掛不掛由
+ * markClipped() 量出來的 .clipped 決定。
+ *
+ * 0.75em ≒ 一行的六成：切在半行上時露出來的就是這麼一截，淡出剛好蓋住它而碰不到
+ * 上一行（1.1em 的版本會把上一行的下緣也壓暗一點）。尾端留 .15 而不是全透明——
+ * 留一點殘影比整截消失更像「還有」。四種濃淡的對照截圖見 design.md 未決項。 */
+.card .eff.clipped, .card .eff-cond.clipped {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - .75em), rgba(0, 0, 0, .15));
+          mask-image: linear-gradient(to bottom, #000 calc(100% - .75em), rgba(0, 0, 0, .15));
+}
+.card .meta { flex: 0 0 auto; display: flex; justify-content: space-between; padding: 2px 5px; color: #8a7a55; }
+
+/* 手牌（候選）：高度固定，避免在候選/結算提示間切換時跳動。
+   height 不能再寫死——候選卡放大之後一列排不排得下三組要看視窗寬，排不下就換列，
+   寫死會把第二列切掉。改成由內容決定（三組的列數在一場之內不變，所以仍然不跳），
+   min-height 只負責對局結束候選收起時不塌。 */
+.hand { margin: 14px 0; height: auto; min-height: 236px; display: flex; flex-direction: column;
+  justify-content: center; align-items: center; }
+/* 行高釘死：預設行高下，中日文的行框比拉丁文高 2px，而選牌區的高度現在由內容決定
+   （卡寬隨視窗走，不能寫死），那 2px 就會變成「選牌區高度隨語言變」。
+   釘成 20px 之後三語一致；某語言若長到折成兩行，高度仍會變——那時該紅，不該吸收。 */
+.handlabel { text-align: center; color: var(--gold); font-size: 13px; line-height: 20px;
+  margin-bottom: 8px; }
+/* 候選卡寬：跟著視窗走，讓三組盡量維持一列。一組佔 2×--cw + 18（卡間距與內距），
+   三組再加兩個 12px 列距，所以一列排得下的上限是 (視窗寬 − 114) / 6。
+   下限 110px 與窄視窗同值、上限 132px 與側欄同值——再窄就換列，交給 .hand 長高。 */
+.handrow { --cw: clamp(110px, calc((100vw - 114px) / 6), 132px); display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.cand { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 6px; border: 1px dashed #4a3a1a; border-radius: 10px; cursor: pointer; background: #140f08;
+  transition: transform .1s, border-color .1s, box-shadow .1s; }
+/* 該組的合計攻擊力：與場上同一顆星芒（.atk-total 的共通樣式），同樣壓在兩卡交界、
+   遮罩帶的正中央。縱向的起點是 .cand 的 6px 內距＋卡片上邊框 2px＝8px，再加遮罩高的
+   一半 (--cw − 4) × 0.1121——算式與場上同一條，只有「上方空隙」那一項不同。
+   常數不照抄 #atk-you：那串是我方那一側的縱向位移，與候選無關（決策 2）。 */
+.cand-atk { top: calc(8px + (var(--cw) - 4px) * 0.1121); }
+.cand .cardrow { gap: 4px; }
+.cand:hover, .cand:focus { transform: translateY(-4px); border-color: var(--gold);
+  box-shadow: 0 6px 16px rgba(0,0,0,.5); outline: none; }
+.cand.disabled { opacity: .5; pointer-events: none; }
+/* 演出中：候選卡保留在原位但變暗停用，你選的那組維持高亮 */
+.hand.busy .cand { opacity: .32; pointer-events: none; transform: none; }
+.hand.busy .cand.picked { opacity: 1; border-style: solid; border-color: var(--gold);
+  box-shadow: 0 0 12px rgba(232,184,75,.45); }
+.hand.busy .handlabel { color: #a08a5a; }
+
+/* .card.mini 不再自帶尺寸：候選卡大小由 .handrow 的 --cw 決定。
+   四行效果與插圖吸收剩餘空間已是 .card 共通行為，這裡只收緊行高與內距 */
+.card.mini .eff { height: calc(4.8em + 6px); line-height: 1.2; padding: 3px 4px; }
+
+/* log */
+.log { max-width: 560px; margin: 0 auto; height: 150px; overflow-y: auto;
+  font-size: 13px; color: #c3b183; background: #0e0b07; border-radius: 8px; padding: 8px 12px; }
+.log div { padding: 1px 0; border-bottom: 1px solid #1c160d; }
+.log .dmg { color: #ff9a7a; }
+.log .crit { color: #ffb04a; }
+.log .evade { color: #8fe3c7; }
+.log .heal { color: #8fe08f; }
+.log .set { color: var(--gold); }
+/* 封鎖（「このラウンド中 …しない」）：冷色，與傷害／回復都分得開——它說的是
+   「某件事沒有發生」，不是某件事發生了。見 design 決策 18。 */
+.log .block { color: #8fb6e3; }
+
+/* 結果 */
+/* z-index 要高過場上所有東西：合計攻擊力的星芒（6）、能力彈窗（60）都會疊到彈窗上來，
+   而 .overlay 原本沒設 z-index，position: fixed 本身壓不過有 z-index 的元素。 */
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 100;
+  display: flex; align-items: center; justify-content: center; }
+.result-box { background: var(--panel); border: 2px solid var(--gold); border-radius: 14px;
+  padding: 28px 40px; text-align: center; }
+.result-box h2 { margin: 0 0 8px; font-size: 32px; }
+.result-box.win h2 { color: #7fd36b; }
+.result-box.lose h2 { color: #e0634c; }
+.result-box.draw h2 { color: var(--gold); }
+
+/* 規則說明。可捲動的長文，不是固定高度區域——三語長度不同不構成版面問題。 */
+.rules-box {
+  background: var(--panel); border: 2px solid var(--gold2); border-radius: 14px;
+  width: min(980px, calc(100vw - 48px)); height: min(760px, calc(100vh - 64px));
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.rules-head { display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px; border-bottom: 1px solid #2a2014; flex: 0 0 auto; }
+.rules-head h2 { margin: 0; font-size: 20px; color: var(--gold); }
+.rules-close { background: none; border: 0; color: var(--gold2); font-size: 20px;
+  line-height: 1; cursor: pointer; padding: 0 4px; }
+.rules-close:hover { color: var(--gold); }
+/* 目錄固定、內文捲動；min-height: 0 是必要的——flex 子項預設不會縮到內容以下，
+   少了它內文不會自己長捲軸，整個盒子被撐爆。 */
+.rules-main { display: flex; flex: 1 1 auto; min-height: 0; }
+.rules-toc { flex: 0 0 196px; overflow-y: auto; padding: 14px 10px 14px 16px;
+  border-right: 1px solid #2a2014; }
+.rules-toc button {
+  display: block; width: 100%; text-align: left; font: inherit; font-size: 13px;
+  padding: 5px 8px; margin-bottom: 2px; border: 0; border-radius: 6px;
+  background: none; color: #8a7a55; cursor: pointer;
+}
+.rules-toc button:hover { color: var(--ink); }
+.rules-toc button.current { background: #2a2014; color: var(--gold); }
+.rules-body { flex: 1 1 auto; overflow-y: auto; padding: 14px 24px 40px; }
+.rules-body h3 { color: var(--gold); font-size: 17px; margin: 22px 0 8px; }
+.rules-body section:first-child h3 { margin-top: 2px; }
+.rules-body p { margin: 0 0 10px; font-size: 14px; line-height: 1.75; color: var(--ink); }
+.rules-body ol { margin: 0 0 10px; padding-left: 22px; }
+.rules-body li { font-size: 14px; line-height: 1.75; color: var(--ink); margin-bottom: 4px; }
+/* 圖例：圖示與名稱成對。圖示由 StatIcons 畫，跟效果文裡的是同一個 SVG。 */
+.rules-icons { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 4px 0 14px; }
+.rules-icon { display: inline-flex; align-items: center; gap: 7px; font-size: 14px;
+  color: var(--ink); background: #241a10; border-radius: 8px; padding: 6px 12px; }
+.rules-loading { color: #8a7a55; font-size: 14px; padding: 8px 0; }
+
+/* 框起來的提醒。整篇只有一處用它——自訂數值那段——所以它一出現就代表「這段跟其他段不同」；
+   到處都在強調就等於沒有強調。 */
+.rules-callout {
+  margin: 2px 0 14px; padding: 12px 16px; border-radius: 8px;
+  background: #2a2014; border-left: 3px solid var(--gold);
+}
+.rules-callout p { margin: 0; font-size: 14px; line-height: 1.75; color: var(--gold2); }
+.rules-callout p:first-child { color: var(--gold); font-weight: 700; }
+.rules-callout p + p { margin-top: 8px; }
+
+/* 規則說明裡的圖。卡是 cardEl() 畫的真卡，所以這裡只給尺寸（--cw）與標號，不重畫卡面。 */
+.rules-fig { margin: 2px 0 18px; }
+.rules-fig .fig-cards { display: flex; gap: 6px; justify-content: center; --cw: 168px; }
+.rules-fig figcaption { margin-top: 8px; font-size: 13px; line-height: 1.7; color: #8a7a55;
+  text-align: center; }
+.rules-fig .fig-parts { margin: 10px 0 0; padding-left: 22px; }
+.rules-fig .fig-parts li { font-size: 13.5px; line-height: 1.7; color: var(--ink);
+  margin-bottom: 3px; }
+
+/* 標號。內芯夠深、外圈夠亮，才壓得住底下的卡圖——卡圖的亮度從夜景到爆炸都有。 */
+.fig-mark {
+  position: absolute; z-index: 3; width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; line-height: 1;
+  color: #ffe9a8; background: rgba(12, 9, 5, .88); border: 1.5px solid var(--gold);
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .55);
+}
+
+/* 卡面圖：卡在左、編號清單在右，說明與它指的部位同一條水平線上。 */
+.rules-fig.fig-cardface { display: grid; grid-template-columns: auto 1fr;
+  gap: 8px 24px; align-items: center; }
+.rules-fig.fig-cardface .fig-cards { --cw: 196px; grid-row: 1; }
+.rules-fig.fig-cardface .fig-parts { grid-row: 1; margin: 0; }
+.rules-fig.fig-cardface figcaption { grid-column: 1 / -1; text-align: left; }
+
+/* 標號掛在 cardEl 的部位元素上，所以那些元素要成為定位基準。只在這個圖裡加
+   position: relative——.art.hasimg 本來就是，其餘三格沒有絕對定位的子代。
+   三格各讓出左邊一塊：標號壓在字上會吃掉卡名、效果文與卡號的第一個字，
+   而被吃掉的正好是要指給人看的那個東西。 */
+.fig-cardface .card .banner,
+.fig-cardface .card .eff,
+.fig-cardface .card .meta { position: relative; padding-left: 27px; }
+.fig-cardface .fig-mark { top: 4px; left: 4px; }
+.fig-cardface .card .banner > .fig-mark,
+.fig-cardface .card .meta > .fig-mark { top: 50%; transform: translateY(-50%); }
+
+/* 對戰畫面：標號用百分比釘在截圖上，所以容器必須與截圖等大（inline-block + 圖片 block）。 */
+.fig-shot { position: relative; display: block; margin: 0 auto; max-width: 720px; }
+.fig-shot img { display: block; width: 100%; border-radius: 8px; border: 1px solid #2a2014; }
+.fig-shot .fig-mark { transform: translate(-50%, -50%); }
+@media (max-width: 620px) {
+  /* 窄視窗只留徽章：頂列放不下「字標＋規則＋三個語言＋版本」，會折成兩列把頂列推高
+     （430px 量到 77px）。名稱在開始畫面的大字標上，頂列這份本來就是重複的；
+     姊妹專案對同一個問題也是這樣取捨。 */
+  .wordmark.small .wm-text { display: none; }
+  /* 窄視窗：目錄收到內文之上，橫排可捲 */
+  .rules-main { flex-direction: column; }
+  .rules-toc { flex: 0 0 auto; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden;
+    border-right: 0; border-bottom: 1px solid #2a2014; padding: 10px 12px; }
+  .rules-toc button { width: auto; white-space: nowrap; margin-bottom: 0; }
+  .rules-body { padding: 12px 16px 32px; }
+  /* 窄視窗：卡縮一號才排得下一對頁（兩張 168 + 間距 = 342，比內文可用寬還寬）。 */
+  .rules-fig .fig-cards { --cw: 132px; }
+  /* 卡面圖改成上下排：左右並排時清單只剩不到 200px，每條說明都會折成三四行。 */
+  .rules-fig.fig-cardface { grid-template-columns: 1fr; justify-items: center; }
+  .rules-fig.fig-cardface .fig-cards { --cw: 164px; }
+  .rules-fig.fig-cardface .fig-parts { grid-row: auto; padding-left: 22px; }
+}
+
+/* 卡片詳情（右鍵） */
+.detail-box { position: relative; display: flex; gap: 18px; align-items: flex-start;
+  background: var(--panel); border: 2px solid var(--gold); border-radius: 14px;
+  padding: 20px; max-width: 640px; margin: 16px; }
+/* 寬度固定、高度交給卡圖本身決定：各彈卡圖長寬比不盡相同，寫死 aspect-ratio 會留黑邊，
+   覆蓋層的百分比也會跟著算錯。沒有卡圖時才退回固定比例的替身方塊。 */
+.detail-img { flex: 0 0 240px; width: 240px; border-radius: 8px; overflow: hidden;
+  background: #241a10; border: 1px solid var(--gold2);
+  display: flex; align-items: center; justify-content: center; color: #6a5a3a; }
+.detail-img.noimg { aspect-ratio: 300 / 420; }
+.detail-info { flex: 1; min-width: 0; }
+.detail-name { font-size: 20px; font-weight: 800; color: var(--gold); margin-bottom: 6px; }
+.detail-meta { font-size: 13px; color: #c9b98f; margin-bottom: 12px; }
+.detail-eff { font-size: 15px; line-height: 1.5; color: #fff; white-space: pre-wrap; }
+.detail-ja { font-size: 12px; line-height: 1.4; color: #8a7a55; margin-top: 10px; white-space: pre-wrap; }
+.detail-close { position: absolute; top: 8px; right: 10px; background: transparent;
+  border: none; color: #c9b98f; font-size: 20px; cursor: pointer; line-height: 1; }
+.detail-close:hover { color: var(--gold); }
+@media (max-width: 560px) {
+  .detail-box { flex-direction: column; align-items: center; }
+  .detail-img { flex-basis: auto; width: 200px; }
+}
+
+/* ---------- 演出：浮字 / 命中 / 高亮 / toast / 跳過 ---------- */
+
+.float { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  font-weight: 900; font-size: 26px; pointer-events: none; z-index: 5;
+  text-shadow: 0 0 6px #000, 1px 1px 0 #000; animation: floatup 1.05s ease-out forwards; }
+.float.dmg { color: #ff6a4a; }
+.float.dmg.direct { color: #ff3a8a; }
+.float.dmg.crit { color: #ffb04a; font-size: 1.25em; }
+.float.evade { color: #8fe3c7; }
+.float.heal { color: #8fe08f; }
+.float.block { color: #8fb6e3; }
+@keyframes floatup { 0% { opacity: 0; transform: translate(-50%, 0) scale(.6); }
+  25% { opacity: 1; transform: translate(-50%, -18px) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -56px) scale(1); } }
+
+.shake { animation: shake .34s ease; }
+@keyframes shake { 10%,90% { transform: translateX(-2px); } 30%,70% { transform: translateX(4px); }
+  50% { transform: translateX(-6px); } }
+
+.card.flash { animation: flash .5s ease; }
+@keyframes flash { 0% { box-shadow: 0 0 0 0 var(--gold); }
+  40% { box-shadow: 0 0 18px 4px var(--gold); } 100% { box-shadow: 0 0 0 0 rgba(0,0,0,0); } }
+
+.toast { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.8);
+  padding: 8px 18px; border-radius: 10px; font-weight: 800; font-size: 18px; z-index: 6;
+  opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s;
+  background: rgba(14,11,7,.92); border: 2px solid var(--gold2); color: var(--ink);
+  /* 原本是 nowrap：那時浮層裡只有卡號（7 個字元）。改印卡名之後英文最長有 39 個字元，
+     18px 粗體不折行會把浮層撐得比盤面還寬。不截斷卡名——截了就失去「說得出是哪張卡」
+     這個目的（決策 7）。 */
+  max-width: min(90%, 520px); text-align: center; }
+.toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.toast.fx { border-color: var(--gold); color: var(--gold); }
+.toast.set { border-color: var(--gold); color: #ffd76a; }
+.toast.lucky { border-color: #7fd3ff; color: #7fd3ff; }
+.toast.unlucky { border-color: #9a9a9a; color: #c9c9c9; }
+/* 会心／回避：觸發率與倍率是本專案自訂的（data/house-rules.json），所以演出要讓人看得見它發生過 */
+.toast.crit { border-color: #ff4a2a; color: #ffb04a; text-shadow: 0 0 12px rgba(255, 90, 40, .7); }
+
+.skip { display: block; margin: 0; background: transparent; color: #c9b98f;
+  border: 1px solid #4a3a1a; border-radius: 8px; padding: 4px 14px; font-size: 13px; cursor: pointer; }
+.skip:hover { border-color: var(--gold); color: var(--gold); }
+
+.log .rhead { color: var(--gold); border-top: 1px solid #2a2012; margin-top: 4px; padding-top: 4px; font-weight: 700; }
+
+/* 紀錄裡可點開卡片詳情的卡名。按鈕的預設外觀全部壓掉，字級與顏色繼承該行——
+   它要讀起來像句子的一部分，而不是一顆按鈕。但焦點環必須留著：紀錄欄是深底，
+   那是唯一看得出鍵盤走到哪的東西（決策 4）。 */
+.log .logcard { font: inherit; color: inherit; background: none; border: 0; padding: 0;
+  max-width: 100%; cursor: pointer; text-decoration: underline dotted currentColor;
+  text-underline-offset: 2px; }
+.log .logcard:hover { color: var(--gold); }
+.log .logcard:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; border-radius: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-in, .stat.bump, .float, .shake, .card.flash { animation: none !important; }
+}
+@media (max-width: 620px) {
+  /* 卡片填滿視窗寬度（原作是直式手機、見開き佔滿整個寬度），上限 190 避免平板上過大 */
+  .field { --cw: min(calc((100vw - 44px) / 2), 190px); }
+  /* 候選卡 110px：效果區加到四行之後，76px 的卡只剩 19px 的插圖（一條縫）。
+     卡片是由 --cw 等比推導的，放大就插圖與字級一起長回來（插圖 30→66px）。
+     代價是一列排不下三組、改成兩組一列，選牌區因此長高——見下方 .hand。 */
+  .pages { gap: 20px; } .handrow { --cw: 110px; }
+  #atk-you { top: calc(var(--cw) * 1.45 + 8px + 20px + 6px + (var(--cw) - 4px) * 0.1121); }
+  .fieldaux { gap: 10px; }
+  .deckpick { gap: 10px; }
+  /* 手機候選頁會換成多列，讓選牌區可以長高而非被切掉。
+     384px＝兩列（候選卡 110px）；同樣是為了候選收起時不塌 */
+  .hand { height: auto; min-height: 384px; }
+}
+
+/* ---------- 寬螢幕雙欄：對戰場置左，選牌區＋記錄移到右側欄（免整頁滾動） ---------- */
+@media (min-width: 960px) {
+  #battle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 480px;
+    grid-template-areas:
+      "opp   side"
+      "field side"
+      "you   side";
+    column-gap: 22px;
+    align-items: start;
+    max-width: 1140px;
+  }
+  #battle > .side.opponent { grid-area: opp; }
+  #battle > .side.you { grid-area: you; }
+
+  /* 輔助文字移到左側窄欄垂直置中，兩個對頁因此直接相鄰，省下的直向空間給卡圖 */
+  /* 上方留白比下方多：對手的合計攻擊力星芒有一半落在對頁上緣之上，要讓得出位置 */
+  #battle > .field { grid-area: field; margin: calc(var(--cw) * 0.1 + 8px) 0 10px;
+    display: flex; align-items: center; gap: 16px; }
+  /* 合計攻擊力搬到對頁上之後，這一欄只剩回合牌與跳過鈕，收窄 108 → 84 */
+  #battle > .field > .fieldaux {
+    flex: 0 0 84px; flex-direction: column; justify-content: center; gap: 14px;
+    margin: 0; min-height: 0;
+  }
+  #battle > .field > .fieldaux .skip { padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+  #battle > .field > .pages { flex: 1 1 auto; }
+
+  /* 卡寬取「直向可用空間」與「對頁欄可用寬度」兩者的較小值：
+     直向＝(100vh − 上下資訊列與留白 312px) ÷ 2 個對頁 ÷ 比例 1.45
+       （資訊列照原作拆成「HP 條＋資訊」兩列，上下各多 24px；兩個對頁之間 32px；
+         合計攻擊力改放對頁正中央之後，先前為星芒讓出的上方留白收了回來——
+         量法：把這個常數調到「我方資訊列底下只剩 10 幾 px」，見 README 的 probe=）
+     橫向＝(版面寬 − 側欄 480 − 間距 − 輔助欄 100 − 卡間距) ÷ 2 張卡
+       （輔助欄由 108 收到 84，橫向常數跟著由 632 降為 608） */
+  #battle > .field {
+    --cw: clamp(96px, min((100vh - 312px) / 2.9, (min(1104px, 100vw - 36px) - 608px) / 2), 230px);
+  }
+  /* 候選卡寬跟著視窗**高度**走——側欄的寬度夠，不夠的是高度，而寬螢幕這一版的
+     前提是整頁不滾動。三組直排的高度 ≒ 4.35×--cw + 83（每組 1.45×--cw 的卡 ＋ 內距
+     邊框 14 ＋ 兩個 8px 列距 ＋ 標題 25），側欄還要留給紀錄欄的下限 120px 與列距 12，
+     視窗扣掉頂欄與頁面留白 92——於是上限是 (視窗高 − 307) / 4.35。
+     132px 是排得下時的上限（與 1000px 高的視窗同值）；106px 是下限，到了那裡一列就
+     改放兩組（4×106+44 ≤ 480），三組變兩列，高度自然降下來。 */
+  #battle > .sidebar .handrow { --cw: clamp(106px, calc((100vh - 307px) / 4.35), 132px); }
+  #battle > .sidebar {
+    grid-area: side; align-self: stretch;
+    display: flex; flex-direction: column; gap: 12px; min-height: 0;
+  }
+  /* 選牌區固定高度：選牌↔演出切換時內容變了高度也不變，側欄尺寸恆定、血條不位移。
+     高度由內容決定（候選卡寬隨視窗高度變，寫死會在矮視窗上把側欄撐出畫面）；
+     一場之內三組的卡寬與列數都不變，所以仍然不跳。min-height 只負責對局結束候選
+     收起時不塌，取 415px——矮視窗下也還有餘裕（415 + 12 + 120 ≤ 視窗高 − 92）。 */
+  #battle > .sidebar > .hand { margin: 0; height: auto; min-height: 415px; flex: 0 0 auto; }
+  /* flex-basis 必須是 0：用 auto 會讓 log 被累積的訊息撐高，進而撐開 grid 列、把左欄整路往下推 */
+  #battle > .sidebar > .log { margin: 0; flex: 1 1 0; height: auto; min-height: 120px; overflow-y: auto; }
+
+  /* 候選頁改一列一組：2×132 卡寬 + 間距與內距 18 = 282px，收在 480px 側欄內。
+     先前是一列兩組（--cw 106），效果區加到四行後插圖被壓掉 15%；放大到 132 之後
+     插圖反而比先前大 15%（73.9 → 85.3px）、效果字級 9 → 11.2px。 */
+  #battle > .sidebar .handrow { gap: 8px; }
+}
+
+.log .skill { color: #c9a3f0; }
+
+/* ---------- 牌組編輯器 ---------- */
+.startbtns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
+button.ghost {
+  background: var(--panel); color: var(--ink); border: 1px solid var(--gold2);
+  padding: 10px 16px; border-radius: 10px; font-weight: 700; cursor: pointer;
+}
+button.ghost:hover { border-color: var(--gold); }
+button.ghost:disabled { opacity: .45; cursor: not-allowed; }
+button.ghost.danger { border-color: #7a3a2a; color: #e2a090; }
+button.primary:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+
+#builder { max-width: 1180px; }
+.buildhead {
+  display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end;
+  background: var(--panel); border: 1px solid var(--gold2); border-radius: 12px; padding: 12px;
+}
+.buildhead label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #d9c79a; }
+.bd-name {
+  background: #0d0a06; color: var(--ink); border: 1px solid var(--gold2);
+  padding: 9px 10px; border-radius: 8px; font-size: 15px; min-width: 190px; align-self: flex-end;
+}
+.bd-hp { color: var(--gold); font-weight: 800; font-size: 18px; padding-bottom: 6px; }
+.bd-actions { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.bd-actions button { padding: 8px 12px; font-size: 14px; }
+.bd-msg { min-height: 20px; margin: 10px 2px; font-size: 14px; color: #a08a5a; }
+.bd-msg.ok { color: #86d08a; }
+.bd-msg.bad { color: #e2a090; }
+.bd-msg.todo { color: #d9c79a; }
+
+.bd-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.bd-slot {
+  --cw: 104px;
+  background: var(--panel); border: 1px solid #3b362c; border-radius: 10px; padding: 8px;
+}
+.bd-slot-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #c9b98f; }
+.bd-round { color: #8a7a55; }
+.bd-lock {
+  margin-left: auto; background: linear-gradient(180deg, #ffe59a, #e0a52c 70%, #a9741a);
+  color: #2a1c06; font-weight: 900; border-radius: 6px; padding: 1px 7px; font-size: 12px;
+}
+.bd-pair { display: flex; gap: 6px; justify-content: center; margin: 8px 0 6px; }
+.bd-cell { position: relative; cursor: pointer; border-radius: 8px; }
+.bd-cell:hover { outline: 2px solid var(--gold); }
+.bd-cell.empty {
+  width: var(--cw); height: calc(var(--cw) * 1.45);
+  display: grid; place-items: center; text-align: center; font-size: 12px;
+  color: #7d6f52; border: 2px dashed #3b362c; background: #0d0a06;
+}
+.bd-clear {
+  position: absolute; top: 2px; right: 2px; z-index: 3;
+  background: rgba(0,0,0,.72); color: var(--ink); border: 1px solid #5d5444;
+  border-radius: 50%; width: 20px; height: 20px; line-height: 1; cursor: pointer; font-size: 11px;
+}
+.bd-foot { text-align: center; font-size: 13px; color: #c9b98f; }
+
+/* 選卡面板 */
+.picker-box {
+  background: var(--panel); border: 1px solid var(--gold2); border-radius: 12px;
+  width: min(1100px, 94vw); max-height: 88vh; display: flex; flex-direction: column; padding: 12px;
+  position: relative;
+}
+.picker-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  color: #d9c79a; padding-right: 34px; }   /* 右上角的 ✕ 是絕對定位，留位給它 */
+.picker-head input[type=text], #picker-q {
+  background: #0d0a06; color: var(--ink); border: 1px solid var(--gold2);
+  padding: 7px 10px; border-radius: 8px; min-width: 220px; flex: 1 1 220px;
+}
+.picker-only { font-size: 13px; display: flex; align-items: center; gap: 5px; }
+.picker-why { color: #a08a5a; font-size: 13px; min-height: 16px; margin: 6px 2px; }
+.picker-list {
+  --cw: 104px;
+  overflow: auto; display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+}
+.pick-item { display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; }
+.pick-item:hover .card { outline: 2px solid var(--gold); }
+.pick-item.bad { opacity: .42; cursor: not-allowed; }
+.pick-tag { font-size: 11px; color: #a08a5a; text-align: center; min-height: 14px; line-height: 1.2; }
+
+.io-box { width: min(640px, 92vw); }
+.io-box textarea {
+  width: 100%; background: #0d0a06; color: var(--ink); border: 1px solid var(--gold2);
+  border-radius: 8px; padding: 8px; font-family: ui-monospace, monospace; font-size: 12px;
+}
+.bd-warn { color: #e0b86a; font-size: 12px; margin-top: 2px; }
+.pick-tag.warn { color: #e0b86a; }
+
+/* ---------- 牌組管理（第四個 .screen） ---------- */
+
+/* 選中那副牌組的合法性。固定一行：理由再長也以 … 截斷（完整理由在 title），
+   否則開始畫面的高度會隨理由長短跳動，違反「各區域固定高度」。 */
+.deck-note {
+  min-height: 20px; margin: -8px 0 14px; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.deck-note.bad { color: #e2a090; }
+.deck-note.warn { color: #e0b86a; }
+
+/* 清單自己捲動，不把畫面撐高 */
+.deck-list {
+  display: flex; flex-direction: column; gap: 8px;
+  max-height: 58vh; overflow-y: auto; margin: 18px 0; padding-right: 4px;
+}
+.deck-row {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--panel); border: 1px solid #3a2c18; border-radius: 10px; padding: 10px 12px;
+}
+.deck-row.chosen { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(232,184,75,.25); }
+.deck-row.preset { background: #1a140d; }
+.deck-main { min-width: 0; flex: 1 1 auto; }
+.deck-name {
+  font-size: 15px; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.deck-tag {
+  margin-left: 8px; font-size: 11px; color: #a08a5a;
+  border: 1px solid #3a2c18; border-radius: 4px; padding: 1px 5px;
+}
+.deck-meta {
+  display: flex; gap: 10px; font-size: 12px; color: #a08a5a; margin-top: 3px;
+  white-space: nowrap; overflow: hidden;
+}
+/* 這一格永遠是一行，HP 與合法性回來時列高不跳動 */
+.deck-status { min-width: 4em; overflow: hidden; text-overflow: ellipsis; }
+.deck-status.bad { color: #e2a090; }
+.deck-status.warn { color: #e0b86a; }
+.deck-acts { display: flex; gap: 6px; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; }
+.deck-acts button { padding: 6px 10px; font-size: 13px; }
+/* 確認鍵和刪除鍵不同位置也不同顏色：兩段式刪除最怕第二下落在第一下的原處 */
+.deck-acts button.danger {
+  background: #7a3a2a; color: #ffe6de; border: 1px solid #a85a44;
+  border-radius: 8px; cursor: pointer;
+}
+.deck-rename {
+  width: 100%; background: #0d0a06; color: var(--ink);
+  border: 1px solid var(--gold); border-radius: 6px; padding: 5px 7px; font-size: 15px;
+}
+
+/* 匯入結果：成功／已存在／已改碼／被拒絕各一行 */
+.io-line { margin: 4px 0; font-size: 13px; color: #a08a5a; }
+.io-line.ok { color: #86d08a; }
+.io-line.bad { color: #e2a090; }
+
+/* ---------- 編輯器：能力挑選 ---------- */
+/* 每個選項把效果文直接寫出來。能力決定一整場的走向，不該靠 tooltip 來選。 */
+.bd-skills { display: flex; gap: 12px; margin: 10px 0 0; flex-wrap: wrap; }
+.bd-skillcol {
+  flex: 1 1 320px; min-width: 280px;
+  background: var(--panel); border: 1px solid #3a2c18; border-radius: 10px; padding: 8px 10px;
+}
+.bd-skillhead { font-size: 13px; color: #d9c79a; margin-bottom: 6px; }
+.bd-skill {
+  display: flex; gap: 8px; align-items: flex-start;
+  padding: 5px 6px; border-radius: 7px; border: 1px solid transparent; cursor: pointer;
+}
+.bd-skill:hover { border-color: var(--gold2); }
+.bd-skill.on { border-color: var(--gold); background: rgba(232,184,75,.08); }
+.bd-skill.off { opacity: .5; cursor: not-allowed; }
+.bd-skill input { margin: 3px 0 0; accent-color: var(--gold); flex: 0 0 auto; }
+.bd-skill-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.bd-skill-name { font-size: 14px; color: var(--ink); }
+.bd-skill-text { font-size: 12px; color: #a08a5a; line-height: 1.35; }
+.bd-skill.on .bd-skill-text { color: #c9b98f; }
+
+/* 一覽上的能力：名字加效果。只給名字等於要人背。 */
+.deck-skills { margin-top: 5px; display: flex; flex-direction: column; gap: 2px; }
+.deck-skill { font-size: 12px; color: #a08a5a; line-height: 1.4; display: flex; gap: 6px; }
+.deck-skill b { color: #d9c79a; font-weight: 600; }
+.deck-skill-side {
+  flex: 0 0 auto; color: #7d6a42; border: 1px solid #3a2c18;
+  border-radius: 4px; padding: 0 4px; font-size: 11px; line-height: 1.5; height: fit-content;
+}
+.deck-skill.missing { color: #e2a090; }
+
+/* 從 SET 格點進卡片詳情時，說明它是什麼時候登錄的 */
+.detail-note { font-size: 12px; color: var(--gold); margin-top: 4px; }
+/* SET 格是可點的按鈕（自己的看得到內容，對手的只知道有沒有） */
+button.setslot { padding: 0; cursor: pointer; font: inherit; }
+button.setslot:focus-visible { outline: 2px solid var(--gold2); outline-offset: 2px; }
+
+/* 標題是回首頁的入口 */
+/* inline-flex 而非預設的 inline-block：裡面是字標（自己也是 flex），
+   留著行框就會多出行距，把固定高度的頂列撐高 4px。 */
+button.brand { background: none; border: 0; padding: 0; cursor: pointer; font: inherit;
+  display: inline-flex; }
+button.brand:hover { filter: brightness(1.15); }
+/* 貼在標題旁邊（topbar 是 space-between，不推開就會被擠到正中央，離剛才點的地方太遠）*/
+.brand-confirm { display: inline-flex; gap: 6px; align-items: center; margin: 0 auto 0 12px;
+  font-size: 12px; color: #d9c79a; }
+.brand-confirm.hidden { display: none; }
+.brand-confirm button { padding: 3px 8px; font-size: 12px; border-radius: 6px; cursor: pointer; }
+.brand-confirm button.danger { background: #7a3a2a; color: #ffe6de; border: 1px solid #a85a44; }
+
+/* ---------- 教學對局的教練 ---------- */
+/* 固定定位，不佔對戰畫面任何區域的格子——那些區域是固定高度的，講解再長也不能
+   把它們撐開（battle-ui〈畫面佈局穩定〉）。落點由 tutPlace() 依它指的東西挑。 */
+.coach {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  z-index: 60; width: min(560px, calc(100vw - 24px));
+  padding: 14px 16px; border-radius: 10px;
+  background: #241b0f; border: 1px solid var(--gold);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, .62);
+}
+.coach[data-zone="bottom"] { bottom: 14px; }
+.coach[data-zone="top"] { top: 50px; }                 /* 頂列 36 + 14 */
+.coach[data-zone="middle"] { top: 50%; transform: translate(-50%, -50%); }
+.coach p { margin: 0 0 12px; font-size: 14.5px; line-height: 1.8; color: var(--gold2); }
+.coach-btns { display: flex; gap: 8px; align-items: center; }
+.coach-btns .primary { padding: 6px 18px; }
+.coach-btns .ghost { padding: 6px 12px; margin-left: auto; font-size: 13px; }
+
+/* 教練正在指的東西。只加外框與光暈，不改尺寸——改了尺寸就是在動版面。 */
+.coach-spot {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 4px rgba(227, 187, 90, .22), 0 0 18px rgba(227, 187, 90, .5);
+}
+
+/* 引導期間：指定的那一組亮著，其餘暗下來且點不動（battle-ui〈玩家操作選牌〉的例外）。
+   暗下來的那兩組不是消失——看得到自己沒選的是什麼，才知道被指定的那組好在哪。 */
+.cand.tut-pick { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
+.cand.tut-locked { opacity: .38; filter: saturate(.5); cursor: not-allowed; }
+.cand.tut-locked:hover { transform: none; }
+
+@media (max-width: 620px) {
+  .coach { padding: 12px 13px; }
+  .coach p { font-size: 13.5px; line-height: 1.75; margin-bottom: 10px; }
+}

@@ -1,0 +1,19 @@
+# 卡圖不進映像檔（著作權 + 體積，見 openspec design 決策 6）：執行時以掛載的 volume 提供。
+# CI 建置時卡圖本就未提交而不存在，此排除是為了本機 docker build 也不會把卡圖包進去。
+frontend/assets/
+
+# 不需進映像檔的開發／建置產物
+.git/
+.github/
+.venv/
+__pycache__/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+tests/
+openspec/
+ref/
+test-results/
+.env
+*.md

@@ -1,0 +1,966 @@
+{
+  "_note": "第一彈卡片英文文本。name=英文卡名、effect=效果全文英譯（依 cards.json 的 effect_ja 直譯，不經中譯轉手）。角色名與咒語名以卡號對照姊妹專案 ../gash_card_battle/data/cards.en.json；查無而另訂的詞一律列在 _coined，連同為什麼查無；查得到但日文寫法不同的（如片假名對漢字、全形數字對半形）列在 _sourced_as，值是姊妹專案那邊的日文寫法。180 張已全部填完（2026-12-24），檔案不再掛 _incomplete，tests/test_content.py 的逐張檢查已生效。用語沿用介面文本 frontend/i18n/en.json：見開き=page、⚡=attack、🛡=shield、♥/♡=HP、心の力=heart power、会心=critical hit、回避=evade。卡面印的 ♡ 照抄不翻成 HP——它是卡面本身的一部分，而且介面的對戰紀錄也寫 ♡（log.hpScaled）；角色能力的 ♥ 則寫成 HP，因為那一行是敘述不是卡面。修改本檔不影響遊戲邏輯。",
+  "_characters": {
+    "ガッシュ": "Zatch",
+    "ブラゴ": "Brago",
+    "ウォンレイ": "Wonrei",
+    "ティオ": "Tia",
+    "キャンチョメ": "Kanchome",
+    "ヨポポ": "Yopopo",
+    "水野スズメ": "Suzy Mizuno",
+    "高嶺清麿": "Kiyo Takamine",
+    "シェリー": "Sherry",
+    "リィエン": "Li-en",
+    "ココ": "Koko",
+    "フォルゴレ": "Folgore"
+  },
+  "_skills": {
+    "電撃少年": {
+      "name": "Lightning Boy",
+      "text": "At the start of the battle, Thunder pages in your hand and deck get +2 attack"
+    },
+    "熱きなにか": {
+      "name": "Something Burning",
+      "text": "At the start of the battle, Thunder pages in your hand get +5 attack"
+    },
+    "嬉しい力": {
+      "name": "Power of Joy",
+      "text": "Body Enhancement Lv, Lv 0–5: at the start of round 7, +2 shield for each Body Enhancement Lv"
+    },
+    "頼もしき相棒": {
+      "name": "Dependable Partner",
+      "text": "Thunder pages in round 7 get +10 attack"
+    },
+    "活路を開く思い": {
+      "name": "The Will to Find a Way",
+      "text": "At the start of the battle, Body Enhancement Lv +1"
+    },
+    "戦いを終わらす鍵": {
+      "name": "The Key to Ending the Fight",
+      "text": "Thunder pages in round 9 get +15 attack"
+    },
+    "異なる強さ": {
+      "name": "A Different Kind of Strength",
+      "text": "At the start of the battle, the opponent's hand and deck get -1 attack"
+    },
+    "戦いの挟持": {
+      "name": "Pride in Battle",
+      "text": "+10 attack in round 8"
+    },
+    "磨いた力": {
+      "name": "Honed Power",
+      "text": "The opponent gets -10 attack in round 8"
+    },
+    "もう惑わされない…": {
+      "name": "No More Hesitation…",
+      "text": "Gravity pages in round 9 get +15 attack"
+    },
+    "守る王の姿": {
+      "name": "The King Who Protects",
+      "text": "At the start of the battle, Devotion pages in your hand and deck get +3 attack"
+    },
+    "心に刻む": {
+      "name": "Carved into the Heart",
+      "text": "The opponent gets -10 attack in round 6"
+    },
+    "今度は私達の番！！": {
+      "name": "Now It's Our Turn!!",
+      "text": "+3 shield at the start of every round"
+    },
+    "力強い仲間": {
+      "name": "Powerful Companions",
+      "text": "+15 shield in round 8"
+    },
+    "戦う覚悟": {
+      "name": "Resolved to Fight",
+      "text": "+4 attack during the round after a critical hit"
+    },
+    "自信と勇気": {
+      "name": "Confidence and Courage",
+      "text": "+20 attack in the final round"
+    },
+    "グルービー！！！": {
+      "name": "Groovy!!!",
+      "text": "During round 6, -10 attack, and the opponent gets -15 attack"
+    },
+    "冷静な判断力": {
+      "name": "Cool Judgement",
+      "text": "+2 HP at the start of every round"
+    }
+  },
+  "_attributes": {
+    "雷": "Thunder",
+    "重力": "Gravity",
+    "守護": "Protection",
+    "植物": "Plant",
+    "格闘": "Combat",
+    "信愛": "Devotion",
+    "斬撃": "Slash",
+    "幻惑": "Illusion",
+    "氷結": "Ice",
+    "大地": "Earth",
+    "鋼鉄": "Steel",
+    "爆炎": "Blaze"
+  },
+  "_sourced_as": {
+    "水野スズメ": "水野鈴芽",
+    "一緒に戦ってくれるかい": "一緒に戦ってくれるかい？",
+    "バルカン300": "バルカン３００"
+  },
+  "_coined": {
+    "重力": "屬性名：姊妹專案把 `重力` 寫成 Down Force，那是另一款作品的卡面副標，不是屬性名；這裡取 Gravity。",
+    "守護": "屬性名：姊妹專案的 attr 欄是卡面副標而非屬性，查無對應，另訂。",
+    "植物": "屬性名：姊妹專案的 attr 欄是卡面副標而非屬性，查無對應，另訂。",
+    "信愛": "屬性名：姊妹專案的 attr 欄是卡面副標而非屬性，查無對應，另訂。",
+    "斬撃": "屬性名：姊妹專案的 attr 欄是卡面副標而非屬性，查無對應，另訂。",
+    "幻惑": "屬性名：姊妹專案的 attr 欄是卡面副標而非屬性，查無對應，另訂。",
+    "氷結": "屬性名：姊妹專案有 `氷`→Ice，但那是另一個詞；`氷結` 另訂為 Ice。",
+    "大地": "屬性名：姊妹專案有 `土`→Ground，但那是另一個詞；`大地` 另訂為 Earth。",
+    "鋼鉄": "屬性名：姊妹專案的 attr 欄是卡面副標而非屬性，查無對應，另訂。",
+    "爆炎": "屬性名：姊妹專案的 attr 欄是卡面副標而非屬性，查無對應，另訂。",
+    "電撃少年": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "熱きなにか": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "嬉しい力": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "頼もしき相棒": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "活路を開く思い": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "戦いを終わらす鍵": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "異なる強さ": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "戦いの挟持": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "磨いた力": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "もう惑わされない…": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "守る王の姿": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "心に刻む": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "今度は私達の番！！": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "力強い仲間": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "戦う覚悟": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "自信と勇気": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "グルービー！！！": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "冷静な判断力": "角色能力名：姊妹專案卡表三個方向都查無（日文、英文、中文各搜一遍 0 筆），另訂。",
+    "ギガノ・レイス": "咒語名：姊妹專案寫的是 `ギガノレイス`→Giganoreis（沒有中點），與本卡的寫法不同；依該專案 `ギガノ・ビレイド`→Gigano Bireido 的分寫慣例與 `レイス`→Reis 組成 Gigano Reis。",
+    "湧き上がってくる何か": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "我が名はガッシュ": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "戦うぞ！": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "私の友達": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "清麿の武勇伝": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "せいぎのみかた作戦": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "ブラゴの変化": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "王たる風格": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "二人一緒に": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "マシな人間": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "お引き取りねがいます": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "ケツを守るのはゴメンだ": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "燃え盛る憎悪": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "黒白の邂逅": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "あなたを守る": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "あなたを守りぬこう": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "腕ずくの交渉": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "白王・虎爪": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "一緒に王様に": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "私のうしろへ": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "リィエンの依頼": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `リィエン`→Li-en。",
+    "ウォンレイの決意": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ウォンレイ`→Wonrei。",
+    "見い出した光": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "再見！！": "卡名：姊妹專案卡表查無，另訂。`再見` 是中文「再見」（ウォンレイ／リィエン 是中國角色），字面是「再相見」，取 See You Again。",
+    "遅れてきた英雄": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "無敵の英雄": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "ルシカに笑顔を": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ルシカ`→Rushka。",
+    "街中の大スター": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "戦いの始まり": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "絶世の美男子": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "自慢のポケット": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "仲間という希望": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "頼もしい仲間": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "信じられる人": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "どっちが勝っても": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "結構強いのよ！！！": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "楽しい休日": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "コンビネーションアタック": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "それはどうかしら？": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "ティオの激励": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ティオ`→Tia。",
+    "首絞めティオ": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ティオ`→Tia。",
+    "ティオのお弁当": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ティオ`→Tia。",
+    "我が息子": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "一人前の仕事": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "変わらない心": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "いでよ電撃": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "音のない世界の会話": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "渾身の突撃": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "もんでました！！": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "あの通路まで": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "悲痛な訴え": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "これでいい": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "待たせてゴメンネ": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "スポーツバッグ": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "今日はハッピーデー": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "石版解放の呪文": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "噛みつき": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "戦いのルール": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "次の王": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "バカーー！": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "うわーーん！": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "小鳥の安らぐ魔物": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "今日のために…": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "楽しみにしてたのよ！": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "本当の家族": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "大好きなおねーちゃん": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "ありがとうヨポポ": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ヨポポ`→Yopopo。",
+    "鬼の清麿": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `高嶺清麿`→Kiyo Takamine 的名。",
+    "リィエンの手当て": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `リィエン`→Li-en。",
+    "大嫌い": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "夢を叶える道具": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "山中浩": "卡名：姊妹專案卡表查無，另訂；照一般羅馬字轉寫為 Hiroshi Yamanaka。",
+    "岩島守": "卡名：姊妹專案卡表查無，另訂；照一般羅馬字轉寫為 Mamoru Iwashima。",
+    "金山剛": "卡名：姊妹專案卡表查無全名，另訂為 Tsuyoshi Kanayama。該專案另有一張 `金山`→Kane，那是另一張卡的姓氏處理，本檔其餘日本人名一律直接轉寫，故不跟。",
+    "ジェムのため": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ジェム`→Djem。",
+    "ナオミちゃんの救い": "卡名：姊妹專案卡表查無，另訂；該專案有同角色的 `ナオミちゃんの助け`→Naomi's Help，本卡是「救い」不是「助け」，故另譯 Naomi's Rescue。",
+    "バルカンのはか": "卡名：姊妹專案卡表查無，另訂；`バルカン` 用其 `バルカン３００`→Volcan 300 的 Volcan。",
+    "高嶺華": "卡名：姊妹專案寫 `高嶺華`→Mrs. Takamine (Hana Takamine)，那是帶稱謂的注記寫法，當卡名太長；只取其中的人名 Hana Takamine。",
+    "高嶺清太郎": "卡名：姊妹專案寫 `高嶺清太郎`→Mr. Takamine (Seitaro Takamine)，同上，只取人名 Seitaro Takamine。",
+    "冷凍食品": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "私も一人": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "オレの番": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "走ってしまえ！！！": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "黒の来訪者": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "あがるぞ": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "お昼ご飯": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "王にしたい気持ち": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "気持ちがいいや": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "涙の強化呪文": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "自由の旅人": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "王様になろう": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "わしらで取り戻す": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "身を挺した守り": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "何言ってるかわかんねーや！": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "カカカカカカカカカカカカカ": "卡名：姊妹專案卡表查無（日文名直接比對 0 筆），另訂。",
+    "泣き虫みかちゃん": "卡名：姊妹專案卡表查無，另訂；`泣き虫` 照其 `泣き虫ガッシュ`→Crybaby Zatch 的處理寫成 Crybaby。",
+    "にょきまろ": "卡名：姊妹專案卡表查無，另訂。這是賈修替盆栽取的名字（にょき＝冒出來的狀聲詞、まろ＝名字後綴），取意譯 Sproutling，與繁中的「冒芽丸」同一個讀法。",
+    "恵のお弁当": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `恵のコンサート`→Megumi's Concert 的 Megumi。",
+    "洋ナシちゃん": "卡名：姊妹專案卡表查無，另訂。`洋ナシ`＝西洋梨，`ちゃん` 照 `ナオミちゃん`→Naomi 的處理不另譯。",
+    "やさしい王様を目指して": "卡名：姊妹專案卡表查無，另訂；`やさしい王様` 用其 →Kind King。",
+    "清麿の入院": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `高嶺清麿`→Kiyo Takamine 的名。",
+    "ガッシュの追跡": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `ガッシュ・ベル`→Zatch Bell 的名。",
+    "コルルとの約束": "卡名：姊妹專案卡表查無，另訂；人名部分用其 `コルル`→Kolulu。",
+    "ガッシュ": "角色名：姊妹專案收的是全名 `ガッシュ・ベル`→Zatch Bell，本專案 `data/characters.json` 用的是簡稱；取其名 Zatch（該專案的卡名如 `泣き虫ガッシュ`→Crybaby Zatch 也這樣用）。",
+    "フォルゴレ": "角色名：姊妹專案收的是全名 `パルコ・フォルゴレ`→Parco Folgore，本專案用的是簡稱；取其姓 Folgore（該專案的 `フォルゴレのダンス`→Folgore's Dance 也這樣用）。"
+  },
+  "01-001L": {
+    "name": "Bao Zakeruga",
+    "effect": "[Heart power 10 or more] Double your heart power. At the start of the next round, set your heart power to 0."
+  },
+  "01-002R": {
+    "name": "Bao Zakeruga",
+    "effect": "[Heart power 10 or more] +3 attack for each heart power. During the next round, the opponent gets +20 attack."
+  },
+  "01-003L": {
+    "name": "Something Welling Up",
+    "effect": "[Heart power 8 or more] During this round, +5 heart power."
+  },
+  "01-004R": {
+    "name": "The Will to Protect",
+    "effect": "[Heart power 8 or more] +2 attack for each heart power."
+  },
+  "01-005L": {
+    "name": "Checkmate!",
+    "effect": "[Heart power 3 or more] +10 attack in round 7."
+  },
+  "01-006R": {
+    "name": "My Name Is Zatch",
+    "effect": "[Heart power 3 or more] +1 attack in round 7 for each heart power."
+  },
+  "01-007L": {
+    "name": "Let's Fight!",
+    "effect": "[Heart power 3 or more] +1 heart power."
+  },
+  "01-008R": {
+    "name": "My Friend",
+    "effect": "[Heart power 3 or more] Thunder pages in your hand and deck get +3 attack."
+  },
+  "01-009L": {
+    "name": "Zakeruga",
+    "effect": "[Heart power 6 or more] +9 attack."
+  },
+  "01-010R": {
+    "name": "Zakeruga",
+    "effect": "[Heart power 6 or more] The opponent's shield -15."
+  },
+  "01-011L": {
+    "name": "Rashield",
+    "effect": "+2 shield for each heart power."
+  },
+  "01-012R": {
+    "name": "Rashield",
+    "effect": "1 direct damage to the opponent for each shield."
+  },
+  "01-013L": {
+    "name": "Jikerdor",
+    "effect": "[Heart power 6 or more] During the next round, the opponent gets -10 attack and you get +10 attack."
+  },
+  "01-014R": {
+    "name": "Jikerdor",
+    "effect": "SET: +2 heart power. Fires when you use a Thunder page with 6 or more heart power."
+  },
+  "01-015L": {
+    "name": "Zaker",
+    "effect": "No effect."
+  },
+  "01-016R": {
+    "name": "Zaker",
+    "effect": "No effect."
+  },
+  "01-017L": {
+    "name": "Kiyo's Heroic Tale",
+    "effect": "During the next round, Thunder pages get +8 attack."
+  },
+  "01-018R": {
+    "name": "Operation: Champion of Justice",
+    "effect": "SET: +1 heart power. Fires when you use a Thunder page."
+  },
+  "01-019L": {
+    "name": "Ion Gravirei",
+    "effect": "[Heart power 7 or more] -2 heart power. Halve the opponent's attack."
+  },
+  "01-020R": {
+    "name": "Ion Gravirei",
+    "effect": "[When your attack is higher than the opponent's] The opponent's shield -4 for each heart power. Direct damage to the opponent equal to how much your attack exceeds theirs."
+  },
+  "01-021L": {
+    "name": "Gigano Reis",
+    "effect": "[Heart power 6 or more] 10 direct damage to yourself. The opponent gets -20 attack."
+  },
+  "01-022R": {
+    "name": "Gigano Reis",
+    "effect": "[When your attack is higher than the opponent's] -2 heart power. 20 direct damage to the opponent."
+  },
+  "01-023L": {
+    "name": "Brago Transformed",
+    "effect": "[Heart power 3 or more] Pages in your hand and deck get +2 attack."
+  },
+  "01-024R": {
+    "name": "The Bearing of a King",
+    "effect": "[Heart power 3 or more] Pages in the opponent's hand and deck get -2 attack."
+  },
+  "01-025L": {
+    "name": "The Two of Us Together",
+    "effect": "[Heart power 5 or more] The opponent gets -8 attack. During the next round, the opponent gets -8 attack."
+  },
+  "01-026R": {
+    "name": "A Decent Human Being",
+    "effect": "SET: during the next round, the opponent gets -15 attack. Fires when you use a Gravity page with 6 or more heart power."
+  },
+  "01-027L": {
+    "name": "Gravirei",
+    "effect": "5 direct damage to yourself. The opponent gets -10 attack."
+  },
+  "01-028R": {
+    "name": "Gravirei",
+    "effect": "[When your attack is higher than the opponent's] 10 direct damage to the opponent."
+  },
+  "01-029L": {
+    "name": "Gigano Reis",
+    "effect": "5 direct damage to yourself. The opponent gets -7 attack."
+  },
+  "01-030R": {
+    "name": "Gigano Reis",
+    "effect": "[When your attack is higher than the opponent's] 10 direct damage to the opponent."
+  },
+  "01-031L": {
+    "name": "Kindly See Yourself Out",
+    "effect": "5 direct damage to yourself. During the next round, Gravity pages get +10 attack."
+  },
+  "01-032R": {
+    "name": "I'm Done Covering Your Backside",
+    "effect": "SET: +1 heart power. Fires when you use a Gravity page with 3 or more heart power."
+  },
+  "01-033L": {
+    "name": "Reis",
+    "effect": "5 direct damage to yourself."
+  },
+  "01-034R": {
+    "name": "Reis",
+    "effect": "No effect."
+  },
+  "01-035L": {
+    "name": "Blazing Hatred",
+    "effect": "During the next round, Gravity pages get +5 attack."
+  },
+  "01-036R": {
+    "name": "Black Meets White",
+    "effect": "SET: 10 direct damage to the opponent. Fires when you use a Gravity page."
+  },
+  "01-037L": {
+    "name": "Go Boren",
+    "effect": "[Heart power 7 or more] +1 attack for every 2 attack."
+  },
+  "01-038R": {
+    "name": "Go Boren",
+    "effect": "[Heart power 7 or more] During the next round, +1 attack for every 3 attack."
+  },
+  "01-039L": {
+    "name": "I Will Protect You",
+    "effect": "[Heart power 5 or more] During the next round, Combat pages get +20 attack."
+  },
+  "01-040R": {
+    "name": "I Will Protect You to the End",
+    "effect": "[Heart power 5 or more] During the next round, Combat pages get +10 attack."
+  },
+  "01-041L": {
+    "name": "Go Redoruk",
+    "effect": "[Heart power 6 or more] +1 attack for every 3 attack."
+  },
+  "01-042R": {
+    "name": "Go Redoruk",
+    "effect": "[Heart power 6 or more] During the next round, +1 attack for every 4 attack."
+  },
+  "01-043L": {
+    "name": "Rerudo",
+    "effect": "[Heart power 3 or more] +10 shield. During the next round, +10 shield."
+  },
+  "01-044R": {
+    "name": "Rerudo",
+    "effect": "[Heart power 3 or more] +1 shield for each attack."
+  },
+  "01-045L": {
+    "name": "Negotiating by Force",
+    "effect": "No effect."
+  },
+  "01-046R": {
+    "name": "White King: Tiger Claw",
+    "effect": "+1 attack for every 4 attack."
+  },
+  "01-047L": {
+    "name": "To the Throne Together",
+    "effect": "[Heart power 3 or more] During the next round, Combat pages get +12 attack."
+  },
+  "01-048R": {
+    "name": "Get Behind Me",
+    "effect": "[Heart power 3 or more] During the next round, Combat pages get +5 attack."
+  },
+  "01-049L": {
+    "name": "Gar Redoruk",
+    "effect": "[Heart power 3 or more] +1 attack for every 3 attack."
+  },
+  "01-050R": {
+    "name": "Gar Redoruk",
+    "effect": "[Heart power 3 or more] The opponent's shield -1 for every 2 attack."
+  },
+  "01-051L": {
+    "name": "Li-en's Request",
+    "effect": "During the next round, Combat pages get +7 attack."
+  },
+  "01-052R": {
+    "name": "Wonrei's Resolve",
+    "effect": "No effect."
+  },
+  "01-053L": {
+    "name": "The Light We Found",
+    "effect": "During the next round, Combat pages get +10 attack."
+  },
+  "01-054R": {
+    "name": "See You Again!!",
+    "effect": "SET: ♡+10. Fires when you use a Combat page."
+  },
+  "01-055L": {
+    "name": "The Hero Who Came Late",
+    "effect": "[Heart power 7 or more] For the rest of this battle, you are always lucky."
+  },
+  "01-056R": {
+    "name": "The Invincible Hero",
+    "effect": "[When you have more ♡ than the opponent] Lucky: +1 attack for each point of difference between the two ♡ totals. Unlucky: 30 direct damage to yourself."
+  },
+  "01-057L": {
+    "name": "Will You Help Me Fight?",
+    "effect": "[Heart power 3 or more] During the next round, Illusion pages get +15 attack."
+  },
+  "01-058R": {
+    "name": "A Smile for Rushka",
+    "effect": "SET: ♡+20. Fires when you use an Illusion page with 3 or more heart power."
+  },
+  "01-059L": {
+    "name": "Poruk",
+    "effect": "[Heart power 10 or more] Lucky: +4 attack for each round up to and including this one. Unlucky: 20 direct damage to yourself."
+  },
+  "01-060R": {
+    "name": "Poruk",
+    "effect": "[Heart power 10 or more] Lucky: +4 attack for each heart power. Unlucky: 20 direct damage to both sides."
+  },
+  "01-061L": {
+    "name": "Koporuk",
+    "effect": "[Heart power 5 or more] Lucky: +3 attack for each round up to and including this one. Unlucky: 12 direct damage to yourself."
+  },
+  "01-062R": {
+    "name": "Koporuk",
+    "effect": "[Heart power 5 or more] Lucky: +2 attack for each heart power. Unlucky: 8 direct damage to yourself."
+  },
+  "01-063L": {
+    "name": "The Town's Big Star",
+    "effect": "[Heart power 6 or more] During the next round, you are lucky."
+  },
+  "01-064R": {
+    "name": "The Battle Begins",
+    "effect": "[When you have more ♡ than the opponent] Lucky: 10 direct damage to the opponent. Unlucky: 15 direct damage to yourself."
+  },
+  "01-065L": {
+    "name": "Poruk",
+    "effect": "Lucky: ♡+15. Unlucky: 7 direct damage to yourself."
+  },
+  "01-066R": {
+    "name": "Poruk",
+    "effect": "Lucky: +20 shield. Unlucky: 7 direct damage to yourself."
+  },
+  "01-067L": {
+    "name": "The Handsomest Man Alive",
+    "effect": "+5 shield. ♡+7."
+  },
+  "01-068R": {
+    "name": "My Prized Pocket",
+    "effect": "SET: during the next round, you are lucky. Fires once one round has passed."
+  },
+  "01-069L": {
+    "name": "Poruk",
+    "effect": "Lucky: +10 shield. Unlucky: 3 direct damage to yourself."
+  },
+  "01-070R": {
+    "name": "Poruk",
+    "effect": "Lucky: the opponent gets -6 attack. Unlucky: 3 direct damage to yourself."
+  },
+  "01-071L": {
+    "name": "Poruk",
+    "effect": "Lucky: +1 attack for each heart power. Unlucky: 3 direct damage to yourself."
+  },
+  "01-072R": {
+    "name": "Poruk",
+    "effect": "Lucky: 15 direct damage to the opponent. Unlucky: 8 direct damage to yourself."
+  },
+  "01-073L": {
+    "name": "Ma Seshield",
+    "effect": "[Heart power 7 or more] +10 shield for each heart power. During this round, you take no direct damage of 30 or less."
+  },
+  "01-074R": {
+    "name": "Ma Seshield",
+    "effect": "SET: +50 attack next round. Fires when the attack damage you took is 15 or less."
+  },
+  "01-075L": {
+    "name": "The Hope That Friends Bring",
+    "effect": "[Heart power 5 or more] +3 shield for each heart power."
+  },
+  "01-076R": {
+    "name": "Dependable Friends",
+    "effect": "[Heart power 5 or more] +20 shield."
+  },
+  "01-077L": {
+    "name": "Megumi's Concert",
+    "effect": "[Heart power 5 or more] +15 shield. During the next round, the opponent gets -10 attack."
+  },
+  "01-078R": {
+    "name": "Tia's Encouragement",
+    "effect": "[Heart power 5 or more] +15 shield. During the next round, +10 attack."
+  },
+  "01-079L": {
+    "name": "Someone to Believe In",
+    "effect": "[Heart power 3 or more] +4 shield for each of the opponent's heart power."
+  },
+  "01-080R": {
+    "name": "Whichever of Us Wins",
+    "effect": "[Heart power 3 or more] +10 shield. During the next round, +15 shield."
+  },
+  "01-081L": {
+    "name": "Seoshi",
+    "effect": "+10 shield. During this round, you take no direct damage of 20 or less."
+  },
+  "01-082R": {
+    "name": "Seoshi",
+    "effect": "+15 shield."
+  },
+  "01-083L": {
+    "name": "Saisu",
+    "effect": "[When the attack damage you took last round was 10 or less] +10 attack."
+  },
+  "01-084R": {
+    "name": "Saisu",
+    "effect": "[When the attack damage you took last round was 10 or less] +30% critical rate."
+  },
+  "01-085L": {
+    "name": "I'm Pretty Strong, You Know!!!",
+    "effect": "During the next round, the opponent gets -5 attack."
+  },
+  "01-086R": {
+    "name": "Tia's Chokehold",
+    "effect": "SET: during the next round, +15 attack. Fires when the attack damage you took is 5 or less."
+  },
+  "01-087L": {
+    "name": "A Fun Day Off",
+    "effect": "[When the attack damage you took last round was 10 or less] +1 heart power."
+  },
+  "01-088R": {
+    "name": "Tia's Packed Lunch",
+    "effect": "[When the attack damage you took last round was 10 or less] ♡+15."
+  },
+  "01-089L": {
+    "name": "Combination Attack",
+    "effect": "[When the attack damage you took last round was 5 or less] 10 direct damage to the opponent."
+  },
+  "01-090R": {
+    "name": "Are You Sure About That?",
+    "effect": "[When the attack damage you took last round was 5 or less] +10 attack."
+  },
+  "01-091L": {
+    "name": "Yopopo's Dance",
+    "effect": "Your attack becomes the same as the opponent's. During this round, your attack does not change."
+  },
+  "01-092R": {
+    "name": "Thank You, Yopopo",
+    "effect": "SET: ♡+20, +1 heart power. During the next round, +15 attack. Fires when you deal 40 or more attack damage."
+  },
+  "01-093L": {
+    "name": "My Son",
+    "effect": "[When your ♡ is 50 or less] Set both sides' heart power to 5."
+  },
+  "01-094R": {
+    "name": "A Grown-Up's Work",
+    "effect": "[Heart power 12 or more] During this round, the attack damage you take is capped at 40."
+  },
+  "01-095L": {
+    "name": "Prime Yellowtail",
+    "effect": "[When your ♡ is 75 or less] ♡+2 for each Golden Memory built into your deck."
+  },
+  "01-096L": {
+    "name": "An Unchanging Heart",
+    "effect": "+1 heart power."
+  },
+  "01-097L": {
+    "name": "Kiyo the Demon",
+    "effect": "[Heart power 6 or more] 2 direct damage to the opponent for each heart power."
+  },
+  "01-098R": {
+    "name": "Come Forth, Lightning",
+    "effect": "[Heart power 8 or more] +20 attack in round 7."
+  },
+  "01-099L": {
+    "name": "A Conversation in a World Without Sound",
+    "effect": "[Heart power 8 or more] The opponent gets -2 attack for each of the opponent's heart power."
+  },
+  "01-100R": {
+    "name": "Charge with Everything",
+    "effect": "[Heart power 8 or more] Direct damage to the opponent equal to how much your attack exceeds theirs."
+  },
+  "01-101L": {
+    "name": "I Was Massaging It!!",
+    "effect": "♡+5. During the next round, you are lucky."
+  },
+  "01-102R": {
+    "name": "To That Passage",
+    "effect": "[Heart power 3 or more] Lucky: ♡+2 for each round up to and including this one. Unlucky: 8 direct damage to yourself."
+  },
+  "01-103L": {
+    "name": "A Grief-Stricken Plea",
+    "effect": "[When your ♡ is 50 or less] +25 attack."
+  },
+  "01-104R": {
+    "name": "This Is Enough",
+    "effect": "20 direct damage to yourself. +15 attack in round 6."
+  },
+  "01-105L": {
+    "name": "Sorry to Keep You Waiting",
+    "effect": "[When the attack damage you took last round was 5 or less] ♡+25."
+  },
+  "01-106R": {
+    "name": "Big Relief!",
+    "effect": "[Heart power 6 or more] +18 shield. During the next round, +7 attack."
+  },
+  "01-107R": {
+    "name": "Sports Bag",
+    "effect": "[When you go first] During this round, you take no direct damage of 40 or less."
+  },
+  "01-108R": {
+    "name": "Today Is a Happy Day",
+    "effect": "[Heart power 4 or more] +50% critical rate."
+  },
+  "01-109L": {
+    "name": "The Spell That Frees the Stone Tablet",
+    "effect": "Halve your ♡. +2 heart power."
+  },
+  "01-110R": {
+    "name": "Bite",
+    "effect": "[When you have more heart power than the opponent] During the next round, the opponent gets -7 attack and you get +7 attack."
+  },
+  "01-111L": {
+    "name": "The Rules of Battle",
+    "effect": "[Heart power 5 or more] During the next round, the opponent gets -10 attack."
+  },
+  "01-112R": {
+    "name": "The Next King",
+    "effect": "[When the opponent has a shield] The opponent's shield -15. +10 attack."
+  },
+  "01-113L": {
+    "name": "You Idiiiot!",
+    "effect": "[Heart power 4 or more] Lucky: ♡+20. Unlucky: 10 direct damage to yourself."
+  },
+  "01-114R": {
+    "name": "Waaaaah!",
+    "effect": "[Heart power 4 or more] Lucky: the opponent gets -15 attack. Unlucky: 8 direct damage to yourself."
+  },
+  "01-115L": {
+    "name": "Li-en's First Aid",
+    "effect": "[Heart power 5 or more] During the next round, +1 attack for every 3 attack."
+  },
+  "01-116R": {
+    "name": "The Mamodo Where Little Birds Rest",
+    "effect": "+1 shield for every 3 attack."
+  },
+  "01-117L": {
+    "name": "For This Day…",
+    "effect": "[When the attack damage you took last round was 10 or less] +20% critical rate."
+  },
+  "01-118R": {
+    "name": "I've Been Looking Forward to This!",
+    "effect": "[When you go first] During this round, you take no direct damage of 20 or less."
+  },
+  "01-119L": {
+    "name": "A Real Family",
+    "effect": "[When you go first] During this round, neither side's ♡ can be healed."
+  },
+  "01-120R": {
+    "name": "My Beloved Big Sister",
+    "effect": "[When your ♡ is 100 or less] ♡+2 for each heart power."
+  },
+  "01-121L": {
+    "name": "I Hate You",
+    "effect": "Both sides get -1 heart power."
+  },
+  "01-122R": {
+    "name": "For Djem's Sake",
+    "effect": "[When you go first] During this round, the opponent gets -2 heart power."
+  },
+  "01-123L": {
+    "name": "Dareido",
+    "effect": "10 direct damage to yourself. The opponent gets -1 heart power."
+  },
+  "01-124R": {
+    "name": "Poreido",
+    "effect": "SET: the opponent gets -2 heart power. Fires once three rounds have passed."
+  },
+  "01-125R": {
+    "name": "Dogurak",
+    "effect": "SET: 15 direct damage to the opponent. Fires when you deal 30 or more attack damage to the opponent."
+  },
+  "01-126L": {
+    "name": "Oru Dogurak",
+    "effect": "No effect."
+  },
+  "01-127L": {
+    "name": "A Tool That Grants Wishes",
+    "effect": "[When the opponent's heart power is 10 or more] The opponent gets -3 heart power."
+  },
+  "01-128R": {
+    "name": "Gikor",
+    "effect": "Set the opponent's evasion rate to 0."
+  },
+  "01-129L": {
+    "name": "Grandsen",
+    "effect": "Direct damage to the opponent equal to how much your attack exceeds theirs."
+  },
+  "01-130R": {
+    "name": "Groundbai",
+    "effect": "[When the opponent's shield is 60 or more] 30 direct damage to the opponent."
+  },
+  "01-131L": {
+    "name": "Zeberu",
+    "effect": "[When the opponent's shield is 30 or more] 20 direct damage to the opponent."
+  },
+  "01-132R": {
+    "name": "Zeberusen",
+    "effect": "During this round, the attack damage you take is capped at 100."
+  },
+  "01-133L": {
+    "name": "Kory",
+    "effect": "[When there is a SET] Destroy both sides' SETs. ♡+10."
+  },
+  "01-134R": {
+    "name": "Nana Baba",
+    "effect": "[When your ♡ is 100 or less] Both sides get ♡+25."
+  },
+  "01-135L": {
+    "name": "Hana Takamine",
+    "effect": "[Heart power 3 or more] ♡+7."
+  },
+  "01-136R": {
+    "name": "Seitaro Takamine",
+    "effect": "[Heart power 3 or more] +8 shield."
+  },
+  "01-137R": {
+    "name": "Juron",
+    "effect": "-1 heart power. The opponent gets -10 attack."
+  },
+  "01-138L": {
+    "name": "Raja Jugaro",
+    "effect": "No effect."
+  },
+  "01-139R": {
+    "name": "Volunlun",
+    "effect": "SET: at the start of the next round, the turn order does not swap. Fires when you deal 25 or more attack damage."
+  },
+  "01-140L": {
+    "name": "Suzy Mizuno",
+    "effect": "+1 heart power. The opponent gets +2 heart power."
+  },
+  "01-141L": {
+    "name": "Naomi's Rescue",
+    "effect": "[When your ♡ is 100 or less] +20 shield."
+  },
+  "01-142L": {
+    "name": "Hiroshi Yamanaka",
+    "effect": "[When you go first] +8 attack."
+  },
+  "01-143R": {
+    "name": "Mamoru Iwashima",
+    "effect": "[When you go second] +13 shield."
+  },
+  "01-144R": {
+    "name": "Yellowtail",
+    "effect": "[When you go first] During this round, the opponent's heart power is capped at 15."
+  },
+  "01-145R": {
+    "name": "Tsuyoshi Kanayama",
+    "effect": "10 direct damage to yourself. Destroy the opponent's SET."
+  },
+  "01-146R": {
+    "name": "Gigano Garanzu",
+    "effect": "[When the opponent has a shield] 20 direct damage to the opponent."
+  },
+  "01-147L": {
+    "name": "Fureido",
+    "effect": "[When you go first] 5 direct damage to the opponent. During this round, the opponent cannot heal ♡."
+  },
+  "01-148L": {
+    "name": "Ivy Kinoyama",
+    "effect": "[Heart power 10 or more] +2 heart power."
+  },
+  "01-149L": {
+    "name": "Rushka",
+    "effect": "[When your ♡ is 50 or less] +3 heart power."
+  },
+  "01-150R": {
+    "name": "Volcan's Grave",
+    "effect": "SET: 20 direct damage to the opponent. Fires when the opponent uses a Combat page."
+  },
+  "01-151R": {
+    "name": "Crybaby Mika",
+    "effect": "SET: 20 direct damage to the opponent. Fires when the opponent uses a Gravity page."
+  },
+  "01-152R": {
+    "name": "Sproutling",
+    "effect": "SET: 20 direct damage to the opponent. Fires when the opponent uses an Illusion page."
+  },
+  "01-153R": {
+    "name": "Megumi's Packed Lunch",
+    "effect": "SET: 20 direct damage to the opponent. Fires when the opponent uses a Thunder page."
+  },
+  "01-154L": {
+    "name": "Frozen Food",
+    "effect": "[When you go first] During this round, the opponent's effects cannot reduce your heart power. During the next round, +1 attack for each heart power."
+  },
+  "01-155L": {
+    "name": "Little Pear",
+    "effect": "+1 attack for every 2 Golden Memories built into your deck."
+  },
+  "01-156R": {
+    "name": "Tina",
+    "effect": "SET: 20 direct damage to the opponent. Fires when the opponent uses a Protection page."
+  },
+  "01-157L": {
+    "name": "I'm Alone Too",
+    "effect": "-1 heart power. During the next round, +12 attack."
+  },
+  "01-158R": {
+    "name": "My Turn",
+    "effect": "10 direct damage to yourself. +1 heart power."
+  },
+  "01-159R": {
+    "name": "Just Run!!!",
+    "effect": "[Heart power 10 or more] +14 attack."
+  },
+  "01-160L": {
+    "name": "The Visitor in Black",
+    "effect": "-1 heart power."
+  },
+  "01-161R": {
+    "name": "Let's Get Fired Up",
+    "effect": "SET: the opponent gets -1 heart power. Fires when you deal 25 or more attack damage."
+  },
+  "01-162R": {
+    "name": "Saisu",
+    "effect": "SET: during the next round, +20 attack. Fires when the opponent's effects reduce your attack."
+  },
+  "01-163L": {
+    "name": "Lunch",
+    "effect": "[When the opponent's attack is 50 or more] 20 direct damage to the opponent."
+  },
+  "01-164R": {
+    "name": "Seoshi",
+    "effect": "[When you go first] +6 attack. During this round, the opponent's effects cannot reduce your attack."
+  },
+  "01-165R": {
+    "name": "Aiming to Be a Kind King",
+    "effect": "[Heart power 8 or more] +1 attack for each Golden Memory built into your deck."
+  },
+  "01-166L": {
+    "name": "The Wish to Make a King",
+    "effect": "[Heart power 8 or more] +1 shield for each Golden Memory built into your deck."
+  },
+  "01-167L": {
+    "name": "Kiyo in Hospital",
+    "effect": "[When you have less ♡ than the opponent] ♡+10."
+  },
+  "01-168R": {
+    "name": "Zatch's Pursuit",
+    "effect": "[When you have less ♡ than the opponent] During the next round, +10 attack."
+  },
+  "01-169L": {
+    "name": "That Feels Good",
+    "effect": "+3 attack for each heart power. Set your heart power to 0."
+  },
+  "01-170R": {
+    "name": "Dino Rignon",
+    "effect": "+2 attack for each point of difference between the two heart power totals."
+  },
+  "01-171R": {
+    "name": "Tearful Power Spell",
+    "effect": "[Heart power 8 or more] During the next round, +10 attack. ♡+20."
+  },
+  "01-172L": {
+    "name": "A Promise with Kolulu",
+    "effect": "[Heart power 8 or more] During the next round, +1 attack for each Golden Memory built into your deck."
+  },
+  "01-173R": {
+    "name": "Volcan 300",
+    "effect": "SET: at the start of the next round, the turn order does not swap. Fires when you deal more attack damage than the opponent."
+  },
+  "01-174L": {
+    "name": "Naomi",
+    "effect": "[When the opponent has a SET] Destroy the opponent's SET. 10 direct damage to the opponent."
+  },
+  "01-175L": {
+    "name": "Traveller of Freedom",
+    "effect": "[Heart power 3 or more] Both sides get +2 heart power."
+  },
+  "01-176R": {
+    "name": "Let's Become King",
+    "effect": "[When you have less heart power than the opponent] +15 attack."
+  },
+  "01-177L": {
+    "name": "We'll Take It Back Ourselves",
+    "effect": "[When your attack is lower than its starting value] +15 attack."
+  },
+  "01-178R": {
+    "name": "Shielding with My Own Body",
+    "effect": "-2 heart power. +30 shield. Set the opponent's critical rate to 0."
+  },
+  "01-179L": {
+    "name": "I Have No Idea What You're Saying!",
+    "effect": "During the next round, both sides get +10 attack."
+  },
+  "01-180R": {
+    "name": "Ka Ka Ka Ka Ka Ka Ka Ka Ka Ka Ka Ka Ka",
+    "effect": "SET: during the next round, +15 attack. Fires when you take 40 or more attack damage."
+  }
+}

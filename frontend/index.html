@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- 名稱是專有名詞，三語相同，所以不經文本目錄；app.title 退成字標的文字替代 -->
+  <title>Gash Golden Memories Revive</title>
+  <link rel="icon" href="/badge.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header id="topbar">
+    <button type="button" class="brand" id="brand" data-t-title="nav.home"
+            data-t-aria="app.title">
+      <span class="wordmark small"><img class="wm-badge" src="/badge.svg" alt="" /><span class="wm-text"><span class="wm-gash">GASH</span><span class="wm-sub">GOLDEN MEMORIES</span><span class="wm-sub">REVIVE</span></span></span>
+    </button>
+    <!-- 對戰進行中點標題會丟掉整局，所以先問一次；不用 confirm()，全專案沒有原生彈窗 -->
+    <span class="brand-confirm hidden" id="brand-confirm">
+      <span data-t="battle.leaveConfirm"></span>
+      <button type="button" class="danger" id="brand-yes" data-t="common.leave"></button>
+      <button type="button" class="ghost" id="brand-no" data-t="common.cancel"></button>
+    </span>
+    <span class="topright">
+      <!-- 規則入口。跟語言切換同一組而不是貼在字標旁：頂列是 space-between，
+           貼在字標旁會被擠到正中央（.brand-confirm 的註解已經記過這個坑）。
+           尺寸沿用 .langpick .lang——頂列是固定高度區域，長高會讓寬螢幕重新開始滾動。 -->
+      <button type="button" class="topbtn" id="rules-top" data-t="start.rules"></button>
+      <!-- 語言切換。放頂列是因為頂列在四個畫面都在，一個入口就到得了每一個。
+           按鈕由 /api/meta 的 languages 生出來：新增一種語言只要多一份文本目錄。 -->
+      <span class="langpick" id="langpick" role="group" data-t-aria="nav.language"></span>
+      <span id="version" class="version"></span>
+    </span>
+  </header>
+
+  <!-- 開始畫面 -->
+  <section id="start" class="screen">
+    <h1 class="wordmark large" role="img" data-t-aria="start.title"><img class="wm-badge" src="/badge.svg" alt="" /><span class="wm-text"><span class="wm-gash">GASH</span><span class="wm-sub">GOLDEN MEMORIES</span><span class="wm-sub">REVIVE</span></span></h1>
+    <p class="sub" data-t="start.lead"></p>
+    <div class="deckpick">
+      <!-- 頭像在下拉旁邊：選牌組其實是在選角色（角色決定 HP 與兩個能力），
+           而名字要讀，臉不用。內容由 syncDeckFaces() 維護。 -->
+      <label><span data-t="start.yourDeck"></span>
+        <span class="deckface">
+          <span class="avatars" id="your-faces"></span>
+          <select id="your-deck"></select>
+        </span>
+      </label>
+      <label><span data-t="start.aiDeck"></span>
+        <span class="deckface">
+          <span class="avatars" id="ai-faces"></span>
+          <select id="ai-deck"></select>
+        </span>
+      </label>
+    </div>
+    <!-- 選中那副牌組的合法性。單行、過長以 … 截斷（完整理由放 title），高度才不會隨理由長短跳動。 -->
+    <p class="hint deck-note" id="deck-note"></p>
+    <div class="startbtns">
+      <button id="start-btn" class="primary" data-t="start.begin"></button>
+      <!-- 這顆的字隨選中的牌組換（自訂／預設），所以初值就寫成預設牌組那一句，
+           免得載入時先閃一下第三種說法；之後由 syncEditBtn 維護 -->
+      <button id="edit-btn" class="ghost" data-t="start.editAsBase"></button>
+      <button id="new-deck-btn" class="ghost" data-t="start.newDeck"></button>
+      <button id="decks-btn" class="ghost" data-t="start.decks"></button>
+      <button id="rules-btn" class="ghost" data-t="start.rules"></button>
+      <!-- 教學與規則並排：兩者都是「我還不會，先學一下」的入口，而牌組那幾顆
+           都是「我已經會了，來調整」。 -->
+      <button id="tutorial-btn" class="ghost" data-t="start.tutorial"></button>
+    </div>
+    <p class="hint" id="start-hint"></p>
+    <!-- 出處與免責。原本只有標題裡那兩個字（「復刻」）在說這件事，標題換成字標之後
+         那兩個字沒了，所以改在這裡完整說一次。放在主要操作之後：第一次進站看得到,
+         但不擋著選牌組與開始對戰。 -->
+    <footer class="disclaimer">
+      <p data-t="start.disclaimerFan"></p>
+      <p data-t="start.disclaimerRights"></p>
+    </footer>
+  </section>
+
+  <!-- 牌組管理：第四個 .screen。跨牌組的動作（刪除、複製、改名、匯出入）集中在這裡，
+       編輯器回歸只編一副。做成整頁而非彈窗的理由見 design 決策 1。 -->
+  <section id="decks" class="screen hidden">
+    <h1 data-t="decks.title"></h1>
+    <p class="sub" data-t="decks.lead"></p>
+    <div id="deck-list" class="deck-list"></div>
+    <div class="startbtns">
+      <button id="dk-new" class="primary" data-t="decks.new"></button>
+      <button id="dk-io" class="ghost" data-t="decks.io"></button>
+      <button id="dk-back" class="ghost" data-t="decks.back"></button>
+    </div>
+    <p class="hint" id="dk-msg"></p>
+  </section>
+
+  <!-- 牌組編輯器 -->
+  <section id="builder" class="screen hidden">
+    <div class="buildhead">
+      <input id="bd-name" class="bd-name" maxlength="24" data-t-ph="builder.namePlaceholder" />
+      <label><span data-t="builder.character"></span>
+        <select id="bd-char"></select>
+      </label>
+      <span class="bd-hp" id="bd-hp"></span>
+      <span class="bd-actions">
+        <button id="bd-save" class="primary" data-t="builder.save"></button>
+        <!-- 複製／匯出入／刪除都是跨牌組的動作，已搬到牌組管理畫面；編輯器只編一副 -->
+        <button id="bd-back" class="ghost" data-t="builder.back"></button>
+      </span>
+    </div>
+    <!-- 能力挑選：每個選項直接把效果文寫出來。用 <select> 時效果只在 option 的 title 裡，
+         等於盲選——而每側至多三個能力，攤開來放得下。 -->
+    <div class="bd-skills" id="bd-skills"></div>
+    <p class="bd-msg" id="bd-msg"></p>
+    <div class="bd-slots" id="bd-slots"></div>
+  </section>
+
+  <!-- 選卡面板 -->
+  <div id="picker" class="overlay hidden">
+    <div class="picker-box">
+      <div class="picker-head">
+        <span id="picker-title"></span>
+        <input id="picker-q" data-t-ph="picker.search" />
+        <label class="picker-only"><input type="checkbox" id="picker-legal" checked /> <span data-t="picker.onlyLegal"></span></label>
+        <button class="detail-close" id="picker-close">✕</button>
+      </div>
+      <p class="picker-why" id="picker-why"></p>
+      <div class="picker-list" id="picker-list"></div>
+    </div>
+  </div>
+
+  <!-- 匯出／匯入 -->
+  <div id="deckio" class="overlay hidden">
+    <div class="result-box io-box">
+      <h2 data-t="deckio.title"></h2>
+      <p class="sub" data-t="deckio.lead"></p>
+      <textarea id="io-text" rows="8" spellcheck="false"></textarea>
+      <p class="hint" id="io-msg"></p>
+      <button id="io-import" class="primary" data-t="deckio.import"></button>
+      <button id="io-close" class="ghost" data-t="deckio.close"></button>
+    </div>
+  </div>
+
+  <!-- 對戰畫面 -->
+  <section id="battle" class="screen hidden">
+    <div class="side opponent">
+      <div class="playerbar" id="opp-bar"></div>
+    </div>
+
+    <div class="field">
+      <div class="fieldaux">
+        <div class="roundinfo" id="roundinfo"></div>
+        <button id="skip-btn" class="skip invisible" data-t="battle.skip"></button>
+      </div>
+      <!-- 合計攻擊力疊在各自見開き兩卡交界的頂端（原作的位置，見教學2／教學3）。
+           絕對定位：它的大小不影響 .pages 的高度，固定版面因此不被動到。 -->
+      <div class="pages">
+        <div class="page-slot" id="opp-page"></div>
+        <div class="page-slot" id="you-page"></div>
+        <div class="atk-total opp" id="atk-opp"></div>
+        <div class="atk-total you" id="atk-you"></div>
+        <div class="toast" id="toast"></div>
+      </div>
+    </div>
+
+    <div class="side you">
+      <div class="playerbar" id="you-bar"></div>
+    </div>
+
+    <div class="sidebar">
+      <div class="hand" id="hand"></div>
+      <div class="log" id="log"></div>
+    </div>
+
+    <!-- 教學對局的教練。固定定位的浮層，不佔版面的格子——對戰畫面各區域是固定
+         高度的（battle-ui〈畫面佈局穩定〉），講解再長也不能把它們撐開。
+         落點（下／上／中）由 tutPlace() 依它正在指的東西挑，免得蓋住自己的指涉。 -->
+    <div id="coach" class="coach hidden" data-zone="bottom" role="status">
+      <p id="coach-text"></p>
+      <div class="coach-btns">
+        <button type="button" id="coach-next" class="primary"></button>
+        <button type="button" id="coach-end" class="ghost"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 卡片詳情（右鍵開啟） -->
+  <div id="card-detail" class="overlay hidden">
+    <div class="detail-box">
+      <div class="detail-img" id="detail-img"></div>
+      <div class="detail-info">
+        <div class="detail-name" id="detail-name"></div>
+        <div class="detail-meta" id="detail-meta"></div>
+        <!-- 從 SET 格點進來時說明它是什麼時候登錄的 -->
+        <div class="detail-note hidden" id="detail-note"></div>
+        <div class="detail-eff" id="detail-eff"></div>
+        <div class="detail-ja" id="detail-ja"></div>
+      </div>
+      <button class="detail-close" id="detail-close">✕</button>
+    </div>
+  </div>
+
+  <!-- 規則說明。第四個 .overlay（picker、deckio、card-detail 之後）；蓋在當前畫面上，
+       對戰進行中也能開——開關都不碰對局，關掉就回到原樣。
+       內容來自 i18n/rules.<lang>.json，首次開啟才抓（見 design 的「規則文延後載入」）。 -->
+  <div id="rules" class="overlay hidden">
+    <div class="rules-box">
+      <div class="rules-head">
+        <h2 id="rules-title"></h2>
+        <button class="rules-close" id="rules-close">✕</button>
+      </div>
+      <div class="rules-main">
+        <nav class="rules-toc" id="rules-toc" aria-label=""></nav>
+        <div class="rules-body" id="rules-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 結果 -->
+  <div id="result" class="overlay hidden">
+    <div class="result-box">
+      <h2 id="result-title"></h2>
+      <p id="result-sub"></p>
+      <button id="again-btn" class="primary" data-t="result.again"></button>
+      <!-- 教學結束時改用這兩顆（文字來自 i18n/tutorial/，故不用 data-t） -->
+      <button type="button" id="tut-again" class="primary hidden"></button>
+      <button type="button" id="tut-home" class="ghost hidden"></button>
+    </div>
+  </div>
+
+  <!-- 前三支都不碰 DOM 事件、node 也載得動，所以測得到（見 tests/test_i18n.py、
+       test_stat_icons.py、test_deck_import.py）。app.js 綁事件，必須最後載 -->
+  <script src="/i18n.js"></script>
+  <script src="/icons.js"></script>
+  <script src="/deck-import.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

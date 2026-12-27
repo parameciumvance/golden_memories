@@ -1,0 +1,474 @@
+[
+  {
+    "id": "gash",
+    "avatar": {"card": "01-002R", "rect": [0.8166, 0.0208, 0.1568, 0.1084]},
+    "partner_avatar": {"card": "01-001L", "rect": [0.0266, 0.0208, 0.1568, 0.1084]},
+    "name_ja": "ガッシュ",
+    "partner_ja": "高嶺清麿",
+    "base_hp": 150,
+    "skills": [
+      {
+        "name_ja": "電撃少年",
+        "side": "mamodo",
+        "text_ja": "バトル開始時、手札・山札の雷見開きの⚡+2",
+        "effects": [
+          {
+            "timing": "battleStart",
+            "do": [
+              {
+                "type": "pageAtk",
+                "scope": "both",
+                "attribute": "雷",
+                "value": 2,
+                "of": "self"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name_ja": "熱きなにか",
+        "side": "mamodo",
+        "text_ja": "バトル開始時、手札の雷見開きの⚡+5",
+        "effects": [
+          {
+            "timing": "battleStart",
+            "do": [
+              {
+                "type": "pageAtk",
+                "scope": "hand",
+                "attribute": "雷",
+                "value": 5,
+                "of": "self"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name_ja": "嬉しい力",
+        "side": "mamodo",
+        "text_ja": "肉体強化Lv Lv0〜5:ラウンド7開始時 肉体強化Lv1につき🛡+2",
+        "effects": [
+          {
+            "timing": "roundStart",
+            "cond": {
+              "stat": "round",
+              "op": "==",
+              "value": 7
+            },
+            "do": [
+              {
+                "type": "perN",
+                "stat": "bodyLevel",
+                "n": 1,
+                "each": {
+                  "type": "shield",
+                  "value": 2,
+                  "of": "self"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name_ja": "頼もしき相棒",
+        "side": "partner",
+        "text_ja": "ラウンド7の雷見開きの⚡+10",
+        "effects": [
+          {
+            "timing": "onReveal",
+            "cond": {
+              "all": [
+                {
+                  "stat": "round",
+                  "op": "==",
+                  "value": 7
+                },
+                {
+                  "stat": "pageAttribute",
+                  "has": "雷"
+                }
+              ]
+            },
+            "do": [
+              {
+                "type": "atk",
+                "op": "add",
+                "value": 10,
+                "of": "self"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name_ja": "活路を開く思い",
+        "side": "partner",
+        "text_ja": "バトル開始時、肉体強化Lv+1",
+        "effects": [
+          {
+            "timing": "battleStart",
+            "do": [
+              {
+                "type": "bodyLevel",
+                "op": "add",
+                "value": 1,
+                "of": "self"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name_ja": "戦いを終わらす鍵",
+        "side": "partner",
+        "text_ja": "ラウンド9の雷見開きの⚡+15",
+        "effects": [
+          {
+            "timing": "onReveal",
+            "cond": {
+              "all": [
+                {
+                  "stat": "round",
+                  "op": "==",
+                  "value": 9
+                },
+                {
+                  "stat": "pageAttribute",
+                  "has": "雷"
+                }
+              ]
+            },
+            "do": [
+              {
+                "type": "atk",
+                "op": "add",
+                "value": 15,
+                "of": "self"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "notes": "能力依 docs/skills-ja.md 的截圖逐字轉錄。"
+  },
+  {
+    "id": "brago",
+    "avatar": {"card": "01-020R", "rect": [0.8166, 0.0208, 0.1568, 0.1084]},
+    "partner_avatar": {"card": "01-019L", "rect": [0.0266, 0.0208, 0.1568, 0.1084]},
+    "name_ja": "ブラゴ",
+    "partner_ja": "シェリー",
+    "base_hp": 150,
+    "skills": [
+      {
+        "name_ja": "異なる強さ",
+        "side": "mamodo",
+        "text_ja": "バトル開始時、相手の手札・山札の⚡-1",
+        "effects": [
+          {
+            "timing": "battleStart",
+            "do": [
+              {
+                "type": "pageAtk",
+                "scope": "both",
+                "attribute": null,
+                "value": -1,
+                "of": "opponent"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name_ja": "戦いの挟持",
+        "side": "mamodo",
+        "text_ja": "ラウンド8の⚡+10",
+        "effects": [
+          {
+            "timing": "onReveal",
+            "cond": {
+              "stat": "round",
+              "op": "==",
+              "value": 8
+            },
+            "do": [
+              {
+                "type": "atk",
+                "op": "add",
+                "value": 10,
+                "of": "self"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name_ja": "磨いた力",
+        "side": "partner",
+        "text_ja": "ラウンド8の相手の⚡-10",
+        "effects": [
+          {
+            "timing": "onReveal",
+            "cond": {
+              "stat": "round",
+              "op": "==",
+              "value": 8
+            },
+            "do": [
+              {
+                "type": "atk",
+                "op": "add",
+                "value": -10,
+                "of": "opponent"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name_ja": "もう惑わされない…",
+        "side": "partner",
+        "text_ja": "ラウンド9の重力見開きの⚡+15",
+        "effects": [
+          {
+            "timing": "onReveal",
+            "cond": {
+              "all": [
+                {
+                  "stat": "round",
+                  "op": "==",
+                  "value": 9
+                },
+                {
+                  "stat": "pageAttribute",
+                  "has": "重力"
+                }
+              ]
+            },
+            "do": [
+              {
+                "type": "atk",
+                "op": "add",
+                "value": 15,
+                "of": "self"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "notes": "能力依 docs/skills-ja.md 的截圖逐字轉錄。"
+  },
+  {
+    "id": "wonrei",
+    "avatar": {"card": "01-038R", "rect": [0.8166, 0.0208, 0.1568, 0.1084]},
+    "partner_avatar": {"card": "01-037L", "rect": [0.0266, 0.0208, 0.1568, 0.1084]},
+    "name_ja": "ウォンレイ",
+    "partner_ja": "リィエン",
+    "base_hp": 150,
+    "skills": [
+      {
+        "name_ja": "守る王の姿",
+        "side": "mamodo",
+        "text_ja": "バトル開始時、手札・山札の信愛見開きの⚡+3",
+        "effects": [
+          {
+            "timing": "battleStart",
+            "do": [
+              {
+                "type": "pageAtk",
+                "scope": "both",
+                "attribute": "信愛",
+                "value": 3,
+                "of": "self"
+              }
+            ]
+          }
+        ],
+        "notes": "現行卡池沒有信愛屬性的卡，實際上不會命中任何見開き。"
+      },
+      {
+        "name_ja": "心に刻む",
+        "side": "partner",
+        "text_ja": "ラウンド6の相手の⚡-10",
+        "effects": [
+          {
+            "timing": "onReveal",
+            "cond": {
+              "stat": "round",
+              "op": "==",
+              "value": 6
+            },
+            "do": [
+              {
+                "type": "atk",
+                "op": "add",
+                "value": -10,
+                "of": "opponent"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "notes": "能力依 docs/skills-ja.md 的截圖逐字轉錄。"
+  },
+  {
+    "id": "tio",
+    "avatar": {"card": "01-074R", "rect": [0.8166, 0.0208, 0.1568, 0.1084]},
+    "partner_avatar": {"card": "01-073L", "rect": [0.0266, 0.0208, 0.1568, 0.1084]},
+    "name_ja": "ティオ",
+    "partner_ja": "ココ",
+    "base_hp": 100,
+    "skills": [
+      {
+        "name_ja": "今度は私達の番！！",
+        "side": "mamodo",
+        "text_ja": "ラウンド開始時🛡+3",
+        "effects": [
+          {
+            "timing": "roundStart",
+            "do": [
+              {
+                "type": "shield",
+                "value": 3,
+                "of": "self"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name_ja": "力強い仲間",
+        "side": "partner",
+        "text_ja": "ラウンド8の🛡+15",
+        "effects": [
+          {
+            "timing": "roundStart",
+            "cond": {
+              "stat": "round",
+              "op": "==",
+              "value": 8
+            },
+            "do": [
+              {
+                "type": "shield",
+                "value": 15,
+                "of": "self"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "notes": "能力依 docs/skills-ja.md 的截圖逐字轉錄。"
+  },
+  {
+    "id": "kyanchome",
+    "avatar": {"card": "01-056R", "rect": [0.8166, 0.0208, 0.1568, 0.1084]},
+    "partner_avatar": {"card": "01-055L", "rect": [0.0266, 0.0208, 0.1568, 0.1084]},
+    "name_ja": "キャンチョメ",
+    "partner_ja": "フォルゴレ",
+    "base_hp": 100,
+    "skills": [
+      {
+        "name_ja": "戦う覚悟",
+        "side": "mamodo",
+        "text_ja": "会心が発生した次のラウンド中⚡+4",
+        "effects": [
+          {
+            "timing": "onReveal",
+            "cond": {
+              "stat": "prevCritLanded",
+              "op": ">=",
+              "value": 1,
+              "of": "self"
+            },
+            "do": [
+              {
+                "type": "atk",
+                "op": "add",
+                "value": 4,
+                "of": "self"
+              }
+            ]
+          }
+        ],
+        "notes": "「会心が発生した」讀作『自己的攻擊会心了』（不是雙方任一方），因為後半的⚡+4 是給自己的。時點取 onReveal：roundStart 時 current_atk 還沒設定，加了會被開牌覆寫。会心本身的觸發率與倍率是本專案自訂的，見 data/house-rules.json 與 design 決策 13。"
+      },
+      {
+        "name_ja": "自信と勇気",
+        "side": "mamodo",
+        "text_ja": "ファイナルラウンドの⚡+20",
+        "effects": [
+          {
+            "timing": "onReveal",
+            "cond": {
+              "stat": "round",
+              "op": "==",
+              "value": "final"
+            },
+            "do": [
+              {
+                "type": "atk",
+                "op": "add",
+                "value": 20,
+                "of": "self"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name_ja": "グルービー！！！",
+        "side": "partner",
+        "text_ja": "ラウンド6中、⚡-10、相手の⚡-15",
+        "effects": [
+          {
+            "timing": "onReveal",
+            "cond": {
+              "stat": "round",
+              "op": "==",
+              "value": 6
+            },
+            "do": [
+              {
+                "type": "atk",
+                "op": "add",
+                "value": -10,
+                "of": "self"
+              },
+              {
+                "type": "atk",
+                "op": "add",
+                "value": -15,
+                "of": "opponent"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name_ja": "冷静な判断力",
+        "side": "partner",
+        "text_ja": "毎ラウンド開始時♥+2",
+        "effects": [
+          {
+            "timing": "roundStart",
+            "do": [
+              {
+                "type": "heal",
+                "value": 2,
+                "of": "self"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "notes": "能力依 docs/skills-ja.md 的截圖逐字轉錄。"
+  }
+]
