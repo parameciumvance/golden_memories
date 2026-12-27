@@ -36,8 +36,10 @@ pytestmark = [
 ]
 
 # 一組（候選或場上）的 burst 與它那兩張卡的關係。
-# 遮罩高 = 卡圖高 × 15.5%，卡圖高 = (卡寬 − 4) × 1.44595；卡片上邊框 2px。
+# 遮罩高 = 卡圖高 × 15.5%，卡圖高 = 卡圖寬 × 1.44595，卡圖寬 = 卡寬 − 左右兩道卡框。
 # 這與 style.css 的算式是同一條——測試重算一次，而不是抄一個常數。
+# 卡框粗細向元素問（--cbw 改了這裡就跟著改），不要寫死：原本寫死 2px／4px，
+# 卡框由 2px 改成 3px 後算出來的位置差 0.78px，剛好躲在下面 ±1px 的容差裡沒被抓到。
 GEOM = """
 (burst, cardsRoot) => {
   if (!burst || !cardsRoot) return null;
@@ -47,7 +49,8 @@ GEOM = """
   const l = cards[0].getBoundingClientRect();
   const r = cards[1].getBoundingClientRect();
   const seamX = (l.right + r.left) / 2;
-  const maskMidY = l.top + 2 + (l.width - 4) * 1.44595 * 0.155 / 2;
+  const bw = parseFloat(getComputedStyle(cards[0]).borderTopWidth);
+  const maskMidY = l.top + bw + (l.width - 2 * bw) * 1.44595 * 0.155 / 2;
   const shape = burst.querySelector(".atk-burst");
   if (!shape) return null;
   return {

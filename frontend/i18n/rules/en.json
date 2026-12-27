@@ -71,7 +71,8 @@
               "Artwork",
               "Card name",
               "Effect text",
-              "Card number and rarity"
+              "Card number and rarity",
+              "Attribute"
             ],
             "caption": "A single card's attack is not printed on the field — what you see there is the page's total. For the individual numbers, right-click a card."
           }
@@ -84,6 +85,30 @@
         },
         {
           "p": "Numbers in effect text are coloured: green for an increase, red for a decrease. Other numbers — thresholds, counts — stay white."
+        }
+      ]
+    },
+    {
+      "id": "attribute",
+      "title": "Attributes",
+      "blocks": [
+        {
+          "p": "A card may carry an attribute — Thunder, Gravity, Protection, Illusion, Combat and so on — or none at all. It is printed in the middle of the bottom row of the card face; on a card without one, that slot is simply empty."
+        },
+        {
+          "p": "An attribute changes no attack value and deals no damage by itself. It is something other effects test for."
+        },
+        {
+          "p": "A page's attributes are those of its two cards combined: if either card carries an attribute, the page counts as carrying it."
+        },
+        {
+          "p": "Some card effects only fire when the page you opened this round carries a given attribute; some look at your opponent's page instead. The condition is written in that card's effect text."
+        },
+        {
+          "p": "Some character abilities only boost pages of one attribute, and leave every other page alone."
+        },
+        {
+          "p": "So it is worth a glance at the card faces when you pick: which of your three pages adds up to the attribute you want."
         }
       ]
     },

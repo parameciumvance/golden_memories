@@ -31,7 +31,7 @@ LANGS = ("zh-TW", "ja", "en")
 DOCS = {lang: json.loads((RULES_DIR / f"{lang}.json").read_text("utf-8")) for lang in LANGS}
 
 # spec〈規則說明涵蓋玩一場所需的規則〉所列的面向，各對應一個章節。
-REQUIRED_SECTIONS = ("goal", "page", "deck", "icons", "turn", "order",
+REQUIRED_SECTIONS = ("goal", "page", "deck", "icons", "attribute", "turn", "order",
                      "damage", "heart", "set", "combo", "golden", "locked", "house")
 
 # 圖的種類。前兩種由 cardEl() 當場畫真卡，第三種是截圖（tools/make_rules_figures.py）。
