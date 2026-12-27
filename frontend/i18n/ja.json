@@ -225,7 +225,13 @@
     "room_close_started": "バトルが始まっているため、ルームは閉じられません（降参はできます）",
     "room_close_table": "テーブルのルームはテーブルから退席してください",
     "opponent_present": "相手はまだいます",
-    "bad_choice": "この選択は認識できません：{action}"
+    "bad_choice": "この選択は認識できません：{action}",
+    "table_taken": "このテーブルは {host} さんが先に着席しました",
+    "table_busy": "テーブル {table} は使用中です",
+    "table_gone": "このテーブルの状態が変わりました。一覧を見直してください",
+    "table_not_found": "テーブル {table} はありません",
+    "table_not_waiting": "テーブル {table} は待機中ではありません",
+    "table_not_choosing": "テーブル {table} は選択中ではありません"
   },
   "slot": {
     "L": "左",

@@ -14,7 +14,7 @@ import pytest
 
 from fastapi.testclient import TestClient
 
-from golden.api import rooms
+from golden.api import rooms, tables
 from golden.api.app import _matches, app
 from golden.engine.deck import load_deck
 
@@ -24,8 +24,10 @@ client = TestClient(app)
 @pytest.fixture(autouse=True)
 def _clean_rooms():
     """每條測試從空的房間表開始。房間不持久化，清空沒有副作用。"""
+    tables.reset()
     rooms.clear()
     yield
+    tables.reset()
     rooms.clear()
 
 
@@ -855,3 +857,229 @@ def test_the_online_count_says_nothing_about_rooms():
         assert code not in json.dumps(body)
     finally:
         cm.__exit__(None, None, None)
+
+
+# ---------- 4. 牌桌 ----------
+
+def _sit(number, expect=tables.EMPTY, deck="gash", nickname=None):
+    return client.post(f"/api/tables/{number}/sit",
+                       json={"deck": deck, "nickname": nickname, "expect": expect})
+
+
+def _table_pair(number=1, nick0="阿賢", nick1="小美"):
+    """開桌 + 入座，回傳 (房號, token0, token1)。"""
+    a = _sit(number, tables.EMPTY, "gash", nick0).json()
+    b = _sit(number, tables.WAITING, "tio", nick1).json()
+    return a["code"], a["token"], b["token"]
+
+
+def test_there_are_five_tables_and_they_start_empty():
+    body = client.get("/api/tables").json()["tables"]
+    assert [t["table"] for t in body] == [1, 2, 3, 4, 5]
+    assert all(t["status"] == tables.EMPTY for t in body)
+
+
+def test_the_table_list_shows_each_state_without_leaking_a_way_in():
+    """spec〈固定牌桌與列表〉：回應 SHALL NOT 含 token 或房號。
+
+    房號一旦出現在一個不需要 token 的端點上，排隊就形同虛設——誰都能拿它直接 join。
+    """
+    a = _sit(2, tables.EMPTY, "gash", "小明").json()
+    code3, t0, t1 = _table_pair(3, "阿華", "小美")
+
+    body = client.get("/api/tables").json()
+    rows = {t["table"]: t for t in body["tables"]}
+    assert rows[1]["status"] == tables.EMPTY
+    assert rows[2]["status"] == tables.WAITING
+    assert rows[2]["nicknames"][0] == "小明"
+    assert rows[2]["waiting_seconds"] >= 0
+    assert rows[3]["status"] == tables.PLAYING
+    assert rows[3]["nicknames"] == ["阿華", "小美"]
+
+    flat = json.dumps(body, ensure_ascii=False)
+    for secret in (a["code"], a["token"], code3, t0, t1):
+        assert secret not in flat, "牌桌列表洩漏了房號或 token"
+
+
+def test_sitting_at_an_empty_table_opens_it():
+    r = _sit(4, tables.EMPTY, "gash", "阿賢")
+    assert r.status_code == 200, r.text
+    assert r.json()["seat"] == 0
+    assert r.json()["snapshot"] is None, "還沒有對手就還沒開局"
+    assert tables.status(tables.get(4)) == tables.WAITING
+
+
+def test_sitting_at_a_waiting_table_starts_the_match():
+    code, t0, t1 = _table_pair(2)
+    room = rooms.peek(code)
+    assert room.status == rooms.PLAYING
+    assert room.seat_of(t0) == 0 and room.seat_of(t1) == 1
+    assert tables.status(tables.get(2)) == tables.PLAYING
+
+
+def test_the_second_person_to_think_a_table_is_empty_does_not_sit():
+    """spec〈入座〉：先到者開桌，後到者收到 table_taken 並附先到者的暱稱。"""
+    _sit(5, tables.EMPTY, "gash", "先到的人")
+    r = _sit(5, tables.EMPTY, "tio", "後到的人")
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "table_taken"
+    assert r.json()["detail"]["values"]["host"] == "先到的人"
+
+    row = [t for t in client.get("/api/tables").json()["tables"] if t["table"] == 5][0]
+    assert row["status"] == tables.WAITING
+    assert row["nicknames"][0] == "先到的人", "後到者 SHALL NOT 入座"
+
+
+def test_a_table_already_playing_refuses_a_newcomer():
+    _table_pair(1)
+    r = _sit(1, tables.WAITING, "gash", "第三個人")
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "table_busy"
+
+
+def test_an_illegal_deck_leaves_the_table_alone():
+    bad = {"character": "gash", "skills": [], "pages": [["01-001L", "01-002R"]]}
+    r = client.post("/api/tables/1/sit",
+                    json={"deck_spec": bad, "expect": tables.EMPTY})
+    assert r.status_code == 400
+    assert tables.status(tables.get(1)) == tables.EMPTY
+
+
+def test_the_table_room_cannot_be_joined_by_its_code():
+    """spec〈加入房間與開局〉：牌桌的房間 MUST NOT 以房號加入。"""
+    a = _sit(1, tables.EMPTY, "gash", "阿賢").json()
+    r = client.post(f"/api/room/{a['code']}/join", json={"deck": "tio"})
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "room_table_only"
+    assert tables.status(tables.get(1)) == tables.WAITING
+
+
+def test_a_table_room_cannot_be_closed_like_a_friend_room():
+    """任務 3.6 欠的那一條：牌桌的房間要走牌桌的離開規則。"""
+    a = _sit(1, tables.EMPTY, "gash", "阿賢").json()
+    r = client.post(f"/api/room/{a['code']}/close", headers={"X-Room-Token": a["token"]})
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "room_close_table"
+    assert tables.status(tables.get(1)) == tables.WAITING
+
+
+def test_the_host_can_leave_a_waiting_table():
+    a = _sit(3, tables.EMPTY, "gash", "阿賢").json()
+    r = client.post("/api/tables/3/leave", headers={"X-Room-Token": a["token"]})
+    assert r.status_code == 200
+    assert tables.status(tables.get(3)) == tables.EMPTY
+    assert rooms.peek(a["code"]) is None, "原房間 SHALL NOT 再接受加入"
+
+
+def test_a_short_disconnection_keeps_the_table_waiting():
+    a = _sit(3, tables.EMPTY, "gash", "阿賢").json()
+    room = rooms.peek(a["code"])
+    _go_quiet(room, 0, tables.GRACE_SECONDS - 10)
+    assert tables.status(tables.get(3)) == tables.WAITING
+
+
+def test_a_long_disconnection_empties_the_table():
+    a = _sit(3, tables.EMPTY, "gash", "阿賢").json()
+    room = rooms.peek(a["code"])
+    _go_quiet(room, 0, tables.GRACE_SECONDS + 1)
+    assert tables.status(tables.get(3)) == tables.EMPTY
+
+
+def test_a_finished_table_moves_to_choosing():
+    code, t0, t1 = _table_pair(2)
+    client.post(f"/api/room/{code}/forfeit", headers={"X-Room-Token": t0})
+    assert tables.status(tables.get(2)) == tables.CHOOSING
+
+
+def test_an_absent_player_at_a_table_is_not_played_for():
+    """牌桌 SHALL NOT 自行把對局走完——我們沒有逾時代打（spec〈對戰中〉）。"""
+    code, t0, t1 = _table_pair(2)
+    room = rooms.peek(code)
+    _go_quiet(room, 1, rooms.UNRESPONSIVE_SECONDS + 1)
+    rooms.refresh_unresponsive(room)
+
+    assert room.status == rooms.PLAYING, "沒有人替他出牌，對局就還在那裡"
+    assert room.game.round == 1
+    client.post(f"/api/room/{code}/absent", json={"action": "end"},
+                headers={"X-Room-Token": t0})
+    assert tables.status(tables.get(2)) == tables.CHOOSING
+
+
+def test_both_choosing_rematch_starts_a_new_room_on_the_same_table():
+    """spec〈結束後的再戰與離開〉：新房號與各自的 token 經原房間的連線通知。"""
+    code, t0, t1 = _table_pair(4, "阿賢", "小美")
+    cm0, ws0 = _ws(code, t0); ws0.receive_json()
+    cm1, ws1 = _ws(code, t1); ws1.receive_json()
+    try:
+        client.post(f"/api/room/{code}/forfeit", headers={"X-Room-Token": t0})
+        ws0.receive_json(); ws1.receive_json()        # update（結束）
+
+        client.post("/api/tables/4/choose", json={"action": "rematch"},
+                    headers={"X-Room-Token": t0})
+        client.post("/api/tables/4/choose", json={"action": "rematch"},
+                    headers={"X-Room-Token": t1})
+
+        m0, m1 = ws0.receive_json(), ws1.receive_json()
+        assert m0["type"] == m1["type"] == "moved"
+        assert m0["code"] == m1["code"] != code, "SHALL 是新的一間房"
+        assert m0["token"] != m1["token"]
+        assert {m0["seat"], m1["seat"]} == {0, 1}
+    finally:
+        cm1.__exit__(None, None, None); cm0.__exit__(None, None, None)
+
+    fresh = rooms.peek(m0["code"])
+    assert fresh.status == rooms.PLAYING
+    assert [s.nickname for s in fresh.seats] == ["阿賢", "小美"], "暱稱 SHALL 沿用"
+    assert tables.status(tables.get(4)) == tables.PLAYING
+
+
+def test_one_leaving_leaves_the_other_waiting_at_the_table():
+    code, t0, t1 = _table_pair(4, "阿賢", "小美")
+    client.post(f"/api/room/{code}/forfeit", headers={"X-Room-Token": t0})
+    client.post("/api/tables/4/choose", json={"action": "leave"},
+                headers={"X-Room-Token": t0})
+    client.post("/api/tables/4/choose", json={"action": "rematch"},
+                headers={"X-Room-Token": t1})
+
+    table = tables.get(4)
+    assert tables.status(table) == tables.WAITING
+    fresh = rooms.peek(table.room)
+    assert fresh.seats[0].nickname == "小美", "選再戰的人成為開桌者"
+    assert fresh.seats[1] is None
+
+
+def test_both_leaving_empties_the_table():
+    code, t0, t1 = _table_pair(4)
+    client.post(f"/api/room/{code}/forfeit", headers={"X-Room-Token": t0})
+    for t in (t0, t1):
+        client.post("/api/tables/4/choose", json={"action": "leave"},
+                    headers={"X-Room-Token": t})
+    assert tables.status(tables.get(4)) == tables.EMPTY
+
+
+def test_taking_too_long_to_choose_counts_as_leaving():
+    code, t0, t1 = _table_pair(4, "阿賢", "小美")
+    client.post(f"/api/room/{code}/forfeit", headers={"X-Room-Token": t0})
+    client.post("/api/tables/4/choose", json={"action": "rematch"},
+                headers={"X-Room-Token": t0})
+
+    table = tables.get(4)
+    table.finished_at -= tables.CHOICE_SECONDS + 1
+    assert tables.status(table) == tables.WAITING
+    assert rooms.peek(table.room).seats[0].nickname == "阿賢"
+
+
+def test_a_table_whose_room_was_reaped_goes_empty():
+    """spec〈牌桌房間的回收〉：牌桌 SHALL NOT 停在一個指向已不存在的房間的狀態。"""
+    code, t0, t1 = _table_pair(5)
+    rooms.peek(code).seen -= rooms.ROOM_TTL_SECONDS + 1
+    assert tables.status(tables.get(5)) == tables.EMPTY
+
+
+def test_a_table_both_players_walked_away_from_goes_empty():
+    code, t0, t1 = _table_pair(5)
+    room = rooms.peek(code)
+    for seat in (0, 1):
+        _go_quiet(room, seat, rooms.UNRESPONSIVE_SECONDS + 1)
+    assert tables.status(tables.get(5)) == tables.EMPTY
+    assert rooms.peek(code) is None

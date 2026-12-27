@@ -32,7 +32,7 @@ from ..paths import frontend_dir, resolve_assets
 from ..version import app_version
 from .views import (catalog, character_full_view, character_view, skill_view,
                     snapshot)
-from . import rooms
+from . import rooms, tables
 
 mimetypes.add_type("image/webp", ".webp")
 
@@ -626,6 +626,83 @@ def api_room_info(code: str):
         "unresponsive": list(room.unresponsive),
         "outcome": room.outcome,
     }
+
+
+# ---------- 連線對戰：牌桌 ----------
+
+
+class TableSit(BaseModel):
+    """入座。`expect` 是玩家按下去的那一刻他以為的牌桌狀態（empty 或 waiting）。"""
+    deck: str = "gash"
+    deck_spec: DeckSpec | None = None
+    nickname: str | None = None
+    expect: str = tables.EMPTY
+
+
+class TableChoice(BaseModel):
+    action: str   # "rematch" 或 "leave"
+
+
+# 牌桌的拒絕 → HTTP 狀態碼。沒有列到的一律 409：牌桌的拒絕幾乎都是「現在不是那個狀態」。
+_TABLE_STATUS = {"table_not_found": 404, "bad_token": 401, "bad_choice": 400}
+
+
+def _table_error(e: tables.TableError):
+    return HTTPException(status_code=_TABLE_STATUS.get(e.code, 409),
+                         detail=issue(e.code, **e.values).as_dict())
+
+
+@app.get("/api/tables")
+def api_tables():
+    """5 張牌桌現在的樣子。不需 token，而且不含 token 或房號。"""
+    return {"tables": [tables.view(t) for t in tables.all_tables()]}
+
+
+@app.post("/api/tables/{number}/sit")
+async def api_table_sit(number: int, body: TableSit):
+    deck = _deck_or_400(body.deck, body.deck_spec)
+    try:
+        room, seat = tables.sit(number, deck, body.nickname, body.expect)
+    except tables.TableError as e:
+        raise _table_error(e)
+    except rooms.RoomFull:
+        raise HTTPException(status_code=409,
+                            detail=issue("table_busy", table=number).as_dict())
+    return {
+        "table": number,
+        "code": room.code,
+        "token": room.seats[seat].token,
+        "seat": seat,
+        "status": room.status,
+        "snapshot": snapshot(room.game, seat) if room.game is not None else None,
+    }
+
+
+@app.post("/api/tables/{number}/leave")
+async def api_table_leave(number: int, x_room_token: str = Header(default="")):
+    try:
+        tables.leave_waiting(number, x_room_token)
+    except tables.TableError as e:
+        raise _table_error(e)
+    return {"table": number, "status": tables.EMPTY}
+
+
+@app.post("/api/tables/{number}/choose")
+async def api_table_choose(number: int, body: TableChoice,
+                           x_room_token: str = Header(default="")):
+    """結束後選再戰或離開。
+
+    再戰會在同一桌開一間**新的**房，新房號與各自的新 token 經**原房間**的連線推出去
+    （design 決策 5）——所以這個端點的回應只說牌桌怎麼了，不帶新 token：真正拿到新身分
+    的是連線，不是這個 HTTP 回應。兩個人各自在不同時刻按下再戰，先按的那個人的回應裡
+    還沒有新房間可言。
+    """
+    try:
+        table = tables.choose(number, x_room_token, body.action)
+    except tables.TableError as e:
+        raise _table_error(e)
+    return {"table": number, "status": tables.status(table),
+            "choices": list(table.choices)}
 
 
 @app.get("/api/online")

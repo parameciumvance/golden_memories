@@ -219,11 +219,17 @@ def _emitted_codes() -> set[str]:
     """伺服器與前端可能發出的理由 code。
 
     掃的是 `issue("...")`／`DeckError("...")`／`IllegalCommand("...")`／`localIssue("...")`
-    的字面第一參數。這些是 code 的唯一來源：規則層不組句子，只給種類。
+    ／`TableError("...")` 的字面第一參數。這些是 code 的唯一來源：規則層不組句子，只給種類。
+
+    `TableError` 是後來加的，而它一度是個洞：牌桌把 code 包在例外裡、到 API 那一層才
+    `issue(e.code, ...)` 動態帶進去，於是這個掃字面值的查帳一個也看不到——只有恰好在
+    app.py 裡直接寫死的那一個被抓到。新增一種帶 code 的例外時，這裡要跟著加，否則那一
+    整類理由會安靜地沒有文案。
     """
     import re
     pat = re.compile(
-        r'\b(?:issue|DeckError|IllegalCommand|localIssue|issueError|badIssue)\(\s*"([a-z0-9_]+)"')
+        r'\b(?:issue|DeckError|IllegalCommand|TableError|localIssue|issueError|badIssue)'
+        r'\(\s*"([a-z0-9_]+)"')
     codes: set[str] = set()
     for f in [*(ROOT / "src/golden").rglob("*.py"),
               ROOT / "frontend/app.js", ROOT / "frontend/deck-import.js"]:

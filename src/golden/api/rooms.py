@@ -404,6 +404,15 @@ def _close(room: Room) -> None:
     _rooms.pop(room.code, None)
 
 
+def close(room: Room) -> None:
+    """關掉房間並告知還連著的人。牌桌的回收走這一條，不走 `delete`。
+
+    `delete` 只是把它從表裡拿掉，還連著的人會對著一間已經不存在的房間繼續等——
+    而他們在等的那件事永遠不會發生。
+    """
+    _close(room)
+
+
 def sweep() -> list[Room]:
     """掃掉過期與被丟下的房間，回傳被收掉的那些。
 

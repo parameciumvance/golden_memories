@@ -225,7 +225,13 @@
     "room_close_started": "The match has started; you cannot close the room (you can forfeit)",
     "room_close_table": "Leave from the table instead",
     "opponent_present": "Your opponent is still here",
-    "bad_choice": "Unrecognised choice: {action}"
+    "bad_choice": "Unrecognised choice: {action}",
+    "table_taken": "{host} took this table first",
+    "table_busy": "Table {table} is in use",
+    "table_gone": "This table is no longer what you saw; take another look",
+    "table_not_found": "There is no table {table}",
+    "table_not_waiting": "Table {table} is not waiting",
+    "table_not_choosing": "Table {table} is not in the choosing state"
   },
   "slot": {
     "L": "left",

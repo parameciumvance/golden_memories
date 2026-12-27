@@ -225,7 +225,13 @@
     "room_close_started": "對局已經開始，不能關閉房間（可以棄權）",
     "room_close_table": "牌桌的房間請從牌桌離開",
     "opponent_present": "對手還在，沒有什麼好結束的",
-    "bad_choice": "不認得這個選擇：{action}"
+    "bad_choice": "不認得這個選擇：{action}",
+    "table_taken": "這桌剛被 {host} 開走了",
+    "table_busy": "第 {table} 桌正在使用中",
+    "table_gone": "這桌已經不是你看到的樣子了，重新看一次牌桌",
+    "table_not_found": "沒有第 {table} 桌",
+    "table_not_waiting": "第 {table} 桌不在等待中",
+    "table_not_choosing": "第 {table} 桌不在選擇中"
   },
   "slot": {
     "L": "左",
