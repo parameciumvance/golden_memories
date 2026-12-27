@@ -62,6 +62,38 @@ def page_atk_for(game: Game, actor: int, page_index: int) -> int:
     return max(0, p.deck.pages[page_index].base_atk + p.page_atk_mod.get(page_index, 0))
 
 
+def page_atk_parts(game: Game, actor: int, page_index: int) -> list[dict]:
+    """這一頁攻擊力的組成，每一項帶上套用後的值。
+
+    與 `page_atk_for` 是同一條規則的兩種說法，最後一項的 after 必定等於它的回傳值
+    ——呼叫端會斷言這件事。組成與加總各算各的，正是這個功能要防的事。
+    """
+    p = game.players[actor]
+    page = p.deck.pages[page_index]
+    parts: list[dict] = []
+    running = 0
+    for part in page.atk_parts:
+        running += part["value"]
+        parts.append({**part, "op": "add", "after": running})
+
+    sources = p.page_atk_sources.get(page_index, [])
+    for src in sources:
+        running += src["value"]
+        parts.append({"kind": "page_mod", "op": "add", "after": running,
+                      **{k: v for k, v in src.items() if k != "value"},
+                      "value": src["value"]})
+    missing = p.page_atk_mod.get(page_index, 0) - sum(x["value"] for x in sources)
+    if missing:
+        # 有人直接寫了 page_atk_mod 而沒經過 _act_page_atk（測試會這麼做）。差額照樣
+        # 進推導，只是說不出來源——寧可有一項沒有出處，不可少一項讓總和對不上。
+        running += missing
+        parts.append({"kind": "page_mod", "op": "add", "value": missing, "after": running})
+
+    if running < 0:
+        parts.append({"kind": "clamp0", "op": "clamp0", "after": 0})
+    return parts
+
+
 def _start_round(game: Game) -> None:
     game.round += 1
     # 先後攻：第 1 回合隨機，之後交替——除非上一回合有卡把「不換邊」的旗標立起來
@@ -133,6 +165,9 @@ def _apply_pick(game: Game, actor: int) -> None:
         p.current_page = page
         # 角色能力對「尚未打出的見開き」的長期加值在此計入（見 effects._act_page_atk）
         p.current_atk = page_atk_for(game, actor, pick)
+        p.atk_base_parts = page_atk_parts(game, actor, pick)
+        assert not p.atk_base_parts or p.atk_base_parts[-1]["after"] == p.current_atk, (
+            "攻擊力的組成與加總對不上：推導會說出一個與傷害不符的故事")
         # 開牌當下的攻擊力留底，供「【攻が初期値より低いとき】」（01-177L）比對。
         # 留的是含長期加值之後的值——那是這一頁「本來就該有」的攻擊力，
         # 本回合的效果（自己的代價、對手的減攻）才是會讓它低於初期值的東西。
@@ -165,6 +200,46 @@ def _roll(game: Game, rate_percent: int) -> bool:
     return game.combat_rng.randrange(100) < rate_percent
 
 
+def _damage_breakdown(game: Game, attacker: int, defender: int, *, evaded: bool,
+                      crit: bool, atk_after_crit: int) -> list[dict]:
+    """這一次攻擊的完整推導：從兩張卡的卡面攻擊力，到最後扣掉的 HP。
+
+    每一項形如 `{kind, op, value?, after, card?/skill?}`，`after` 是套用該項之後的值。
+    沒發生的事不佔位——沒有会心就沒有会心那一項，不是留一個 ×1.0。
+
+    推導是**說明**，不是第二套算法：這裡不做任何會改變結果的運算，每一步都照著
+    `_do_attack` 已經算完的東西複述。呼叫端會斷言最後一項等於實際傷害。
+    """
+    ap, dp = game.players[attacker], game.players[defender]
+    parts: list[dict] = [*ap.atk_base_parts, *ap.atk_trace]
+
+    if evaded:
+        # 被回避的攻擊根本沒有結算。列出攻擊力再硬減到 0 是假的——直接說為什麼是 0。
+        parts.append({"kind": "evaded", "op": "zero", "after": 0, "house_rule": True})
+        return parts
+
+    running = ap.current_atk
+    if crit:
+        parts.append({"kind": "crit", "op": "mulPercent",
+                      "value": game.rules.crit_damage_percent,
+                      "after": atk_after_crit, "house_rule": True})
+        running = atk_after_crit
+
+    if dp.shield:
+        running -= dp.shield
+        parts.append({"kind": "shield", "op": "sub", "value": dp.shield, "after": running})
+
+    if running < 0:
+        parts.append({"kind": "clamp0", "op": "clamp0", "after": 0})
+        running = 0
+
+    if dp.damage_cap is not None and running > dp.damage_cap:
+        running = dp.damage_cap
+        parts.append({"kind": "cap", "op": "min", "value": dp.damage_cap, "after": running})
+
+    return parts
+
+
 def _do_attack(game: Game, attacker: int) -> bool:
     """回傳是否造成對局結束。
 
@@ -179,7 +254,9 @@ def _do_attack(game: Game, attacker: int) -> bool:
     # 回避：守方躲掉整次攻擊（傷害 0，攻擊傷害統計也不計）
     if _roll(game, game.rules.evasion_rate(dp.evasion_zeroed)):
         game.emit("attack", attacker=attacker, atk=atk, shield=dp.shield, damage=0,
-                  hp=dp.hp, evaded=True, crit=False)
+                  hp=dp.hp, evaded=True, crit=False,
+                  breakdown=_damage_breakdown(game, attacker, defender, evaded=True,
+                                              crit=False, atk_after_crit=atk))
         return False
 
     # 会心：放大攻方的攻擊力。乘在**盾之前**——会心是「這一擊更重」，盾照樣先擋它該擋的量。
@@ -195,8 +272,12 @@ def _do_attack(game: Game, attacker: int) -> bool:
     dp.lose_hp(dmg)
     dp.dmg_taken_attack += dmg
     ap.dmg_dealt_attack += dmg
+    breakdown = _damage_breakdown(game, attacker, defender, evaded=False, crit=crit,
+                                  atk_after_crit=atk)
+    assert not breakdown or breakdown[-1]["after"] == dmg, (
+        f"推導對不上實際傷害：{breakdown[-1]['after'] if breakdown else None} != {dmg}")
     game.emit("attack", attacker=attacker, atk=atk, shield=dp.shield, damage=dmg, hp=dp.hp,
-              evaded=False, crit=crit)
+              evaded=False, crit=crit, breakdown=breakdown)
     if dp.hp <= 0:
         _end_game(game, winner=attacker)
         return True

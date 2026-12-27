@@ -1005,6 +1005,20 @@ function skillLabel(actor, nameJa) {
   return hit ? tx(hit.name, hit.name_ja) : nameJa;
 }
 
+/* 同上，但不指定是誰的能力。
+ *
+ * 傷害推導裡的「對頁加成」兩邊都可能給：自己的角色能力加自己的攻，對手的角色能力
+ * 也可以扣自己的攻（ブラゴ「異なる強さ」＝「相手の手札・山札の⚡-1」）。照攻擊方
+ * 去找就會在那種情況下找不到，退回日文名——畫面上看起來像「這個能力沒有譯名」，
+ * 其實是找錯了人。 */
+function skillLabelAnySide(nameJa) {
+  for (const view of [state.snapshot?.you, state.snapshot?.opponent]) {
+    const hit = (view?.skills || []).find((sk) => sk.name_ja === nameJa);
+    if (hit) return tx(hit.name, hit.name_ja);
+  }
+  return nameJa;
+}
+
 /* 對戰紀錄存的是事件（文本鍵與具名值），不是成好句的字串。
  *
  * 存字串的話，中途換語言只剩兩條路：把已經寫出來的紀錄丟掉，或留著不翻——
@@ -1025,16 +1039,17 @@ function logLineEl(e) {
   if (e.head) line.classList.add("rhead");
   if (e.cls) line.classList.add(e.cls);
   // 缺模板時 t() 回傳 ⟦key⟧——紀錄少一行、或多一行空白，都比看得見的怪字難查（決策 8）
-  const cards = [];
-  const text = I18n.t(e.key, resolveValues(e.values, cards));
+  const slots = [];
+  const text = I18n.t(e.key, resolveValues(e.values, slots));
   // 哨兵帶序號，所以切開之後是「文字、序號、文字、序號…」交錯；用序號回頭取卡，
   // 同一行有兩個卡片插值、或模板把同一個插值用了兩次，都還是指向對的那張。
   // 模板根本沒用到那個插值時這裡一個切口都沒有，整行就是一段文字，與今天相同。
   const parts = text.split(CARD_SLOT_RE);
   line.appendChild(document.createTextNode(parts[0]));
   for (let i = 1; i < parts.length; i += 2) {
-    const card = cards[Number(parts[i])];
-    if (card) line.appendChild(cardButton(card));
+    const slot = slots[Number(parts[i])];
+    if (slot && slot.$ === "card") line.appendChild(cardButton(slot.card));
+    else if (slot && slot.$ === "damage") line.appendChild(damageButton(slot));
     line.appendChild(document.createTextNode(parts[i + 1]));
   }
   return line;
@@ -1054,6 +1069,19 @@ function cardButton(card) {
   return b;
 }
 
+/* 紀錄裡可點開計算過程的傷害值。與 cardButton 同一個形狀——用 <button>，
+ * 鍵盤可達、焦點環、朗讀時報成按鈕都是免費的。 */
+function damageButton(slot) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "logdmg";
+  b.textContent = String(slot.value);
+  b.title = I18n.t("dmg.open");
+  b.setAttribute("aria-label", I18n.t("dmg.openOf", { n: slot.value }));
+  b.addEventListener("click", () => showDamageDetail(slot));
+  return b;
+}
+
 /* 具名值裡也有要翻的東西（是誰、哪種封鎖、能力叫什麼），所以存的是「指向什麼」
  * 而不是「寫成什麼」。
  *
@@ -1065,6 +1093,9 @@ const ofBlock = (what) => ({ $: "block", what });
 const ofLuck = (lucky) => ({ $: "luck", lucky });
 const ofSkill = (actor, nameJa) => ({ $: "skill", actor, nameJa });
 const ofCard = (number) => ({ $: "card", number });
+/* 傷害值：帶著它自己的推導。推導整份黏在標記上而不是事後去翻事件——紀錄換語言時
+   整段重新成句（renderLog），那時早就離開當初那則事件了。 */
+const ofDamage = (value, breakdown, actor) => ({ $: "damage", value, breakdown, actor });
 
 /* 哨兵：成句之後要在這裡切開，把可點的卡名放進去（決策 2）。
  *
@@ -1090,7 +1121,12 @@ function resolveValues(values, sink) {
       const card = CARDS[v.number];
       if (!card) out[k] = v.number;
       else if (!sink) out[k] = cardName(card);
-      else { out[k] = CARD_SLOT(sink.push(card) - 1); }
+      else { out[k] = CARD_SLOT(sink.push({ $: "card", card }) - 1); }
+    }
+    else if (v.$ === "damage") {
+      // 沒有推導就不留入口：點了沒反應的入口比沒有入口更難理解（與卡池查無該卡同理）
+      if (!sink || !v.breakdown || !v.breakdown.length) out[k] = v.value;
+      else out[k] = CARD_SLOT(sink.push(v) - 1);
     }
     else out[k] = v;
   }
@@ -1214,14 +1250,30 @@ async function step(ev) {
       }
       if (ev.damage > 0) { floatOn(sideOf(def), `-${ev.damage}`, ev.crit ? "dmg crit" : "dmg"); hit(sideOf(def)); }
       {
-        const v = { who: ofSide(ev.attacker), atk: ev.atk,
-                    shield: ev.shield, damage: ev.damage };
+        const v = { who: ofSide(ev.attacker), atk: ev.atk, shield: ev.shield,
+                    // 推導整份黏在這裡，紀錄換語言重新成句時才還找得到它
+                    damage: ofDamage(ev.damage, ev.breakdown, ev.attacker) };
         if (ev.shield) logLine("log.attackShield", v, "dmg");
         else logLine("log.attack", v, "dmg");
       }
       await d(560);
       break;
     }
+    case "atk_change":
+      // 補這一則的理由：在此之前，效果改攻擊力時玩家只看到攻擊力條無聲地跳一下。
+      // 傷害的推導不靠這則事件拼（引擎自己記著），所以這裡純粹是演出。
+      updateBoard(ev);
+      {
+        const cls = ev.after >= ev.before ? "buff" : "debuff";
+        const v = { who: ofSide(ev.target), before: ev.before, after: ev.after };
+        // 兩個鍵都得是 logLine 的字面第一參數，缺字查帳才看得到它們
+        if (ev.card) logLine("log.atkChange", { ...v, src: ofCard(ev.card) }, cls);
+        else if (ev.skill) logLine("log.atkChange",
+                                   { ...v, src: ofSkill(ev.target, ev.skill) }, cls);
+        else logLine("log.atkChangeAnon", v, cls);
+      }
+      await d(360);
+      break;
     case "direct_damage":
       updateBoard(ev);
       floatOn(sideOf(ev.target), `-${ev.value}`, "dmg direct");
@@ -1430,6 +1482,101 @@ function showCardDetail(c, note) {
   $("card-detail").classList.remove("hidden");
 }
 function hideCardDetail() { $("card-detail").classList.add("hidden"); }
+
+/* ---------- 傷害的計算過程 ---------- */
+
+/* 每一項怎麼唸。推導的項目種類由引擎決定（battle-engine），這裡只負責把它說成人話——
+   一個 kind 對一句話，沒有任何計算。引擎沒給的項目這裡不會憑空生出來。
+
+   寫成 switch 而不是 {kind: "dmg.xxx"} 查表，是為了讓每個鍵都是字面量：缺字查帳
+   （test_i18n）掃的是 `t("…")`，藏在表格值裡的鍵它看不到，那十幾個鍵就會變成
+   「沒人用」而被誤刪——`setStaticKey` 當初就是這麼漏掉的。 */
+function dmgLabelText(kind) {
+  switch (kind) {
+    case "card_atk":    return I18n.t("dmg.cardAtk");
+    case "golden":      return I18n.t("dmg.golden");
+    case "consecutive": return I18n.t("dmg.consecutive");
+    case "page_mod":    return I18n.t("dmg.pageMod");
+    case "effect":      return I18n.t("dmg.effect");
+    case "crit":        return I18n.t("dmg.crit");
+    case "shield":      return I18n.t("dmg.shield");
+    case "cap":         return I18n.t("dmg.cap");
+    case "clamp0":      return I18n.t("dmg.clamp0");
+    case "evaded":      return I18n.t("dmg.evaded");
+    default:            return null;
+  }
+}
+
+/* 運算那一欄。純排版，不做算術：after 是引擎算好的，這裡只說「做了什麼」。 */
+function dmgOpText(part) {
+  const v = part.value;
+  switch (part.op) {
+    case "add":        return v < 0 ? `− ${-v}` : `+ ${v}`;
+    case "sub":        return `− ${v}`;
+    case "mul":        return `× ${v}`;
+    case "mulPercent": return `× ${v / 100}`;
+    case "set":        return `= ${v}`;
+    case "half":       return "÷ 2";
+    case "min":        return `≤ ${v}`;
+    case "clamp0":     return "≥ 0";
+    case "zero":       return "";
+    default:           return v === undefined ? "" : String(v);
+  }
+}
+
+function dmgRow(rows, part) {
+  const label = document.createElement("div");
+  label.className = "dmg-label";
+  // 認不得的項目仍要顯示：引擎加了新種類而這裡還沒跟上時，寧可少一個名字，
+  // 不可少一列——少一列會讓逐項相加對不上總數，而那正是這個面板唯一的保證。
+  label.appendChild(document.createTextNode(dmgLabelText(part.kind) || part.kind));
+  if (part.card) {
+    const card = CARDS[part.card];
+    if (card) label.appendChild(cardButton(card));
+    else { const n = document.createElement("span"); n.textContent = part.card;
+            label.appendChild(n); }
+  } else if (part.skill) {
+    // 包成元素而不是裸文字節點：.dmg-label 是 flex，裸文字不吃 gap，
+    // 標籤與能力名會黏成一塊（「對頁加成異質的強大」）
+    const sk = document.createElement("span");
+    sk.textContent = skillLabelAnySide(part.skill);
+    label.appendChild(sk);
+  }
+  if (part.house_rule) {
+    const h = document.createElement("span");
+    h.className = "dmg-house";
+    h.textContent = I18n.t("dmg.houseRule");
+    label.appendChild(h);
+  }
+  const op = document.createElement("div");
+  op.className = "dmg-op";
+  op.textContent = dmgOpText(part);
+  const after = document.createElement("div");
+  after.className = "dmg-after";
+  after.textContent = String(part.after);
+  rows.append(label, op, after);
+}
+
+function showDamageDetail(slot) {
+  const rows = $("dmg-rows");
+  rows.innerHTML = "";
+  $("dmg-title").textContent = I18n.t("dmg.title", { who: sideName(slot.actor) });
+  $("dmg-total").textContent = I18n.t("dmg.total", { n: slot.value });
+  for (const part of slot.breakdown) dmgRow(rows, part);
+  // 結果再講一次：推導長的時候，最後一項的 after 已經卷到看不見了
+  const label = document.createElement("div");
+  label.className = "dmg-label dmg-row-result";
+  label.textContent = I18n.t("dmg.result");
+  const op = document.createElement("div");
+  op.className = "dmg-op dmg-row-result";
+  const after = document.createElement("div");
+  after.className = "dmg-after dmg-row-result";
+  after.textContent = String(slot.value);
+  rows.append(label, op, after);
+  $("dmg-detail").classList.remove("hidden");
+}
+
+function hideDamageDetail() { $("dmg-detail").classList.add("hidden"); }
 
 /* 規則說明。
  *
@@ -3553,6 +3700,8 @@ function copyPreset(deckId) {
   return copyDeck(id, true, "start");
 }
 $("card-detail").onclick = (e) => { if (e.target === $("card-detail")) hideCardDetail(); };
+$("dmg-close").onclick = hideDamageDetail;
+$("dmg-detail").onclick = (e) => { if (e.target === $("dmg-detail")) hideDamageDetail(); };
 $("rules-btn").onclick = openRules;
 $("rules-top").onclick = openRules;
 $("rules-close").onclick = closeRules;
@@ -3561,6 +3710,7 @@ $("rules-body").addEventListener("scroll", markRulesToc);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     hideCardDetail();
+    hideDamageDetail();
     closeRules();
     $("picker").classList.add("hidden");
     $("deckio").classList.add("hidden");

@@ -348,6 +348,24 @@
       ["SET", "set"]
     ]
   },
+  "dmg": {
+    "title": "{who}の攻撃",
+    "total": "ダメージ {n}",
+    "result": "攻撃ダメージ",
+    "open": "計算の内訳",
+    "openOf": "ダメージ {n} の計算の内訳を見る",
+    "cardAtk": "カードの攻",
+    "golden": "金色化",
+    "consecutive": "連号ボーナス",
+    "pageMod": "見開きへの加成",
+    "effect": "効果",
+    "crit": "会心",
+    "shield": "相手の盾",
+    "cap": "ダメージ上限",
+    "clamp0": "0 を下回らない",
+    "evaded": "回避された",
+    "houseRule": "（本プロジェクトの独自値）"
+  },
   "log": {
     "round": "── ラウンド {round}（{who}が先攻）",
     "reveal": "両者オープン",
@@ -362,6 +380,8 @@
     "crit": "{who}の会心！攻撃力が {atk} に",
     "attack": "{who}の攻撃 {atk} → 攻撃ダメージ {damage}",
     "attackShield": "{who}の攻撃 {atk}（盾 {shield} で軽減） → 攻撃ダメージ {damage}",
+    "atkChange": "{src}\u3000{who}の攻撃力 {before} → {after}",
+    "atkChangeAnon": "{who}の攻撃力 {before} → {after}",
     "directDamage": "{who}は直接ダメージ {value}",
     "directImmune": "{who}は直接ダメージ {value} を無効化",
     "heal": "{who}は{value} 回復",
