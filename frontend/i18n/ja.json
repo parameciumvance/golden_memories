@@ -216,7 +216,12 @@
     "import_skill_not_text": "スキル（skills）に文字列でない項目があります",
     "import_skill_not_on_character": "スキル「{skill}」は{character}のスキルではありません",
     "import_skill_unimplemented": "スキル「{skill}」は未実装のため装備できません",
-    "import_two_skills_on_side": "{side}側にスキルが2つあります（各側1つまで）"
+    "import_two_skills_on_side": "{side}側にスキルが2つあります（各側1つまで）",
+    "room_not_found": "このルーム番号は見つかりません",
+    "room_full": "このルームはすでに満員です",
+    "room_table_only": "これはテーブルのルームです。テーブルから着席してください",
+    "room_not_started": "このバトルはまだ始まっていません",
+    "bad_token": "この資格ではこのルームで行動できません"
   },
   "slot": {
     "L": "左",

@@ -13,7 +13,7 @@ import secrets
 import time
 from dataclasses import dataclass
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -31,6 +31,7 @@ from ..paths import frontend_dir, resolve_assets
 from ..version import app_version
 from .views import (catalog, character_full_view, character_view, skill_view,
                     snapshot)
+from . import rooms
 
 mimetypes.add_type("image/webp", ".webp")
 
@@ -373,6 +374,147 @@ def api_pick(match_id: str, body: Pick):
         "match_id": match_id,
         "snapshot": snapshot(g, PLAYER),
         "events": g.log[before:],
+    }
+
+
+# ---------- 連線對戰：房號約戰（add-online-play） ----------
+#
+# 這一段的對局**不**存進 `_matches`。單人對局的 `match_id` 同時是房號也是身分，知道 id
+# 的人就能以座位 0 出手；房間裡有兩個人，身分與房號 MUST 分開（design 決策 1）。
+# 座位一律由 token 推導，請求裡自報的座位欄位一律忽略。
+
+
+class RoomCreate(BaseModel):
+    """建房。
+
+    刻意沒有 `seed`：能指定種子就能預知對手會抽到什麼。多送這個欄位不會報錯，
+    pydantic 直接丟掉它——spec〈建立房間〉的「種子不由客戶端決定」釘的就是這件事。
+    """
+    deck: str = "gash"
+    deck_spec: DeckSpec | None = None
+    nickname: str | None = None
+
+
+class RoomJoin(BaseModel):
+    deck: str = "gash"
+    deck_spec: DeckSpec | None = None
+    nickname: str | None = None
+
+
+def _deck_or_400(name: str, spec: DeckSpec | None):
+    """把一副牌組做出來並驗證，不合法就以既有的牌組原因碼回 400。
+
+    與 `api_new` 的同類邏輯刻意沒有合併：那裡是先載入雙方、再驗證雙方，錯誤的先後
+    順序是既有契約測試看得見的東西。為了少寫八行而去動它不划算。
+    """
+    try:
+        d = _build_spec(spec) if spec else load_deck(name)
+    except (DeckError, OSError, KeyError) as e:
+        raise HTTPException(status_code=400,
+                            detail=issue("deck_load_failed", why=_why(e)).as_dict())
+    errs = validate_deck(d)
+    if errs:
+        raise HTTPException(status_code=400,
+                            detail=issue("deck_illegal",
+                                         issues=[x.as_dict() for x in errs]).as_dict())
+    return d
+
+
+def _room_or_404(code: str) -> rooms.Room:
+    """取房間，順便重新起算生存期。
+
+    「已過期」與「從不存在」回同一個碼：對客戶端而言那是同一件事，不需要新的處理路徑
+    （spec〈房間的生存期〉）。
+    """
+    room = rooms.get(code)
+    if room is None:
+        raise HTTPException(status_code=404,
+                            detail=issue("room_not_found", room=code).as_dict())
+    return room
+
+
+@app.post("/api/room")
+def api_room_create(body: RoomCreate):
+    deck = _deck_or_400(body.deck, body.deck_spec)
+    room = rooms.create(deck, nickname=body.nickname)
+    return {
+        "code": room.code,
+        "token": room.seats[0].token,
+        # 相對路徑而非完整網址：伺服器不知道自己對外長什麼樣子（通道後面可能是任何
+        # 主機名），而前端知道自己的 origin。由它補完整比讓伺服器猜可靠。
+        "join_url": f"/?room={room.code}",
+        "status": room.status,
+    }
+
+
+@app.post("/api/room/{code}/join")
+def api_room_join(code: str, body: RoomJoin):
+    room = _room_or_404(code)
+    if room.table is not None:
+        # 牌桌的房間只能經牌桌入座，否則把房號貼出去就能繞過排隊。
+        raise HTTPException(status_code=409,
+                            detail=issue("room_table_only", room=code).as_dict())
+    deck = _deck_or_400(body.deck, body.deck_spec)
+    try:
+        seat = rooms.join(room, deck, nickname=body.nickname)
+    except rooms.RoomFull:
+        raise HTTPException(status_code=409,
+                            detail=issue("room_full", room=code).as_dict())
+    return {
+        "code": room.code,
+        "token": room.seats[seat].token,
+        "status": room.status,
+        "snapshot": snapshot(room.game, seat),
+    }
+
+
+def _seat_or_401(room: rooms.Room, token: str) -> int:
+    """token 推導座位。這是房間這一層**唯一**的身分入口。
+
+    呼叫端 SHALL NOT 從請求裡讀座位編號——`Pick` 之類的模型根本沒有那個欄位，
+    多送也會被 pydantic 丟掉。這條規矩存在的理由很具體：單人對局那邊的 `PLAYER = 0`
+    是寫死的，房間這邊若留下任何一個「從請求拿座位」的後門，那條捷徑就會從後門活下來。
+    """
+    seat = room.seat_of(token or "")
+    if seat is None:
+        raise HTTPException(status_code=401, detail=issue("bad_token").as_dict())
+    return seat
+
+
+def _playing_or_409(room: rooms.Room):
+    if room.game is None:
+        raise HTTPException(status_code=409, detail=issue("room_not_started").as_dict())
+    if room.game.phase == GAME_OVER:
+        raise HTTPException(status_code=409, detail=issue("match_over").as_dict())
+    return room.game
+
+
+@app.post("/api/room/{code}/pick")
+def api_room_pick(code: str, body: Pick, x_room_token: str = Header(default="")):
+    """房間裡的出牌。
+
+    token 走標頭而不是查詢字串：URL 會進通道的存取記錄、進瀏覽器歷史、進任何中間層的
+    log，而 token 是真正的身分憑證（design 決策 7）。
+
+    先送出的一方拿到的是「已記錄、等待對手」——`submit_pick` 本來就是兩邊都到齊才
+    `_resolve_round`，所以「有沒有結算」直接看事件有沒有長出來就知道，不必另外記狀態。
+    """
+    room = _room_or_404(code)
+    seat = _seat_or_401(room, x_room_token)
+    g = _playing_or_409(room)
+    before = len(g.log)
+    try:
+        submit_pick(g, seat, body.page)
+    except IllegalCommand as e:
+        raise HTTPException(status_code=400, detail=e.issue.as_dict())
+    events = g.log[before:]
+    return {
+        "code": room.code,
+        "status": room.status,
+        # 沒有事件就表示對手還沒送出——這一回合還沒結算。
+        "awaiting_opponent": not events,
+        "snapshot": snapshot(g, seat),
+        "events": events,
     }
 
 

@@ -216,7 +216,12 @@
     "import_skill_not_text": "The skills array holds an item that is not text",
     "import_skill_not_on_character": "“{skill}” is not one of {character}'s abilities",
     "import_skill_unimplemented": "“{skill}” is not implemented yet and cannot be equipped",
-    "import_two_skills_on_side": "Two abilities on the {side} side; each side takes at most one"
+    "import_two_skills_on_side": "Two abilities on the {side} side; each side takes at most one",
+    "room_not_found": "No such room code",
+    "room_full": "This room is already full",
+    "room_table_only": "This room belongs to a table; take a seat from the table",
+    "room_not_started": "This match has not started yet",
+    "bad_token": "That identity cannot act in this room"
   },
   "slot": {
     "L": "left",

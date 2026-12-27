@@ -216,7 +216,12 @@
     "import_skill_not_text": "能力（skills）裡有不是文字的項目",
     "import_skill_not_on_character": "能力「{skill}」不是 {character} 的能力",
     "import_skill_unimplemented": "能力「{skill}」尚未實作，掛不上去",
-    "import_two_skills_on_side": "{side}側掛了兩個能力，每側至多一個"
+    "import_two_skills_on_side": "{side}側掛了兩個能力，每側至多一個",
+    "room_not_found": "找不到這個房號",
+    "room_full": "這間房已經滿了",
+    "room_table_only": "這是牌桌的房間，請從牌桌入座",
+    "room_not_started": "這局還沒開始",
+    "bad_token": "這個身分無法在這間房出手"
   },
   "slot": {
     "L": "左",
