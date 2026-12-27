@@ -32,7 +32,29 @@ const PLAYER = 0, OPP = 1;
 
 /* 對局雙方的稱呼。引擎只有 0 與 1，「你」「AI」是呈現層的字——
    資訊列與對戰紀錄都用它，兩邊分頭寫會在換語言時只改到一半。 */
-const sideName = (i) => (i === PLAYER ? I18n.t("battle.sideYou") : I18n.t("battle.sideNpc"));
+/* 以下三個把「絕對座位」與「畫面上的哪一側」接起來。
+
+   事件裡的索引是絕對座位（伺服器的 0 號位、1 號位），而 state.board 是視角相對的
+   （索引 0 永遠是自己）。單人對戰時兩者剛好相同，因為自己永遠是 0 號位；連線對戰的
+   座位 1 則會整個相反——傷害浮字落錯邊、翻牌動畫翻錯側，而盤面數字是對的，所以看起來
+   不像壞掉，只像「怪怪的」。state.seat 是唯一的真相，由快照的 viewer 帶來。 */
+const sideOf = (seat) => (seat === state.seat ? "you" : "opp");
+const sideSeat = (idx) => (idx === PLAYER ? state.seat : 1 - state.seat);
+const sideName = (seat) => (seat === state.seat
+  ? I18n.t("battle.sideYou") : opponentName());
+
+/* 對手在介面上怎麼稱呼。
+
+   單人對戰是「NPC」，三語相同（battle-ui〈對手在介面上稱為 NPC〉）；連線對戰的對手
+   是另一個人，不該叫 NPC——有暱稱就用暱稱，沒設就用當前語言的預設稱呼。
+
+   暱稱是使用者輸入。它會出現在資訊列（經 esc 進 innerHTML）與對戰紀錄（經 text node），
+   兩條路都不會讓它變成標記。 */
+function opponentName() {
+  if (!state.room) return I18n.t("battle.sideNpc");
+  const nicks = state.room.nicknames || [];
+  return nicks[1 - state.seat] || I18n.t("battle.sideOpponent");
+}
 
 /* 卡片文字的回退鏈：當前語言 → 日文原值 → 最後手段。見 i18n.js 的 text()。
    伺服器給的譯文對照裡沒有日文（它是權威資料本身），所以日文介面會自然落回 `ja`。 */
@@ -43,6 +65,11 @@ let META = null;     // /api/meta 整份（牌組編輯器要角色、能力與�
 
 const state = {
   matchId: null,
+  // 自己坐在哪一個絕對座位。單人對戰永遠是 0；連線對戰由快照的 viewer 決定。
+  seat: 0,
+  // 連線對戰時的房間：{ code, token, table, nicknames, status }。單人對戰為 null，
+  // 而「是不是連線對戰」整個介面都問這一個欄位。
+  room: null,
   maxHp: [1, 1],
   snapshot: null,
   board: null,     // 畫面上的盤面：{hps,hearts,shields,atks,sets,pages:[pv|null,pv|null],first,round}
@@ -601,8 +628,9 @@ function barHtml(side, b, idx) {
   const pct = Math.max(0, Math.min(100, (hp / mhp) * 100));
   const view = idx === PLAYER ? state.snapshot?.you : state.snapshot?.opponent;
   // 刻意不用 view.name：那是引擎的內部標籤（"you"／"ai"），不是給人讀的
-  const name = sideName(idx);
-  const isFirst = b.first === idx;
+  const seat = sideSeat(idx);
+  const name = sideName(seat);
+  const isFirst = b.first === seat;   // b.first 是絕對座位，idx 是畫面上的哪一側
   return `<div class="hprow">
       <span class="hpheart">${StatIcons.statIconHtml("hp", I18n.t("icon.name.hp"))}</span>
       <span class="hpnum"><span id="hpnum-${side}">${hp}</span><small>/${mhp}</small></span>
@@ -787,7 +815,10 @@ function updateBoard(ev, { skipAtks = false } = {}) {
   const prev = { hearts: b.hearts.slice(), shields: b.shields.slice(), hps: b.hps.slice() };
   const keys = skipAtks ? ["hps", "hearts", "shields", "sets"]
                         : ["hps", "hearts", "shields", "atks", "sets"];
-  for (const k of keys) if (ev[k]) b[k] = ev[k].slice();
+  // 事件帶的是 [0號位, 1號位]，board 要的是 [自己, 對手]。單人對戰時這個對調是
+  // 恆等式，連線對戰的座位 1 就不是了。
+  const mine = state.seat, theirs = 1 - state.seat;
+  for (const k of keys) if (ev[k]) b[k] = [ev[k][mine], ev[k][theirs]];
   renderBars();
   if (!skipAtks) { renderAtkTotal("opp"); renderAtkTotal("you"); }
   for (const [side, idx] of [["you", PLAYER], ["opp", OPP]]) {
@@ -816,6 +847,7 @@ function hit(side) {
 
 function applySnapshot(snap, { resetBoard = false } = {}) {
   state.snapshot = snap;
+  if (typeof snap.viewer === "number") state.seat = snap.viewer;
   const prev = resetBoard ? null : state.board;
   state.board = {
     hps: [snap.you.hp, snap.opponent.hp],
@@ -938,11 +970,11 @@ const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => (
 
 /* 事件只帶日文能力名；中譯從快照裡該方掛的能力找回來。 */
 function skillLabel(actor, nameJa) {
-  const view = actor === PLAYER ? state.snapshot?.you : state.snapshot?.opponent;
+  // actor 是絕對座位，不是畫面上的哪一側
+  const view = actor === state.seat ? state.snapshot?.you : state.snapshot?.opponent;
   const hit = (view?.skills || []).find((sk) => sk.name_ja === nameJa);
   return hit ? tx(hit.name, hit.name_ja) : nameJa;
 }
-const sideOf = (i) => (i === PLAYER ? "you" : "opp");
 
 /* 對戰紀錄存的是事件（文本鍵與具名值），不是成好句的字串。
  *

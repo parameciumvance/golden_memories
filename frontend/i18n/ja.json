@@ -144,6 +144,7 @@
     "leaveConfirm": "このバトルをやめますか？",
     "sideYou": "あなた",
     "sideNpc": "NPC",
+    "sideOpponent": "相手",
     "firstTitle": "このラウンドは先攻",
     "secondTitle": "このラウンドは後攻",
     "firstTag": "先",

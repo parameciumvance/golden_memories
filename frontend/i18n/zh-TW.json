@@ -144,6 +144,7 @@
     "leaveConfirm": "離開這局對戰？",
     "sideYou": "你",
     "sideNpc": "NPC",
+    "sideOpponent": "對手",
     "firstTitle": "本回合先攻",
     "secondTitle": "本回合後攻",
     "firstTag": "先",
