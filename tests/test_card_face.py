@@ -42,6 +42,8 @@ pytestmark = [
 ]
 
 LANGS = ("zh-TW", "ja", "en")
+# 卡號列的預設字色（style.css 的 .card .meta）。稀有度文字與它同色就等於沒上色。
+METAGREY = "rgb(138, 122, 85)"
 RARITIES = ("legend", "sr", "r", "c")
 
 # 屬性的日文原值 → 各語言的寫法。譯名表在 data/cards.<lang>.json 的保留鍵 _attributes，
@@ -63,6 +65,8 @@ READ = """
   const pick = (e) => {
     const meta = e.querySelector(".meta");
     const attr = meta.querySelector(".attr");
+    const rar = meta.querySelector(".rar");
+    const rarCs = rar ? getComputedStyle(rar) : null;
     const cs = getComputedStyle(e);
     return {
       n: e.dataset.number,
@@ -75,6 +79,11 @@ READ = """
       frame: cs.backgroundImage,
       borderColor: cs.borderTopColor,
       ring: cs.boxShadow,
+      rarText: rar ? rar.textContent : null,
+      // 漸層字（legend）的 color 是透明的，顏色在背景上——兩個都讀回來才分得出
+      // 「上了色」與「忘了上色」。
+      rarColor: rarCs ? rarCs.color : null,
+      rarBg: rarCs ? rarCs.backgroundImage : "none",
       borderW: parseFloat(cs.borderTopWidth),
       offsetW: e.offsetWidth,
       cssW: parseFloat(cs.width),
@@ -86,6 +95,28 @@ READ = """
     candBorder: cand ? getComputedStyle(cand).borderTopColor : null,
     gold: getComputedStyle(document.documentElement).getPropertyValue("--gold").trim(),
   });
+})()
+"""
+
+# 四種稀有度輪流套到同一張卡上，量卡框與卡號列那個字。
+# 不靠「這一場剛好發到哪些稀有度」——真實牌組可能整副都是 R（tio／wonrei 就是），
+# 那樣「四種互不相同」會變成只有一筆的恆真式，測不到東西。
+RARITY = """
+(() => {
+  const card = document.querySelector("#battle .card[data-number]");
+  const rar = card.querySelector(".meta .rar");
+  const keep = card.className;
+  const out = {};
+  for (const k of ["legend", "sr", "r", "c"]) {
+    card.classList.remove("legend", "sr", "r", "c");
+    card.classList.add(k);
+    const t = getComputedStyle(rar);
+    const c = getComputedStyle(card);
+    out[k] = { color: t.color, bg: t.backgroundImage, weight: t.fontWeight,
+               frame: c.backgroundImage, ring: c.boxShadow };
+  }
+  card.className = keep;
+  return JSON.stringify(out);
 })()
 """
 
@@ -142,6 +173,7 @@ def seen() -> dict:
                 await _play_one_round(c)
                 out[lang] = json.loads(await c.js(READ))
                 if lang == "zh-TW":
+                    out["rarity"] = json.loads(await c.js(RARITY))
                     before = json.loads(await c.js(GEOM))
                     await c.js("document.documentElement.style.setProperty('--cbw','7px'); 0")
                     await asyncio.sleep(0.2)
@@ -216,28 +248,54 @@ def test_every_rarity_gets_the_same_gold_frame(seen):
         "一旦有實色就會把金箔蓋掉")
 
 
-def test_rarity_is_a_line_outside_the_frame_that_costs_no_space(seen):
-    """稀有度退居最外緣，而且不吃卡內空間：offsetWidth 必須等於卡寬本身。"""
+def test_the_frame_carries_no_rarity_colour(seen):
+    """卡框上不帶稀有度的顏色。
+
+    見開き是左右兩張卡並排，卡框上的彩色線會在交界處畫成兩條並行的線，把
+    「一個頁面是一張圖」切開——而那正是合計攻擊力疊著的地方。
+    """
     for c in seen["zh-TW"]["cards"]:
+        assert c["ring"] == "none", (
+            f"{c['n']}（{c['rarity']}）的卡框上又多了一條線：{c['ring']}")
         assert c["offsetW"] == pytest.approx(c["cssW"], abs=0.5), (
-            f"{c['n']} 的外緣線佔了版面：offsetWidth {c['offsetW']} ≠ 卡寬 {c['cssW']}")
-        if c["rarity"] == "legend":
-            # legend 的外緣是彩虹，box-shadow 做不出漸層，改由 ::after 畫
-            assert c["ring"] == "none", f"legend 的 {c['n']} 不該同時有單色外緣線"
-        else:
-            assert "0px 0px 0px 1px" in c["ring"], (
-                f"{c['n']}（{c['rarity']}）沒有 1px 的外緣線：{c['ring']}")
+            f"{c['n']} 的卡框外多了佔版面的東西：offsetWidth {c['offsetW']} ≠ 卡寬 {c['cssW']}")
 
 
-def test_the_four_rarities_are_still_told_apart(seen):
-    """改成金框之後稀有度仍要分得出來——四種外緣線不能是同一個顏色。"""
-    rings = {}
-    for c in seen["zh-TW"]["cards"]:
-        if c["rarity"] and c["rarity"] != "legend":
-            rings.setdefault(c["rarity"], set()).add(c["ring"])
-    seen_colours = {r: next(iter(v)) for r, v in rings.items()}
-    assert len(set(seen_colours.values())) == len(seen_colours), (
-        f"有兩種稀有度的外緣線同色：{seen_colours}")
+def test_the_card_number_row_spells_out_the_rarity(seen):
+    """卡號列上那個字就是這張卡的稀有度，而且上了色。"""
+    for lang in LANGS:
+        for c in seen[lang]["cards"]:
+            if not c["rarity"]:
+                continue
+            assert c["rarText"] == c["rarity"].upper(), (
+                f"{lang} 的 {c['n']} 卡號列寫著 {c['rarText']!r}，稀有度是 {c['rarity']}")
+            painted = c["rarBg"] != "none" or c["rarColor"] != METAGREY
+            assert painted, f"{lang} 的 {c['n']} 稀有度文字與卡號同色，等於沒上色"
+
+
+def test_the_four_rarities_are_told_apart_by_the_colour_of_the_word(seen):
+    """卡框都一樣之後，四種稀有度就靠卡號列那個字的顏色分辨。
+
+    四種輪流套到同一張卡上量，不靠這一場剛好發到哪些稀有度——真實牌組可能
+    整副都是 R，那樣「互不相同」會變成只有一筆的恆真式。
+    """
+    look = seen["rarity"]
+    assert set(look) == set(RARITIES), f"四種稀有度沒有都量到：{sorted(look)}"
+    # 單色的看 color，漸層的（legend）color 是透明、顏色在背景上
+    paint = {k: (v["bg"] if v["bg"] != "none" else v["color"]) for k, v in look.items()}
+    for k, v in paint.items():
+        assert v not in ("rgba(0, 0, 0, 0)", "none", METAGREY), (
+            f"{k} 的稀有度文字沒有上色：{v}")
+    assert len(set(paint.values())) == len(paint), f"有兩種稀有度的文字同色：{paint}"
+
+
+def test_changing_the_rarity_changes_nothing_but_that_word(seen):
+    """稀有度只影響卡號列那個字——卡框與它外面都不能跟著變。"""
+    look = seen["rarity"]
+    frames = {v["frame"] for v in look.values()}
+    assert len(frames) == 1, f"四種稀有度的卡框不是同一個：{frames}"
+    rings = {v["ring"] for v in look.values()}
+    assert rings == {"none"}, f"某個稀有度在卡框外多畫了東西：{rings}"
 
 
 def test_the_picked_candidate_group_is_not_gold(seen):

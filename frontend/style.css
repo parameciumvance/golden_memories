@@ -304,54 +304,26 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
    卡愈大插圖佔比愈高，而效果永遠保證看得到四行 */
 .card {
   width: var(--cw); height: calc(var(--cw) * 1.45);
-  --crad: 8px;
-  border-radius: var(--crad);
-  /* 不裁切子元素：legend 的彩虹外環要畫在卡框外側（見下），一裁就沒了。
-     本來靠這裡裁的只有插圖——插圖區自己有 overflow: hidden，缺的只是圓角，
-     補在 .card .art 上即可；名稱帶與效果文也各自有自己的 overflow。 */
-  overflow: visible;
+  border-radius: 8px; overflow: hidden;
   /* 全卡金框：本作一般對戰中所有卡都是金色化的，卡框理當是金的。
      雙層背景＝padding-box 鋪卡底、border-box 鋪金箔漸層，這是原本 .card.legend
      做彩虹框的同一個手法，只是從 legend 專用推廣到全部卡。 */
   border: var(--cbw) solid transparent;
   background: linear-gradient(#0d0a06,#0d0a06) padding-box, var(--cframe) border-box;
   position: relative;
-  --rare: var(--c);                 /* 稀有度色，由下面四條覆寫 */
-  box-shadow: 0 0 0 1px var(--rare);
+  --rare: var(--c);                 /* 稀有度色，由下面三條覆寫；用在卡號列的文字上 */
   font-size: clamp(9px, calc(var(--cw) * 0.085), 15px);
   display: flex; flex-direction: column;
 }
-/* 稀有度退居卡框最外緣的一道細線——它對結算零作用，不該再是卡框的主色；
-   而金對深棕背景對比不高，這條線同時把卡的輪廓從背景裡切出來。
-
-   用 box-shadow 的 spread 而非 border：box-shadow 不進版面計算，不受 box-sizing
-   影響、不吃卡內空間。代價是做不出漸層——legend 因此走另一條路，見下。
-
-   顏色走 --rare 這個變數而不是各自寫一條 box-shadow：效果發動時的 .card.flash
-   也在動同一個 box-shadow，兩邊都讀這個變數，閃光才不會把稀有度線整條蓋掉。 */
+/* 稀有度對結算零作用，不以卡框編碼：一個頁面是左右兩張卡並排，卡框上的任何彩色線
+   都會在兩卡交界畫出兩條並行的線，把「一個頁面是一張圖」切開——而那裡正是合計
+   攻擊力的星芒壓著的地方。試過 1px／2px／3px：細到不礙事時就看不見，粗到看得見時
+   中縫就壞了，沒有一個厚度兩邊都成立。
+   所以稀有度就留在卡號列上那個字，只是給它自己的顏色。 */
 .card.sr { --rare: var(--sr); }
 .card.r { --rare: var(--r); }
 .card.c { --rare: var(--c); }
-
-/* legend 的外緣是彩虹（原作的 legend 框就是），box-shadow 做不出漸層，改用畫在卡框
-   外側 1px 的 ::after——漸層邊框的標準做法：背景鋪到 border-box，再用 mask 把
-   padding-box 那塊挖掉，只留邊框那一圈。這也正是 .card 不能有 overflow: hidden
-   的原因（見上）。
-   --rare 設成透明而不是不設：.card.flash 會接管 box-shadow，不設就會回退成
-   .card 的灰色，legend 閃一下會多出一圈灰。 */
-.card.legend { --rare: transparent; box-shadow: none; }
-.card.legend::after {
-  content: ""; position: absolute; inset: -1px; z-index: 4; pointer-events: none;
-  border: 1px solid transparent; border-radius: calc(var(--crad) + 1px);
-  background: var(--legend) border-box;
-  -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
-          mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor; mask-composite: exclude;
-}
 .card .art { flex: 1 1 auto; min-height: 0; background-color: #241a10; overflow: hidden;
-  /* 插圖是卡片的第一個子元素，上緣兩角要跟著卡框圓——卡片本身不再裁切子元素。
-     內圓角＝外圓角扣掉一道卡框，故隨 --cbw 走。 */
-  border-radius: calc(var(--crad) - var(--cbw)) calc(var(--crad) - var(--cbw)) 0 0;
   display: flex; align-items: center; justify-content: center; color: #6a5a3a; font-size: 1em; }
 /* 有卡圖時改為上緣對齊：卡圖比插圖區高，露出的是上半截（含攻擊力與頭像），下半截裁掉。
    卡圖自己的日文名稱帶位置是固定的——180 張全量過，帶子上緣落在 302〜308 之間
@@ -446,6 +418,16 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .card .meta { flex: 0 0 auto; display: flex; justify-content: space-between;
   padding: 2px 5px; color: #8a7a55; line-height: 1.25em; white-space: nowrap; }
 .card .meta .attr { color: #c9b98f; }
+/* 稀有度：卡框是金的，四種稀有度就靠這個字分辨，所以它要上自己的顏色而不是
+   跟卡號一樣的灰。加粗是為了讓這麼小的字撐得住顏色。 */
+.card .meta .rar { color: var(--rare); font-weight: 700; }
+/* legend 是彩虹，不是單色——文字漸層的標準做法：背景鋪上去，再把背景剪成字形。
+   角度不沿用 --legend（135°）：那是為卡框那一圈細長的框算的，橫過「LEGEND」這種
+   又扁又寬的字會擠成幾條硬邊。這裡沿著字長的方向走。 */
+.card.legend .meta .rar {
+  background: linear-gradient(100deg,#ffd76a,#ff7bd0 38%,#7ad0ff 68%,#9affa0);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
 
 /* 手牌（候選）：高度固定，避免在候選/結算提示間切換時跳動。
    height 不能再寫死——候選卡放大之後一列排不排得下三組要看視窗寬，排不下就換列，
@@ -663,11 +645,8 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   50% { transform: translateX(-6px); } }
 
 .card.flash { animation: flash .5s ease; }
-/* 閃光疊在稀有度線之外，而不是取代它——box-shadow 是一個屬性，動畫會整個接管，
-   不把那條線寫進每一格，卡就會在這 0.5 秒裡失去外緣線、結束時再彈回來。 */
-@keyframes flash { 0% { box-shadow: 0 0 0 1px var(--rare), 0 0 0 0 var(--gold); }
-  40% { box-shadow: 0 0 0 1px var(--rare), 0 0 18px 4px var(--gold); }
-  100% { box-shadow: 0 0 0 1px var(--rare), 0 0 0 0 rgba(0,0,0,0); } }
+@keyframes flash { 0% { box-shadow: 0 0 0 0 var(--gold); }
+  40% { box-shadow: 0 0 18px 4px var(--gold); } 100% { box-shadow: 0 0 0 0 rgba(0,0,0,0); } }
 
 .toast { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.8);
   padding: 8px 18px; border-radius: 10px; font-weight: 800; font-size: 18px; z-index: 6;

@@ -476,7 +476,7 @@ function cardEl(c, { mini = false } = {}) {
   const attr = tx(c.attribute, c.attribute_ja);
   meta.innerHTML = `<span>${c.number}</span>`
     + (attr ? `<span class="attr">${esc(attr)}</span>` : "")
-    + `<span>${(c.rarity || "").toUpperCase()}</span>`;
+    + `<span class="rar">${(c.rarity || "").toUpperCase()}</span>`;
   el.appendChild(meta);
   return el;
 }
