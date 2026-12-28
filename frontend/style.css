@@ -560,7 +560,13 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 /* 卡面圖：卡在左、編號清單在右，說明與它指的部位同一條水平線上。 */
 .rules-fig.fig-cardface { display: grid; grid-template-columns: auto 1fr;
   gap: 8px 24px; align-items: center; }
-.rules-fig.fig-cardface .fig-cards { --cw: 196px; grid-row: 1; }
+/* 這張卡比對頁圖的卡大得多，不是為了好看：卡號列現在要塞三個標號。那一列的字級
+   在 --cw 約 177px 以上就被 clamp 封頂在 15px，所以再加寬只長空間、不長字——
+   英文最長（01-054R + Devotion + R 就要 144px），244px 時三個標號各自落在
+   space-between 留出的空檔裡，兩側還各剩 7px。再小一點，⑥ 就會壓到屬性那個詞上。
+   窄視窗不另外縮：縮了就塞不下，這張圖寧可比別的圖大（下面那條 132px 的通則
+   選擇器比這條弱，吃不到這張卡，不必再寫一次覆蓋）。 */
+.rules-fig.fig-cardface .fig-cards { --cw: 244px; grid-row: 1; }
 .rules-fig.fig-cardface .fig-parts { grid-row: 1; margin: 0; }
 .rules-fig.fig-cardface figcaption { grid-column: 1 / -1; text-align: left; }
 
@@ -572,12 +578,13 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .fig-cardface .card .eff,
 .fig-cardface .card .meta { position: relative; padding-left: 27px; }
 .fig-cardface .fig-mark { top: 4px; left: 4px; }
-.fig-cardface .card .banner > .fig-mark,
-.fig-cardface .card .meta > .fig-mark { top: 50%; transform: translateY(-50%); }
-/* 屬性那一格在卡號列中段，標號擺它左邊的空檔裡——那一列是 space-between，
-   卡號與屬性之間本來就留著空檔，不必像其他三格那樣另外讓出內距。 */
-.fig-cardface .card .meta .attr { position: relative; }
-.fig-cardface .card .meta .attr > .fig-mark { top: 50%; left: -24px; transform: translateY(-50%); }
+.fig-cardface .card .banner > .fig-mark { top: 50%; transform: translateY(-50%); }
+/* 卡號列有三格（卡號／屬性／稀有度），各自一個標號——它們在卡面上是分開的三個
+   東西，中間還隔著彼此，併成一條說明就會指著一個不連續的區域。
+   三個標號都擺在各自那一格的左邊：那一列是 space-between，格與格之間本來就留著
+   空檔，最左邊的卡號則靠 .meta 讓出的那塊內距。 */
+.fig-cardface .card .meta > span { position: relative; }
+.fig-cardface .card .meta > span > .fig-mark { top: 50%; left: -24px; transform: translateY(-50%); }
 
 /* 對戰畫面：標號用百分比釘在截圖上，所以容器必須與截圖等大（inline-block + 圖片 block）。 */
 .fig-shot { position: relative; display: block; margin: 0 auto; max-width: 720px; }
@@ -598,7 +605,6 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   .rules-fig .fig-cards { --cw: 132px; }
   /* 卡面圖改成上下排：左右並排時清單只剩不到 200px，每條說明都會折成三四行。 */
   .rules-fig.fig-cardface { grid-template-columns: 1fr; justify-items: center; }
-  .rules-fig.fig-cardface .fig-cards { --cw: 164px; }
   .rules-fig.fig-cardface .fig-parts { grid-row: auto; padding-left: 22px; }
 }
 

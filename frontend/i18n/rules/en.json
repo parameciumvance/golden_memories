@@ -71,8 +71,9 @@
               "Artwork",
               "Card name",
               "Effect text",
-              "Card number and rarity",
-              "Attribute"
+              "Card number",
+              "Attribute",
+              "Rarity"
             ],
             "caption": "A single card's attack is not printed on the field — what you see there is the page's total. For the individual numbers, right-click a card."
           }

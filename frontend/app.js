@@ -474,7 +474,7 @@ function cardEl(c, { mini = false } = {}) {
   // 兩個角色能力也只加成特定屬性的見開き——選牌時三組六張同時在場，這件事得在卡面上
   // 看得到，不能只有右鍵的卡片詳情查得到。沒有屬性的卡不插這一格，也不留空位。
   const attr = tx(c.attribute, c.attribute_ja);
-  meta.innerHTML = `<span>${c.number}</span>`
+  meta.innerHTML = `<span class="num">${c.number}</span>`
     + (attr ? `<span class="attr">${esc(attr)}</span>` : "")
     + `<span class="rar">${(c.rarity || "").toUpperCase()}</span>`;
   el.appendChild(meta);
@@ -1660,7 +1660,8 @@ function ruleIconsEl() {
  * 插圖那一格是 null（＝掛在卡片本身）而不是 ".art"：卡圖是後到的，一到就把 .art 清空
  * （見 artWithOverlay），掛在裡面的標號會跟著被清掉。.art 是卡片裡第一個在流中的元素，
  * 卡片的左上角就是插圖的左上角，掛在外層結果一樣而且不會被洗掉。 */
-const RULE_CARD_PARTS = [null, ".banner", ".eff", ".meta", ".meta .attr"];
+const RULE_CARD_PARTS = [null, ".banner", ".eff",
+                         ".meta .num", ".meta .attr", ".meta .rar"];
 
 // 示範用的那一對頁：第 1 彈第 1 頁，兩張都有效果文，左右成對正是「一頁」的意思。
 const RULE_SPREAD = ["01-001L", "01-002R"];
