@@ -73,9 +73,7 @@ async def _play_round(c, slot: int = 0) -> None:
                      f" if (!c.length) return 'no-cand'; c[Math.min({slot}, c.length - 1)].click();"
                      " return 'ok'; })()")
     assert got == "ok", f"選不到候選：{got}"
-    await asyncio.sleep(0.2)
-    await c.js("(() => { document.getElementById('you-page').dispatchEvent("
-               "new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); return 1; })()")
+    await shot.confirm_pick(c)
     await _settle(c)
 
 
@@ -827,3 +825,178 @@ def test_the_hold_target_does_not_stop_the_page_from_scrolling():
     assert got["oppSlot"] != "none", "對手那一格也被擋了，那裡沒有要按住的東西"
     blocked = [row for row in got["chain"] if row[1] == "none"]
     assert not blocked, f"touch-action 外擴到容器了，整個畫面會捲不動：{blocked}"
+
+
+# ---------------------------------------------------------------- 中縫上的「長按確定」
+
+#: 那顆鈕與它那一組兩卡的關係。問的是關係不是座標：直徑是卡寬的比例、鈕心落在中縫、
+#: 下緣停在名稱列上——卡寬從 120 到 230 都該成立，寫死像素的測試在改卡寬時會變成
+#: 「綠得很可疑」。
+_BADGE = """
+(() => {
+  const slot = document.getElementById("you-page");
+  const b = slot.querySelector(".hold-badge");
+  if (!b) return JSON.stringify({ none: true });
+  const cards = [...slot.querySelectorAll(".card")];
+  const R = (e) => e.getBoundingClientRect();
+  const bb = R(b), cc = R(cards[0]);
+  const seam = (R(cards[0]).right + R(cards[1]).left) / 2;
+  const banner = slot.querySelector(".card .banner");
+  const burst = document.getElementById("atk-you").getBoundingClientRect();
+  return JSON.stringify({
+    text: b.textContent,
+    cramped: b.classList.contains("cramped"),
+    opacity: +getComputedStyle(b).opacity,
+    dia: +bb.width.toFixed(1),
+    diaOverCardW: +(bb.width / cc.width).toFixed(3),
+    dxFromSeam: +(((bb.left + bb.right) / 2) - seam).toFixed(2),
+    overBanner: +(bb.bottom - R(banner).top).toFixed(1),
+    overBurst: +(burst.bottom - bb.top).toFixed(1),
+    round: Math.abs(bb.width - bb.height) <= 1
+           && parseFloat(getComputedStyle(b).borderRadius) >= bb.width / 2 - 1,
+    // 文字有沒有被圓切掉：撐破盒子就是切了
+    fits: b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1,
+    // 鈕上那一點被誰收走：鈕只是說明，事件該落在頁面槽上
+    hitAtCentre: (document.elementFromPoint((bb.left + bb.right) / 2,
+                                            (bb.top + bb.bottom) / 2) || {}).className,
+  });
+})()
+"""
+
+
+def test_the_preview_puts_a_hold_button_on_the_seam():
+    """預覽中 SHALL 於見開き中縫呈現長按提示（`battle-ui`〈玩家操作選牌〉）。
+
+    位置與大小照原作（教學2 的中央截圖）：鈕心在兩卡交界、下緣停在名稱列上、
+    直徑約卡寬的三分之一。
+    """
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            await c.js("(() => { document.querySelectorAll('#hand .cand')[0].click(); return 1; })()")
+            await asyncio.sleep(0.5)
+            return json.loads(await c.js(_BADGE))
+    try:
+        got = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert not got.get("none"), "預覽中卻沒有長按提示"
+    assert not got["cramped"] and got["opacity"] == 1, "1440 寬的版面放得下，卻把它收起來了"
+    assert got["round"], "不是一顆圓鈕"
+    assert abs(got["dxFromSeam"]) <= 1, f"沒落在兩卡交界：橫向差 {got['dxFromSeam']}px"
+    assert -8 <= got["overBanner"] <= 0, f"下緣沒停在名稱列上：差 {got['overBanner']}px"
+    assert got["overBurst"] <= 0, f"壓到合計攻擊力的數字上了：重疊 {got['overBurst']}px"
+    assert 0.30 <= got["diaOverCardW"] <= 0.40, f"直徑不像原作的三分之一卡寬：{got['diaOverCardW']}"
+    assert got["fits"], "字被圓切掉了"
+
+
+def test_the_hold_button_does_not_swallow_the_press():
+    """長按提示 SHALL NOT 攔下按壓——手指落在鈕上也要能開始長按。
+
+    鈕若自己收事件，手指稍微滑出鈕外就等於放開，而鈕比那一頁小得多。
+    """
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            await c.js("(() => { document.querySelectorAll('#hand .cand')[0].click(); return 1; })()")
+            await asyncio.sleep(0.5)
+            at = json.loads(await c.js(_BADGE))
+            # 正中鈕心按下去
+            await c.js("""
+              (() => {
+                const b = document.querySelector("#you-page .hold-badge").getBoundingClientRect();
+                const x = (b.left + b.right) / 2, y = (b.top + b.bottom) / 2;
+                document.elementFromPoint(x, y).dispatchEvent(new PointerEvent("pointerdown",
+                  {bubbles: true, cancelable: true, clientX: x, clientY: y,
+                   pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, buttons: 1}));
+                return 1; })()""")
+            await asyncio.sleep(0.15)
+            return {
+                "hit": at["hitAtCentre"],
+                "holding": await c.js(
+                    "document.getElementById('you-page').classList.contains('holding')"),
+            }
+    try:
+        got = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert "hold-badge" not in str(got["hit"]), f"鈕把那一點收走了：{got['hit']}"
+    assert got["holding"], "按在鈕上沒有開始倒數"
+
+
+def test_the_hold_button_only_exists_while_something_waits_to_be_confirmed():
+    """沒有在等確定的時候，畫面上 SHALL NOT 留著一顆要人按的鈕。"""
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            n = "document.querySelectorAll('#you-page .hold-badge').length"
+            before = await c.js(n)
+            await c.js("(() => { document.querySelectorAll('#hand .cand')[0].click(); return 1; })()")
+            await asyncio.sleep(0.4)
+            during = await c.js(n)
+            await c.js("(() => { document.dispatchEvent("
+                       "new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); return 1; })()")
+            await asyncio.sleep(0.3)
+            cancelled = await c.js(n)
+            await _play_round(c)
+            return {"before": before, "during": during, "cancelled": cancelled,
+                    "after": await c.js(n)}
+    try:
+        got = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert got["before"] == 0, "還沒選牌就掛著一顆鈕"
+    assert got["during"] == 1, f"預覽中沒有鈕，或畫了 {got['during']} 顆"
+    assert got["cancelled"] == 0, "取消預覽之後鈕還留著"
+    assert got["after"] == 0, "送出之後鈕還留著"
+
+
+def test_the_hold_button_speaks_the_language_in_front_of_you():
+    """長按提示 SHALL 隨介面語言改寫，且切語言 SHALL NOT 弄丟正在看的預覽。"""
+    async def run():
+        out = {}
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            await c.js("(() => { document.querySelectorAll('#hand .cand')[0].click(); return 1; })()")
+            await asyncio.sleep(0.5)
+            out["zh-TW"] = json.loads(await c.js(_BADGE))
+            for lang in ("ja", "en"):
+                await c.js(f"switchLang({json.dumps(lang)}); 0")
+                await asyncio.sleep(0.5)
+                out[lang] = json.loads(await c.js(_BADGE))
+        return out
+    try:
+        got = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    for lang, seen in got.items():
+        assert not seen.get("none"), f"{lang}：切過去之後預覽連同鈕都不見了"
+        assert seen["text"].strip(), f"{lang}：鈕上沒有字"
+        assert "\n" in seen["text"], f"{lang}：鈕上的字沒有斷成兩行——{seen['text']!r}"
+        assert seen["fits"], f"{lang}：字被圓切掉了（{seen['text']!r}）"
+    texts = [v["text"] for v in got.values()]
+    assert len(set(texts)) == 3, f"三種語言寫的是同一句：{texts}"
+
+
+def test_the_hold_button_steps_aside_where_it_would_not_fit():
+    """放不下的版面上 SHALL NOT 硬畫——卡寬 120px 時星芒與名稱列之間只剩 36px。
+
+    不畫也不會讓人無從得知：選牌區標題那一行照樣寫著要按住。
+    """
+    async def run():
+        async with shot.open_app(780, 900, lang="ja", seed=5) as c:
+            await _start(c)
+            await c.js("(() => { document.querySelectorAll('#hand .cand')[0].click(); return 1; })()")
+            await asyncio.sleep(0.5)
+            got = json.loads(await c.js(_BADGE))
+            got["label"] = await c.js("document.querySelector('.handlabel').textContent")
+            got["cw"] = await c.js(
+                "parseFloat(getComputedStyle(document.querySelector('#you-page .card')).width)")
+            return got
+    try:
+        got = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert got["cw"] < 130, f"這個版面的卡寬不是 120px 那一檔（{got['cw']}），測到的不是要測的事"
+    assert got["cramped"] and got["opacity"] == 0, "擠不下卻還是畫了出來"
+    assert got["label"].strip(), "鈕收起來了，提示那一行也空著——這樣就沒人知道要按住"

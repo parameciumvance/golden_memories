@@ -191,6 +191,7 @@
     "roundOf": "of {max}",
     "finalRound": "Final round",
     "holdToConfirm": "Hold the page on the board to confirm — or press Enter",
+    "holdBadge": "Hold to\nconfirm",
     "holdRelease": "Let go to cancel",
     "skip": "Skip animation »",
     "leaveConfirm": "Leave this battle?",

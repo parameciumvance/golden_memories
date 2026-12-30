@@ -283,6 +283,45 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   transition: transform var(--hold-ms) linear, opacity .08s; }
 /* 按住期間光暈再亮一些：手機上進度條壓在指頭底下看不見，這一圈是另一個回饋。 */
 .page-slot.previewing.holding { filter: drop-shadow(0 0 14px rgba(244,236,216,.55)); }
+
+/* 「長按確定」圓鈕，照原作（教學2 的中央截圖）：壓在見開き中縫上、名稱列正上方，
+   深色玻璃面配一圈金屬邊，字是兩行帶藍光的白字。
+
+   尺寸與位置都照那張圖量，換算成卡寬的比例，不寫死像素——原作那張卡寬 207px、
+   鈕直徑 72.5px（0.35×卡寬），鈕心落在卡高的 46%，鈕的下緣剛好停在紅色名稱列上。
+   用比例寫，--cw 從 120 變到 230 時這三件事都還成立。
+
+   pointer-events: none：這顆鈕只是把「要按住」講出來，真正收事件的是整個頁面槽
+   （長按、放開、Enter 全掛在那裡）。鈕自己收的話，手指稍微滑出鈕外就等於放開。 */
+.hold-badge { position: absolute; left: 50%; z-index: 5; pointer-events: none;
+  top: calc(4px + var(--cw) * 1.45 * 0.46);
+  transform: translate(-50%, -50%);
+  width: clamp(40px, calc(var(--cw) * 0.35), 92px); aspect-ratio: 1;
+  border: clamp(2px, calc(var(--cw) * 0.018), 5px) solid transparent; border-radius: 50%;
+  /* 面與邊分兩層畫：padding-box 鋪深色玻璃面，border-box 鋪金屬邊的漸層——
+     與 .card 的金框同一個手法。 */
+  background: radial-gradient(circle at 50% 26%, #4e4e4e 0%, #232323 46%, #090909 100%) padding-box,
+              linear-gradient(170deg, #ededed, #8e8e8e 38%, #46464a 62%, #c4c4c4) border-box;
+  box-shadow: 0 3px 8px rgba(0,0,0,.65);
+  display: grid; place-items: center; text-align: center;
+  white-space: pre-line;                      /* 斷行寫在文案裡，中日英各斷各的 */
+  line-height: 1.12; font-weight: 800; letter-spacing: .02em;
+  font-size: clamp(9px, calc(var(--cw) * 0.087), 22px);
+  color: #eaf6ff;
+  text-shadow: 0 0 6px rgba(79,195,255,.95), 0 0 2px rgba(79,195,255,.8), 0 1px 1px #000;
+  transition: transform .1s ease-out, box-shadow .1s ease-out; }
+.hold-badge.cramped { opacity: 0; }    /* 擠不下的版面上不畫，見 app.js 的 place() */
+/* 拉丁字母那兩行比中日的長（confirm 七個字母，決定兩個字），同樣字級塞不進這顆圓。
+   圓的大小照原作不動，縮的是字——這顆鈕的尺寸是版面的一部分，字級不是。 */
+html[lang="en"] .hold-badge { font-size: clamp(8px, calc(var(--cw) * 0.064), 17px); }
+/* 面上那道高光，位置偏上——原作的鈕看起來是一顆有弧面的玻璃，不是一個平的圓 */
+.hold-badge::before { content: ""; position: absolute; left: 13%; right: 13%; top: 7%; height: 34%;
+  border-radius: 50%; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,0)); }
+/* 按下去就真的凹下去一點：進度條在頁面下緣，手指壓在鈕上時看不到，這是鈕自己的回饋 */
+.page-slot.previewing.holding .hold-badge {
+  transform: translate(-50%, -50%) scale(.93);
+  box-shadow: 0 1px 2px rgba(0,0,0,.7), inset 0 0 12px rgba(0,0,0,.85); }
 .cand.previewing { border-color: var(--ink); box-shadow: 0 0 10px rgba(244,236,216,.3); }
 .cardrow { display: flex; gap: 6px; justify-content: center; }
 /* 本回合合計攻擊力：白色大字配金色星芒，放在該方見開き的正中央。

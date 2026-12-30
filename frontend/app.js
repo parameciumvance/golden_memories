@@ -1646,9 +1646,56 @@ function preview(pageIndex, page, el) {
   const slot = $("you-page");
   slot.classList.add("previewing");
   slot.tabIndex = 0;
+  holdBadge(slot);
   // preventScroll：窄螢幕上對焦會把畫面捲到那一頁，而候選列就在下面，捲走等於看不到
   slot.focus({ preventScroll: true });
   handLabel(I18n.t("battle.holdToConfirm"));
+}
+
+/* 中縫上那顆「長按確定」的圓鈕，照原作（教學2 的中央截圖：見開き中縫、名稱列上方
+   一顆深色圓鈕，寫著「長押しで決定」）。
+
+   為什麼是畫在這裡而不是寫進 index.html：renderPageSlot 每次都把頁面槽的內容整個
+   重畫，寫死在 HTML 裡的節點會被它清掉。而且它只在預覽時存在——沒有在等你確定的
+   時候，畫面上不該有一顆要你按的鈕。
+
+   pointer-events: none（在 CSS 裡）：鈕只是說明，按下去要落在頁面槽上，
+   長按的那一整套事件都掛在那裡。 */
+function holdBadge(slot) {
+  const b = document.createElement("div");
+  b.className = "hold-badge";
+  // 兩行，換行由各語言自己決定（文案裡的 \n）——中日英斷在不同的地方。
+  b.textContent = I18n.t("battle.holdBadge");
+  b.setAttribute("aria-hidden", "true");   // 同一句話選牌區的標題已經唸過了
+  slot.appendChild(b);
+  /* 鈕心的高度向版面問，不寫成卡高的固定比例。原作的規則是「鈕的下緣停在名稱列上」，
+     而名稱列在卡裡的位置會跟著卡寬跑：效果框保證看得到四行，那四行是用 em 算的，
+     卡愈小它們佔的比例愈大、插圖愈短。量過——寫死 46% 的話，--cw=230 壓到名字上
+     11px，--cw=120 壓到 27px。CSS 裡那個 top 是還沒量到以前的起手值。 */
+  const place = () => {
+    const banner = slot.querySelector(".card .banner");
+    if (!banner || !b.isConnected) return;
+    const slotTop = slot.getBoundingClientRect().top;
+    const top = banner.getBoundingClientRect().top - slotTop;
+    b.style.top = `${Math.round(top - b.offsetHeight / 2 - 2)}px`;
+    /* 放得下才放。星芒與名稱列之間就這麼高，而卡愈小這一段愈短——560～960px 寬的
+       版面卡寬只有 120px，這一段只剩 36px，鈕會疊在合計攻擊力的數字上，字也擠成
+       三行。那種時候寧可不畫：要按住這件事，選牌區標題那一行照樣說得清楚。
+       用透明而不是 display: none——還要繼續量它，量不到就再也回不來了。 */
+    const burstBottom = $("atk-you").getBoundingClientRect().bottom - slotTop;
+    b.classList.toggle("cramped", top - burstBottom < b.offsetHeight + 6);
+  };
+  place();
+  /* 量一次還不夠：卡圖是現做的 <img>，即使在快取裡，建出來的當下高度仍是 0，而插圖
+     與效果框分著卡裡剩下的高度——圖一載進來，名稱列就往下走（量過：--cw=230 時走了
+     53px，鈕會停在插圖正中間而不是名稱列上）。盯著插圖的尺寸重算，順便把字型載入
+     與改視窗大小一起接住。 */
+  const art = slot.querySelector(".card .art");
+  if (art && window.ResizeObserver) {
+    const ro = new ResizeObserver(place);
+    ro.observe(art);
+    b.ro = ro;            // 收掉預覽時要停掉，見 clearPreviewUi
+  }
 }
 
 function clearPreviewUi() {
@@ -1656,6 +1703,7 @@ function clearPreviewUi() {
   const slot = $("you-page");
   slot.classList.remove("previewing", "holding");
   slot.removeAttribute("tabindex");
+  for (const b of slot.querySelectorAll(".hold-badge")) { if (b.ro) b.ro.disconnect(); b.remove(); }
   for (const c of $("hand").querySelectorAll(".cand")) c.classList.remove("previewing");
 }
 
