@@ -190,6 +190,8 @@
     "roundHead": "Round {round}",
     "roundOf": "of {max}",
     "finalRound": "Final round",
+    "holdToConfirm": "Hold the page on the board to confirm — or press Enter",
+    "holdRelease": "Let go to cancel",
     "skip": "Skip animation »",
     "leaveConfirm": "Leave this battle?",
     "sideYou": "You",

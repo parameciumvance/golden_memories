@@ -83,6 +83,8 @@ const state = {
      跳到一半時「盤面是多少」與「畫面寫著多少」本來就不同，而只有前者可以拿來做判斷。
      名字不叫 shown——state.board.shown 已經是「這一側有沒有開著頁」了。 */
   display: { atks: [0, 0], hearts: [0, 0], shields: [0, 0] },
+  // 正在預覽、尚未送出的那一組：{index, page, el}。null 表示還沒選。
+  preview: null,
   tickers: { atks: [null, null], hearts: [null, null], shields: [null, null] },
 };
 
@@ -662,7 +664,14 @@ function renderPageSlot(slotId, page, { flip = false } = {}) {
     state.board.consecutives[idx] = !!(page && page.consecutive);
     // 剛畫上去的頁還沒有任何效果作用於其上，所以基準就是它自己——不跟著設的話，
     // 上一回合留下來的基準會拿來跟這一頁比，預覽一畫上去就先上了色。
-    if (page) { state.board.atks[idx] = page.atk; state.board.baseAtks[idx] = page.atk; }
+    if (page) {
+      state.board.atks[idx] = page.atk;
+      state.board.baseAtks[idx] = page.atk;
+      // 新畫上去的一頁直接顯示它自己的攻擊力，不從上一頁的數字跳上來——
+      // 那不是「這個值變了」，是換了一頁。跳號留給效果造成的增減。
+      stopTick("atks", idx);
+      state.display.atks[idx] = page.atk;
+    }
   }
   renderAtkTotal(side);
   slot.innerHTML = "";
@@ -1087,6 +1096,14 @@ function slotted(cands) {
 function renderHand(snap) {
   const hand = $("hand");
   hand.classList.remove("busy");
+  /* 重建候選列會換掉每一個 .cand 元素，預覽指著的那一個也在內。
+     只要這一輪還在等我們選牌、而且預覽的那一組還在候選裡，就把預覽接回新的元素上。
+     連線對戰裡對手一出牌就會推一次快照過來，順手清掉預覽的話，玩家會發現自己
+     正看著、甚至正按著的那一組突然不見了——而他什麼也沒做。
+     接得回去的時候**不**收頁面槽的狀態：收了會連按住的倒數一起取消。 */
+  const keepIndex = (state.preview && snap.awaiting_you) ? state.preview.index : null;
+  state.preview = null;
+  if (keepIndex === null) clearPreviewUi();
   hand.innerHTML = "";
   const label = document.createElement("div");
   label.className = "handlabel";
@@ -1125,7 +1142,7 @@ function renderHand(snap) {
     }
     const go = () => {
       if (tutBlocking() || c.classList.contains("tut-locked")) return;
-      pick(cand.index, p, c);
+      preview(cand.index, p, c);        // 點一下只是預覽，送出要在主畫面上按住
     };
     c.onclick = go;
     c.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
@@ -1133,6 +1150,12 @@ function renderHand(snap) {
   });
   hand.appendChild(row);
   markClipped(row);
+  if (keepIndex !== null) {
+    const again = (snap.candidates || []).find((c) => c.index === keepIndex);
+    const el = row.querySelector(`.cand[data-slot="${state.slots.indexOf(keepIndex)}"]`);
+    if (again && el && !el.classList.contains("tut-locked")) preview(keepIndex, again.page, el);
+    else clearPreviewUi();          // 那一組已經不在候選裡了（換回合了）
+  }
 }
 
 /* 演出期間不清空選牌區：候選卡留在原地變暗停用、你選的那組高亮，只換標題文字 */
@@ -1589,13 +1612,94 @@ async function playEvents(events) {
 
 // ---------- 動作 ----------
 
-async function pick(pageIndex, page, pickedEl) {
+/* 選牌是兩步（battle-ui〈玩家操作選牌〉：「對應原作長按選擇的操作」）。
+ *
+ *   點候選／按 1〜3 ─→ 預覽：那一組畫到主畫面，還沒送出，可以改點別組
+ *   在主畫面上按住 ─→ 確定：送出，進結算演出
+ *
+ * 為什麼要兩步：點一下就送出，等於沒有反悔的餘地。預覽把「看清楚」與「決定」
+ * 分開——那一組放大在主畫面上，與對手上一回合的頁並排看，才是原作選牌的樣子。
+ *
+ * 鍵盤不要求按住：「按住」在鍵盤上既無進度可言，也與鍵盤的重複輸入行為衝突。
+ * 焦點落在頁面槽上時 Enter 就是確定，Esc 取消。 */
+
+/* 按住多久才算。只定義在 CSS 的 --hold-ms 一處，JS 讀它——兩邊各寫一份，
+   進度條跑完的那一刻與真正送出的那一刻就會對不上。 */
+function holdMs() {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue("--hold-ms");
+  const n = parseFloat(raw);
+  return Number.isFinite(n) ? (raw.includes("ms") ? n : n * 1000) : 600;
+}
+
+function previewing() { return state.preview && !state.playing; }
+
+function preview(pageIndex, page, el) {
   if (state.playing) return;
-  // 選牌才是換卡的時機：清掉上一回合留在場上的對手頁，自己的頁換成剛選的這組
+  state.preview = { index: pageIndex, page, el };
+  // 預覽才是換卡的時機：清掉上一回合留在場上的對手頁（它與正在預覽的這一頁
+  // 不屬於同一回合，並排會讀成一次對戰），自己的頁換成正在看的這組。
   renderPageSlot("opp-page", null);
   renderPageSlot("you-page", page
     ? pageFromNumbers([page.left.number, page.right.number], page.atk, page.consecutive)
     : null);
+  for (const c of $("hand").querySelectorAll(".cand")) c.classList.toggle("previewing", c === el);
+  const slot = $("you-page");
+  slot.classList.add("previewing");
+  slot.tabIndex = 0;
+  // preventScroll：窄螢幕上對焦會把畫面捲到那一頁，而候選列就在下面，捲走等於看不到
+  slot.focus({ preventScroll: true });
+  handLabel(I18n.t("battle.holdToConfirm"));
+}
+
+function clearPreviewUi() {
+  holdEnd();
+  const slot = $("you-page");
+  slot.classList.remove("previewing", "holding");
+  slot.removeAttribute("tabindex");
+  for (const c of $("hand").querySelectorAll(".cand")) c.classList.remove("previewing");
+}
+
+/* 取消預覽：場上的頁留著（它就是你正在看的那一組），只是不再等你確定。
+   焦點送回那一組候選，鍵盤使用者不會掉在沒有焦點的畫面上。 */
+function cancelPreview() {
+  if (!state.preview) return;
+  const el = state.preview.el;
+  state.preview = null;
+  clearPreviewUi();
+  handLabel(I18n.t("battle.pickPrompt"));
+  if (el && el.isConnected) el.focus();
+}
+
+let holdTimer = null;
+
+/* 選牌區那一行標題。收成一個函式是因為兩步選牌要換三次說法；
+   鍵一律在呼叫端寫成字面值，`tests/test_i18n.py` 的「沒人使用的鍵」才掃得到。 */
+function handLabel(text) {
+  const label = $("hand").querySelector(".handlabel");
+  if (label) label.textContent = text;
+}
+
+function holdStart() {
+  if (!previewing() || holdTimer) return;
+  $("you-page").classList.add("holding");
+  // 按住的當下才說「鬆開就取消」：那是只有在按著的時候才用得上的一句話，
+  // 平時掛在上面只會把「要按住」這件事說得更模糊。
+  handLabel(I18n.t("battle.holdRelease"));
+  holdTimer = setTimeout(() => { holdTimer = null; commit(); }, holdMs());
+}
+
+function holdEnd() {
+  if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+  $("you-page").classList.remove("holding");
+  if (previewing()) handLabel(I18n.t("battle.holdToConfirm"));
+}
+
+async function commit() {
+  const chosen = state.preview;
+  if (!chosen || state.playing) return;
+  const { index: pageIndex, el: pickedEl } = chosen;
+  state.preview = null;
+  clearPreviewUi();
   setHandBusy(state.room ? I18n.t("online.waitingOpponent")
                          : I18n.t("battle.oppThinking"), pickedEl);
   try {
@@ -3736,6 +3840,37 @@ $("tut-home").onclick = () => goHome();
 /* 跳過＝「動畫我看過了」：連跳號一起停掉，數字直接到位。
    不只是設旗標——正在跑的那一格最長還要等 110ms 才會讀到它。 */
 $("skip-btn").onclick = () => { state.skip = true; syncDisplay({ instant: true }); };
+
+/* 主畫面上那一頁的「按住確定」。
+ *
+ * 用 pointer events 而不是 mousedown + touchstart：後者在觸控裝置上兩套都會觸發，
+ * 得自己去重。pointerleave／pointercancel 都算放開——手指滑出那一頁就不是在按它了。 */
+(() => {
+  const slot = $("you-page");
+  slot.addEventListener("pointerdown", (e) => {
+    if (!previewing()) return;
+    e.preventDefault();          // 不要順便選到卡面上的文字
+    slot.focus({ preventScroll: true });   // preventDefault 擋掉了預設的對焦，自己補
+    holdStart();
+  });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) {
+    slot.addEventListener(ev, holdEnd);
+  }
+  /* 預覽期間這一頁上的長按屬於「確定」，不開卡片詳情：觸控裝置上長按通常就是
+     contextmenu，兩個手勢會撞在一起。用捕獲階段攔下來，否則卡片自己掛的
+     oncontextmenu 先跑完才輪到這裡。
+     這不會讓卡片詳情變得不可達——同一組卡就在下方的候選列裡，那邊照樣開得起來。 */
+  slot.addEventListener("contextmenu", (e) => {
+    if (!previewing()) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+  /* 鍵盤不必按住：Enter／空白＝確定。 */
+  slot.addEventListener("keydown", (e) => {
+    if (!previewing()) return;
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); commit(); }
+  });
+})();
 $("again-btn").onclick = () => {
   $("result").classList.add("hidden");
   $("battle").classList.add("hidden");
@@ -3906,6 +4041,7 @@ document.addEventListener("keydown", (e) => {
     closeRules();
     $("picker").classList.add("hidden");
     $("deckio").classList.add("hidden");
+    cancelPreview();      // 預覽中按 Esc＝我再想想，場上的頁留著
     return;
   }
   if (state.playing || tutBlocking()) return;
@@ -3914,6 +4050,6 @@ document.addEventListener("keydown", (e) => {
   const n = parseInt(e.key, 10);
   const cand = n >= 1 ? state.slotted[n - 1] : null;   // 數字鍵對應「視覺槽位」而非伺服器順序
   const el = $("hand").querySelector(`.cand[data-slot="${n - 1}"]`);
-  if (cand && !(el && el.classList.contains("tut-locked"))) pick(cand.index, cand.page, el);
+  if (cand && !(el && el.classList.contains("tut-locked"))) preview(cand.index, cand.page, el);
 });
 loadMeta().catch((e) => { $("start-hint").textContent = errText(e); });

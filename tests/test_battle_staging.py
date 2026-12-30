@@ -63,6 +63,22 @@ async def _settle(c, timeout: float = 20.0) -> None:
     raise AssertionError("等不到演出結束")
 
 
+async def _play_round(c, slot: int = 0) -> None:
+    """打完一回合：選牌是兩步，點候選只是預覽，還要確定才送得出去。
+
+    確定走鍵盤那條（Enter）而不是按住：按住要等 `--hold-ms`，而這裡要的是「打一回合」
+    這個前提，不是驗手勢本身——手勢另有測試。
+    """
+    got = await c.js("(() => { const c = document.querySelectorAll('#hand .cand');"
+                     f" if (!c.length) return 'no-cand'; c[Math.min({slot}, c.length - 1)].click();"
+                     " return 'ok'; })()")
+    assert got == "ok", f"選不到候選：{got}"
+    await asyncio.sleep(0.2)
+    await c.js("(() => { document.getElementById('you-page').dispatchEvent("
+               "new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); return 1; })()")
+    await _settle(c)
+
+
 async def _start(c, *, rounds: int = 1) -> None:
     """開一場對局並打完指定回合數，讓場上有頁、有合計攻擊力。"""
     for sel, value in (("your-deck", DECK), ("ai-deck", OPP)):
@@ -71,10 +87,7 @@ async def _start(c, *, rounds: int = 1) -> None:
     await c.js("document.getElementById('start-btn').click(); 0")
     await asyncio.sleep(1.4)
     for _ in range(rounds):
-        got = await c.js("(() => { const c = document.querySelectorAll('#hand .cand');"
-                         " if (!c.length) return 'no-cand'; c[0].click(); return 'ok'; })()")
-        assert got == "ok", f"選不到候選：{got}"
-        await _settle(c)
+        await _play_round(c)
 
 
 # ---------------------------------------------------------------- 合計攻擊力的著色
@@ -431,9 +444,7 @@ def test_each_round_opens_with_a_banner():
         async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
             await _start(c)                       # 第 1 回合打完，場上有頁
             await c.js(_WATCH_BANNER)
-            await c.js("(() => { const c = document.querySelectorAll('#hand .cand');"
-                       " c[0].click(); return 1; })()")
-            await _settle(c)
+            await _play_round(c)
             # round_start 帶的是**下一個**要打的回合，演完之後 board.round 就是它。
             now = int(await c.js("state.board.round"))
             return now, json.loads(await c.js(_BANNER_STOP))
@@ -487,8 +498,12 @@ def test_skipping_skips_the_banner_too():
         async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
             await _start(c)
             await c.js(_WATCH_BANNER)
-            await c.js("(() => { const c = document.querySelectorAll('#hand .cand');"
-                       " c[0].click(); return 1; })()")
+            await c.js("(() => { document.querySelectorAll('#hand .cand')[0].click();"
+                       " return 1; })()")
+            await asyncio.sleep(0.2)
+            await c.js("(() => { document.getElementById('you-page').dispatchEvent("
+                       "new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));"
+                       " return 1; })()")
             await asyncio.sleep(0.05)
             await c.js("document.getElementById('skip-btn').click(); 0")
             await _settle(c)
@@ -526,3 +541,289 @@ def test_the_banner_does_not_move_anything():
         pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
     assert before == during == after, \
         f"字幕動到了版面：\n前 {before}\n中 {during}\n後 {after}"
+
+
+# ---------------------------------------------------------------- 選牌兩步
+
+# 真的按下去，不是呼叫 holdStart()：要驗的就是「按住這個手勢會送出」，
+# 繞過指標事件等於沒驗到綁定。CDP 沒有現成的長按，所以自己送 pointer 事件。
+_PRESS = """
+(() => {
+  const slot = document.getElementById('you-page');
+  const r = slot.getBoundingClientRect();
+  const at = {bubbles: true, cancelable: true, clientX: r.left + r.width / 2,
+              clientY: r.top + r.height / 2, pointerId: 1, pointerType: 'mouse',
+              isPrimary: true, button: 0, buttons: 1};
+  slot.dispatchEvent(new PointerEvent('pointerdown', at));
+  return 1;
+})()
+"""
+_RELEASE = """
+(() => {
+  const slot = document.getElementById('you-page');
+  slot.dispatchEvent(new PointerEvent('pointerup',
+    {bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true}));
+  return 1;
+})()
+"""
+_SENT = ("(() => JSON.stringify({sent: !!window.__sent, preview: !!state.preview,"
+         " playing: !!state.playing, busy:"
+         " document.getElementById('hand').classList.contains('busy')}))()")
+
+
+async def _spy_on_pick(c):
+    """攔下送出那一刻。不看畫面而看「有沒有真的發出請求」——預覽的重點就在於沒有。"""
+    await c.js("""
+        (() => { window.__sent = 0;
+          const real = window.fetch;
+          window.fetch = (...a) => { if (String(a[0]).includes('/api/pick/')) window.__sent++;
+                                     return real(...a); };
+          return 1; })()""")
+
+
+def test_clicking_a_candidate_only_previews_it():
+    """選取候選 SHALL 把它呈現於主畫面，且 SHALL NOT 送出（`battle-ui`〈玩家操作選牌〉）。"""
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            await _spy_on_pick(c)
+            await c.js("(() => { document.querySelectorAll('#hand .cand')[1].click(); return 1; })()")
+            await asyncio.sleep(0.4)
+            return json.loads(await c.js(
+                "JSON.stringify({sent: window.__sent, preview: !!state.preview,"
+                " slot: document.getElementById('you-page').className,"
+                " oppEmpty: document.getElementById('opp-page').children.length === 0,"
+                " shown: document.getElementById('you-page').children.length > 0,"
+                " handBusy: document.getElementById('hand').classList.contains('busy')})"))
+    try:
+        got = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert got["sent"] == 0, "點一下就送出了，沒有預覽這一步"
+    assert got["preview"], "沒有進入預覽狀態"
+    assert got["shown"], "主畫面上沒有畫出預覽的那一組"
+    assert "previewing" in got["slot"], f"頁面槽沒有標成預覽中：{got['slot']}"
+    assert got["oppEmpty"], "對手上一回合的頁沒有清掉——並排會讀成一次對戰"
+    assert not got["handBusy"], "候選列被鎖住了，這樣就改不了選擇"
+
+
+def test_the_preview_can_be_changed():
+    """預覽後 SHALL 可改選，主畫面 SHALL 改為呈現後選的那一組。"""
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            await _spy_on_pick(c)
+            seen = []
+            for i in (0, 2, 1):
+                await c.js(f"(() => {{ document.querySelectorAll('#hand .cand')[{i}].click();"
+                           " return 1; })()")
+                await asyncio.sleep(0.3)
+                seen.append(json.loads(await c.js(
+                    "JSON.stringify({idx: state.preview && state.preview.index,"
+                    " nums: [...document.querySelectorAll('#you-page .card .num')]"
+                    ".map(e => e.textContent),"
+                    " marked: [...document.querySelectorAll('#hand .cand')]"
+                    ".map(e => e.classList.contains('previewing'))})")))
+            sent = int(await c.js("window.__sent"))
+            return seen, sent
+    try:
+        seen, sent = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert sent == 0, "改選的過程中送出了"
+    assert len({tuple(r["nums"]) for r in seen}) == 3, \
+        f"主畫面沒跟著改選換頁：{[r['nums'] for r in seen]}"
+    assert seen[-1]["marked"] == [False, True, False], \
+        f"候選上只有最後選的那一組該標記：{seen[-1]['marked']}"
+
+
+def test_holding_the_page_sends_it():
+    """在主畫面上按住至所需時間 SHALL 送出。"""
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            await _spy_on_pick(c)
+            hold = float(await c.js("holdMs()"))
+            await c.js("(() => { document.querySelectorAll('#hand .cand')[0].click(); return 1; })()")
+            await asyncio.sleep(0.2)
+            await c.js(_PRESS)
+            await asyncio.sleep(hold / 1000 * 0.5)
+            half = int(await c.js("window.__sent"))
+            await asyncio.sleep(hold / 1000 * 0.8)
+            after = int(await c.js("window.__sent"))
+            return half, after
+    try:
+        half, after = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert half == 0, "按住時間還沒到就送出了"
+    assert after == 1, "按住夠久了卻沒送出"
+
+
+def test_letting_go_early_does_not_send_and_keeps_the_preview():
+    """按住未達時間即放開 SHALL 取消該次確定並保留預覽。"""
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            await _spy_on_pick(c)
+            hold = float(await c.js("holdMs()"))
+            await c.js("(() => { document.querySelectorAll('#hand .cand')[0].click(); return 1; })()")
+            await asyncio.sleep(0.2)
+            await c.js(_PRESS)
+            await asyncio.sleep(hold / 1000 * 0.4)
+            await c.js(_RELEASE)
+            await asyncio.sleep(hold / 1000 * 1.5)
+            return json.loads(await c.js(
+                "JSON.stringify({sent: window.__sent, preview: !!state.preview,"
+                " shown: document.getElementById('you-page').children.length > 0,"
+                " slot: document.getElementById('you-page').className})"))
+    try:
+        got = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert got["sent"] == 0, "按到一半放開還是送出了"
+    assert got["preview"] and got["shown"], "放開之後預覽不見了"
+    assert "holding" not in got["slot"], f"放開了卻還在倒數：{got['slot']}"
+
+
+def test_the_hold_shows_how_far_along_it_is():
+    """按住期間 SHALL 呈現確定進度的回饋。"""
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            await _spy_on_pick(c)
+            await c.js("(() => { document.querySelectorAll('#hand .cand')[0].click(); return 1; })()")
+            await asyncio.sleep(0.2)
+            read = ("(() => { const s = document.getElementById('you-page');"
+                    " const st = getComputedStyle(s, '::after');"
+                    " return JSON.stringify({cls: s.className, op: st.opacity,"
+                    " tf: st.transform, label: document.querySelector('.handlabel').textContent});"
+                    " })()")
+            before = json.loads(await c.js(read))
+            await c.js(_PRESS)
+            await asyncio.sleep(0.25)
+            during = json.loads(await c.js(read))
+            await c.js(_RELEASE)
+            await asyncio.sleep(0.2)
+            after = json.loads(await c.js(read))
+            return before, during, after
+    try:
+        before, during, after = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert float(before["op"]) == 0, "還沒按就有進度回饋"
+    assert float(during["op"]) > 0, "按住時沒有任何進度回饋"
+    assert during["tf"] != before["tf"], \
+        f"進度條沒有在走：{before['tf']} → {during['tf']}"
+    assert during["label"] != before["label"], "按住期間沒告訴玩家鬆開會取消"
+    assert float(after["op"]) == 0, "放開之後進度回饋還留著"
+
+
+def test_the_keyboard_walks_both_steps_without_holding():
+    """鍵盤 SHALL 能完成預覽與確定兩步，且確定 SHALL NOT 要求按住。"""
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            await _spy_on_pick(c)
+            # 第一步：數字鍵預覽
+            await c.js("""(() => { document.dispatchEvent(new KeyboardEvent('keydown',
+                       {key: '1', bubbles: true})); return 1; })()""")
+            await asyncio.sleep(0.3)
+            mid = json.loads(await c.js(
+                "JSON.stringify({sent: window.__sent, preview: !!state.preview,"
+                " focused: document.activeElement.id})"))
+            # 第二步：Enter 直接確定，不按住
+            await c.js("""(() => { document.getElementById('you-page').dispatchEvent(
+                       new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); return 1; })()""")
+            await asyncio.sleep(0.3)
+            return mid, int(await c.js("window.__sent"))
+    try:
+        mid, sent = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert mid["sent"] == 0 and mid["preview"], "數字鍵沒有停在預覽，或直接送出了"
+    assert mid["focused"] == "you-page", \
+        f"預覽後焦點沒落在頁面槽上（在 {mid['focused']}），鍵盤走不到第二步"
+    assert sent == 1, "Enter 沒有送出——鍵盤被要求按住了"
+
+
+def test_escape_cancels_the_preview_and_returns_focus():
+    """預覽中按 Esc SHALL 取消確定狀態，焦點 SHALL 回到候選。"""
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            await _spy_on_pick(c)
+            await c.js("(() => { document.querySelectorAll('#hand .cand')[0].click(); return 1; })()")
+            await asyncio.sleep(0.25)
+            await c.js("""(() => { document.dispatchEvent(new KeyboardEvent('keydown',
+                       {key: 'Escape', bubbles: true})); return 1; })()""")
+            await asyncio.sleep(0.25)
+            return json.loads(await c.js(
+                "JSON.stringify({sent: window.__sent, preview: !!state.preview,"
+                " slot: document.getElementById('you-page').className,"
+                " focusedCand: document.activeElement.classList.contains('cand')})"))
+    try:
+        got = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert got["sent"] == 0, "Esc 竟然送出了"
+    assert not got["preview"], "Esc 之後還在等確定"
+    assert "previewing" not in got["slot"], f"頁面槽還標著預覽中：{got['slot']}"
+    assert got["focusedCand"], "Esc 之後焦點沒回到候選，鍵盤使用者會掉在沒有焦點的畫面上"
+
+
+def test_a_long_press_on_the_preview_does_not_open_the_card_detail():
+    """預覽期間頁面槽上的長按屬於確定，SHALL NOT 開卡片詳情；
+    但候選列上同一張卡 SHALL 仍開得起來。"""
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            await _spy_on_pick(c)
+            await c.js("(() => { document.querySelectorAll('#hand .cand')[0].click(); return 1; })()")
+            await asyncio.sleep(0.25)
+            menu = ("(() => { const el = document.querySelector('%s');"
+                    " el.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true,"
+                    " cancelable: true})); return 1; })()")
+            await c.js(menu % "#you-page .card")
+            await asyncio.sleep(0.25)
+            onBoard = await c.js(
+                "!document.getElementById('card-detail').classList.contains('hidden')")
+            await c.js(menu % "#hand .cand .card")
+            await asyncio.sleep(0.25)
+            inHand = await c.js(
+                "!document.getElementById('card-detail').classList.contains('hidden')")
+            return bool(onBoard), bool(inHand)
+    try:
+        on_board, in_hand = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert not on_board, "預覽中長按主畫面那一頁開了卡片詳情，會跟確定手勢撞在一起"
+    assert in_hand, "候選列上開不了卡片詳情——那是預覽期間唯一的入口"
+
+
+def test_the_hold_target_does_not_stop_the_page_from_scrolling():
+    """`touch-action: none` SHALL 只落在預覽中的那一格，SHALL NOT 外擴到容器——
+    設在容器上，窄螢幕的對戰畫面就整個捲不動了。"""
+    async def run():
+        async with shot.open_app(430, 820, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            await c.js("(() => { document.querySelectorAll('#hand .cand')[0].click(); return 1; })()")
+            await asyncio.sleep(0.3)
+            return json.loads(await c.js(
+                "JSON.stringify((() => {"
+                " const ta = (el) => el ? getComputedStyle(el).touchAction : null;"
+                " const slot = document.getElementById('you-page');"
+                " const chain = [];"
+                " for (let e = slot.parentElement; e; e = e.parentElement)"
+                "   chain.push([e.id || e.className, ta(e)]);"
+                " return {slot: ta(slot), chain,"
+                "         oppSlot: ta(document.getElementById('opp-page'))};"
+                "})())"))
+    try:
+        got = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert got["slot"] == "none", f"預覽中的那一格沒有擋掉捲動手勢：{got['slot']}"
+    assert got["oppSlot"] != "none", "對手那一格也被擋了，那裡沒有要按住的東西"
+    blocked = [row for row in got["chain"] if row[1] == "none"]
+    assert not blocked, f"touch-action 外擴到容器了，整個畫面會捲不動：{blocked}"

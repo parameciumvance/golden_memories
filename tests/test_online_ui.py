@@ -97,8 +97,55 @@ async def _pair(a, b):
 
 
 async def _pick_first(c):
+    """選第一組並送出。
+
+    選牌是兩步（polish-battle-staging〈玩家操作選牌〉）：點候選＝預覽，在主畫面上
+    按住或按 Enter＝確定。這裡走鍵盤那條——按住要等 `--hold-ms`，Enter 一次就到，
+    而連線對戰要驗的是送出之後的事，不是手勢本身。
+    """
     await c.js('(() => { const el = document.querySelector("#hand .cand");'
                ' el.click(); return 1; })()')
+    await asyncio.sleep(0.2)
+    await c.js('(() => { document.getElementById("you-page").dispatchEvent('
+               'new KeyboardEvent("keydown", {key: "Enter", bubbles: true})); return 1; })()')
+
+
+def test_the_opponents_pick_does_not_wipe_my_preview():
+    """對手出牌推過來的快照 SHALL NOT 清掉我正在預覽的那一組。
+
+    選牌兩步之後，預覽是玩家「已經做了一半」的操作。對手一出牌，伺服器就推一份
+    新快照過來，介面照例重建候選列——順手把預覽清掉的話，玩家會發現自己正看著、
+    甚至正按著的那一組突然不見了，而他什麼也沒做。實作時就是這樣撞出來的。
+    """
+    async def run():
+        async with shot.open_app(1100, 820, lang="zh-TW") as a:
+            async with shot.another_tab(1100, 820, lang="zh-TW") as b:
+                await _pair(a, b)
+                # B 先預覽（不送出）
+                await b.js('(() => { document.querySelector("#hand .cand").click();'
+                           ' return 1; })()')
+                await asyncio.sleep(0.3)
+                before = json.loads(await b.js(
+                    'JSON.stringify({preview: !!state.preview,'
+                    ' idx: state.preview && state.preview.index})'))
+                # A 出牌：B 會收到一份新快照
+                await _pick_first(a)
+                await _until(b, "state.snapshot && state.snapshot.awaiting_opponent === false"
+                                " || true", "B 收到推送")
+                await asyncio.sleep(1.0)
+                after = json.loads(await b.js(
+                    'JSON.stringify({preview: !!state.preview,'
+                    ' idx: state.preview && state.preview.index,'
+                    ' slot: document.getElementById("you-page").className,'
+                    ' shown: document.getElementById("you-page").children.length > 0})'))
+                return before, after
+    before, after = _run(run)
+    assert before["preview"], "前提不成立：B 沒有進入預覽"
+    assert after["preview"], "對手一出牌，我的預覽就被清掉了"
+    assert after["idx"] == before["idx"], \
+        f"預覽被換成了別組：{before['idx']} → {after['idx']}"
+    assert after["shown"] and "previewing" in after["slot"], \
+        f"主畫面上的預覽不見了：{after['slot']}"
 
 
 def test_two_tabs_can_start_a_match_by_room_code():

@@ -390,7 +390,11 @@ def test_skipping_the_playback_does_not_skip_the_coaching():
         async with shot.open_app(lang="zh-TW", seed=7) as c:
             await _start_tutorial(c)
             await _advance(c, 4)                      # 講完 briefing，按下指定的那一組
+            # 兩步選牌：點候選＝預覽，Enter＝確定。確定之後才有演出可跳。
             await c.js('document.querySelector("#hand .cand.tut-pick").click(); 0')
+            await asyncio.sleep(0.25)
+            await c.js('document.getElementById("you-page").dispatchEvent('
+                       'new KeyboardEvent("keydown", {key: "Enter", bubbles: true})); 0')
             await asyncio.sleep(0.25)
             await c.js('document.getElementById("skip-btn").click(); 0')   # 立刻跳過演出
             end = asyncio.get_event_loop().time() + 20
@@ -491,6 +495,11 @@ DRIVE = """(async () => {
       $$("coach-next").click();
     } else if (state.playing) {
       await wait(140); continue;
+    } else if (state.preview) {
+      // 選牌是兩步（polish-battle-staging）：點一下只是預覽，還要確定才送得出去。
+      // 驅動腳本走鍵盤那條路——按住要等 --hold-ms，鍵盤的 Enter 一次就到。
+      $$("you-page").dispatchEvent(new KeyboardEvent("keydown",
+        {key: "Enter", bubbles: true}));
     } else {
       const c = document.querySelector("#hand .cand.tut-pick")
             || document.querySelector("#hand .cand:not(.tut-locked)");

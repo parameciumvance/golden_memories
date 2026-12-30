@@ -17,6 +17,10 @@
      都得扣掉它。那些算式一律引用這個變數，不要再寫死數字：先前五處寫死 2px 的
      地方散在三個區塊、其中一處還在 media query 裡，改粗細時很難找齊。 */
   --cbw: 3px;
+  /* 選牌第二步要按住多久。只定義在這裡，JS 讀這個值（見 app.js 的 holdMs）——
+     進度條是 CSS transition 跑的，兩邊各寫一份時間，條跑完的那一刻與真正送出的
+     那一刻就會對不上。 */
+  --hold-ms: 600ms;
   /* 卡框的金：實卡是有反光的金箔，單一色讀起來是黃框而非金框，所以給它明暗。
      明暗的走向與 .primary 按鈕同一套語彙（亮在上、暗在下），不是另發明一套。 */
   --cframe: linear-gradient(160deg,#f6dc8a 0%,#e8b84b 16%,#8f6a1e 40%,#f1cf6e 56%,#9c7424 76%,#e8b84b 100%);
@@ -258,9 +262,28 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .field { --cw: 120px; }   /* 宣告在 .field 而非 .pages：.fieldaux 讓位給星芒時也要用到卡寬 */
 .pages { display: flex; flex-direction: column; align-items: center; gap: 32px;
   position: relative; }
-.page-slot { height: calc(var(--cw) * 1.45 + 8px); display: flex; gap: 6px;
+/* position: relative 是給預覽的進度條定位用的（.page-slot.previewing::after）。
+   不影響合計攻擊力那兩顆：它們是 .pages 的子元素，定位對的是 .pages。 */
+.page-slot { position: relative; height: calc(var(--cw) * 1.45 + 8px); display: flex; gap: 6px;
   justify-content: center; align-items: center; }
 .page { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+/* ---- 選牌第二步：在主畫面上按住那一頁才算確定 ---- */
+/* 預覽中的那一頁。只給一圈柔光，不加實框：旁邊已經有卡框（金）與候選選中框（象牙白），
+   再加第三種框就分不出誰是誰了。touch-action 只設在這一格，不往容器外擴——
+   設在容器上，窄螢幕的對戰畫面就捲不動了。 */
+.page-slot.previewing { outline: none; touch-action: none;
+  filter: drop-shadow(0 0 10px rgba(244,236,216,.35)); }
+/* 進度條，不是進度環：環在 116px 寬的卡上只剩幾個像素的弧，讀不出走到哪了。
+   條壓在那一頁的下緣，寬度就是那一頁的寬度，走完＝送出。 */
+.page-slot.previewing::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px;
+  height: 4px; border-radius: 2px; background: var(--ink);
+  transform: scaleX(0); transform-origin: left center; opacity: 0; }
+.page-slot.previewing.holding::after { opacity: 1; transform: scaleX(1);
+  transition: transform var(--hold-ms) linear, opacity .08s; }
+/* 按住期間整頁微微壓下去：手機上進度條在指頭底下看不見，這一下是另一個回饋。 */
+.page-slot.previewing.holding { filter: drop-shadow(0 0 14px rgba(244,236,216,.55)); }
+.cand.previewing { border-color: var(--ink); box-shadow: 0 0 10px rgba(244,236,216,.3); }
 .cardrow { display: flex; gap: 6px; justify-content: center; }
 /* 本回合合計攻擊力：白色大字配金色星芒，放在該方見開き的正中央。
  * 絕對定位（.pages 已是 position: relative），所以它多大都不會動到固定的版面高度。
