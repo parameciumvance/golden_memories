@@ -1308,6 +1308,34 @@ function toast(text, cls) {
 }
 function hideToast() { $("toast").className = "toast"; }
 
+/* 回合開場字幕。
+ *
+ * 跳過時整個不出現：跳過的意思是「動畫我看過了」，而字幕純粹是動畫——回合數同時
+ * 寫在左上角那塊牌子上，資訊不會因此漏掉。
+ *
+ * 最終回合另外標一行。最後一回合的選擇與其他回合不同（之後只剩比較剩餘 HP），
+ * 這件事不該要玩家自己從回合數推算。判定讀快照的 max_rounds，不在前端寫死 10。 */
+function showRoundBanner(round) {
+  if (state.skip) return false;
+  const el = $("round-banner");
+  el.textContent = "";
+  const n = document.createElement("div");
+  n.className = "rb-n";
+  n.textContent = I18n.t("battle.roundHead", { round });
+  el.appendChild(n);
+  const max = state.snapshot && state.snapshot.max_rounds;
+  if (max && round >= max) {
+    const f = document.createElement("div");
+    f.className = "rb-final";
+    f.textContent = I18n.t("battle.finalRound");
+    el.appendChild(f);
+  }
+  el.classList.add("show");
+  return true;
+}
+
+function hideRoundBanner() { $("round-banner").classList.remove("show"); }
+
 /* block 動作的 what → 文本鍵。引擎那邊是 effects._BLOCKS。
    認不得的 what 照原值印出來，不讓它變成一行空白。 */
 const blockText = (what) => (
@@ -1324,7 +1352,13 @@ async function step(ev) {
       state.atkFrozen = true;               // 到 reveal 為止，事件帶的 atks 都是歸零後的值
       updateBoard(ev);                      // 不清場：上一回合的對頁留到玩家選牌時才換掉
       logLine("log.round", { round: ev.round, who: ofSide(ev.first) }, null, true);
-      await d(420);
+      if (showRoundBanner(ev.round)) {
+        await d(760);
+        hideRoundBanner();
+        await d(200);                       // 等它淡完再往下演，別讓字幕壓著開牌
+      } else {
+        await d(420);
+      }
       break;
     case "reveal": {
       state.atkFrozen = false;

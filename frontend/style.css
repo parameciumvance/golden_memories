@@ -668,6 +668,36 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
      這個目的（決策 7）。 */
   max-width: min(90%, 520px); text-align: center; }
 .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+/* 回合開場字幕。絕對定位在 .pages 上、pointer-events: none：它不進任何固定高度區域的
+   流排，所以〈畫面佈局穩定〉自動成立，不必為它另外保留空間。
+   比 .toast 高一層：兩者都壓在盤面中央，回合開場時字幕才是要讀的那一個。 */
+/* top 不是 50%：盤面的正中央正是我方見開き中縫那顆合計攻擊力星芒所在，
+   字幕壓上去會跟一顆金色的放射星芒疊在一起。往上挪一點，落在上一組見開き的
+   卡號列上——那裡只有小字。 */
+.roundbanner { position: absolute; left: 50%; top: 44%; z-index: 7;
+  transform: translate(-50%, -50%) scale(.86); opacity: 0; pointer-events: none;
+  transition: opacity .18s ease-out, transform .18s ease-out;
+  text-align: center; white-space: nowrap; }
+/* 柔光底。字幕壓著的是見開き的卡圖與中縫那顆星芒——窄螢幕上第二行正好落在星芒上，
+   只靠描邊讀不出來。用沒有邊界的放射狀暗底把字底下壓暗一圈：有框的方塊會變成
+   卡框、候選框之外的第三層框，這個不會。 */
+.roundbanner::before { content: ""; position: absolute; left: 50%; top: 50%;
+  width: 190%; height: 320%; transform: translate(-50%, -50%); z-index: -1;
+  background: radial-gradient(ellipse at center, rgba(8,6,3,.92) 0%,
+              rgba(8,6,3,.78) 42%, rgba(8,6,3,0) 72%); }
+.roundbanner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+/* 字級比 .toast 大得多：這是一塊字幕，不是一則提示。不給底色與框——
+   底下是兩張見開き的卡圖，再疊一個方塊會變成第三層框；用描邊讓字自己浮出來，
+   手法與 .atk-num 同一套。 */
+/* 字級跟著視窗縮：寬螢幕上要像一塊字幕，430px 寬的畫面上 44px 會橫跨整個盤面。 */
+.roundbanner .rb-n { font-size: clamp(28px, 5.2vw, 44px); font-weight: 900; letter-spacing: .02em;
+  color: var(--ink);
+  text-shadow: 0 0 10px rgba(0,0,0,.9), 2px 2px 0 #241a0c, -2px 2px 0 #241a0c,
+               2px -2px 0 #241a0c, -2px -2px 0 #241a0c; }
+.roundbanner .rb-final { display: block; margin-top: 2px; font-size: clamp(13px, 2.1vw, 18px); font-weight: 800;
+  letter-spacing: .08em; color: var(--gold);
+  text-shadow: 0 0 8px rgba(0,0,0,.9), 1px 1px 0 #241a0c, -1px 1px 0 #241a0c; }
 .toast.fx { border-color: var(--gold); color: var(--gold); }
 .toast.set { border-color: var(--gold); color: #ffd76a; }
 .toast.lucky { border-color: #7fd3ff; color: #7fd3ff; }

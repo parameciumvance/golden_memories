@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -404,3 +405,124 @@ def test_a_running_tick_does_not_hold_up_the_next_event():
         pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
     assert base < mid < base + 40, f"前提不成立：第二則事件丟出時跳號已經走完（{base} → {mid}）"
     assert took < 50, f"套用一則事件花了 {took:.0f}ms——演出被跳號擋住了"
+
+
+# ---------------------------------------------------------------- 回合開場字幕
+
+_WATCH_BANNER = """
+(() => {
+  window.__banner = [];
+  const el = document.getElementById('round-banner');
+  const push = () => window.__banner.push(
+    {show: el.classList.contains('show'), text: el.innerText.trim()});
+  push();
+  window.__bobs = new MutationObserver(push);
+  window.__bobs.observe(el, {attributes: true, childList: true, subtree: true,
+                            characterData: true});
+  return 1;
+})()
+"""
+_BANNER_STOP = "(() => { window.__bobs.disconnect(); return JSON.stringify(window.__banner); })()"
+
+
+def test_each_round_opens_with_a_banner():
+    """每回合的演出 SHALL 以標示回合數的字幕開場（`battle-ui`〈回合開場有字幕〉）。"""
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)                       # 第 1 回合打完，場上有頁
+            await c.js(_WATCH_BANNER)
+            await c.js("(() => { const c = document.querySelectorAll('#hand .cand');"
+                       " c[0].click(); return 1; })()")
+            await _settle(c)
+            # round_start 帶的是**下一個**要打的回合，演完之後 board.round 就是它。
+            now = int(await c.js("state.board.round"))
+            return now, json.loads(await c.js(_BANNER_STOP))
+    try:
+        now, seen = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    shown = [row for row in seen if row["show"] and row["text"]]
+    assert shown, f"整回合都沒有字幕出現：{seen}"
+    nums = {int(n) for row in shown for n in re.findall(r"\d+", row["text"])}
+    assert now in nums, \
+        f"字幕說的回合數與盤面對不上：字幕 {[r['text'] for r in shown]}、盤面第 {now} 回合"
+    assert not seen[-1]["show"], "字幕沒有自行消失"
+
+
+def test_the_final_round_says_so():
+    """最終回合的字幕 SHALL 標示它是最終回合，且判定讀快照的 max_rounds。"""
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            out = {}
+            out["middle"] = await c.js(
+                "(() => { showRoundBanner(2);"
+                " return document.getElementById('round-banner').innerText.trim(); })()")
+            out["final"] = await c.js(
+                "(() => { showRoundBanner(state.snapshot.max_rounds);"
+                " return document.getElementById('round-banner').innerText.trim(); })()")
+            # max_rounds 若改成 3，第 3 回合就該是最終回合——判定不是寫死的 10。
+            out["moved"] = await c.js(
+                "(() => { state.snapshot.max_rounds = 3; showRoundBanner(3);"
+                " return document.getElementById('round-banner').innerText.trim(); })()")
+            out["notYet"] = await c.js(
+                "(() => { showRoundBanner(2);"
+                " return document.getElementById('round-banner').innerText.trim(); })()")
+            return out
+    try:
+        got = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert "\n" not in got["middle"], f"一般回合不該有第二行：{got['middle']!r}"
+    assert "\n" in got["final"], f"最終回合沒有標示：{got['final']!r}"
+    assert "\n" in got["moved"], \
+        f"max_rounds 改成 3 之後第 3 回合仍不是最終回合，判定寫死了：{got['moved']!r}"
+    assert "\n" not in got["notYet"], \
+        f"max_rounds 為 3 時第 2 回合不該標成最終回合：{got['notYet']!r}"
+
+
+def test_skipping_skips_the_banner_too():
+    """跳過演出時 SHALL NOT 出現字幕。"""
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            await c.js(_WATCH_BANNER)
+            await c.js("(() => { const c = document.querySelectorAll('#hand .cand');"
+                       " c[0].click(); return 1; })()")
+            await asyncio.sleep(0.05)
+            await c.js("document.getElementById('skip-btn').click(); 0")
+            await _settle(c)
+            return json.loads(await c.js(_BANNER_STOP))
+    try:
+        seen = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert not any(row["show"] for row in seen), f"按了跳過字幕還是出現了：{seen}"
+
+
+def test_the_banner_does_not_move_anything():
+    """字幕 SHALL NOT 改變任何區域的位置或高度（見〈畫面佈局穩定〉）。"""
+    box = ("(() => { const r = (id) => { const e = document.getElementById(id);"
+           " const b = e.getBoundingClientRect();"
+           " return [Math.round(b.top), Math.round(b.left),"
+           " Math.round(b.width), Math.round(b.height)]; };"
+           " return JSON.stringify({you: r('you-bar'), opp: r('opp-bar'),"
+           " pages: r('you-page'), hand: r('hand'), log: r('log')}); })()")
+
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            before = json.loads(await c.js(box))
+            await c.js("(() => { showRoundBanner(state.snapshot.max_rounds); return 1; })()")
+            await asyncio.sleep(0.3)
+            during = json.loads(await c.js(box))
+            await c.js("(() => { hideRoundBanner(); return 1; })()")
+            await asyncio.sleep(0.3)
+            after = json.loads(await c.js(box))
+            return before, during, after
+    try:
+        before, during, after = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert before == during == after, \
+        f"字幕動到了版面：\n前 {before}\n中 {during}\n後 {after}"

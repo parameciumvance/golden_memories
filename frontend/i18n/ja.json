@@ -189,6 +189,7 @@
   "battle": {
     "roundHead": "ラウンド {round}",
     "roundOf": "／全 {max}",
+    "finalRound": "最終ラウンド",
     "skip": "演出をスキップ »",
     "leaveConfirm": "このバトルをやめますか？",
     "sideYou": "あなた",

@@ -189,6 +189,7 @@
   "battle": {
     "roundHead": "第 {round} 回合",
     "roundOf": "／共 {max}",
+    "finalRound": "最終回合",
     "skip": "跳過演出 »",
     "leaveConfirm": "離開這局對戰？",
     "sideYou": "你",
