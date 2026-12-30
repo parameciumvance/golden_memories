@@ -35,20 +35,22 @@
 
 ### 決策 2：跳號靠「顯示值」與「盤面值」分離，不靠動畫
 
-`state.board` 繼續只放引擎給的值。另立 `state.shown = { atks: [], hearts: [], shields: [] }`，是畫面目前顯示到哪裡。
+`state.board` 繼續只放引擎給的值。另立 `state.display = { atks: [], hearts: [], shields: [] }`，是畫面目前顯示到哪裡。（實作時改名：原本寫的是 `state.shown`，但 `state.board.shown` 已經是「這一側有沒有開著頁」。）
 
-- `renderBars()` 與 `renderAtkTotal()` 一律讀 `state.shown`。
-- `updateBoard()` 寫完 `state.board` 之後，對這三項各起一個 ticker：每一格把 `state.shown` 往目標推 ±1，然後只改那一個數字的 `textContent`（不是整段 `renderBars()`）。
+- `renderBars()` 與 `renderAtkTotal()` 的**數字**一律讀 `state.display`；心之力與盾的數字包進 `.statnum`，跳號才改得動單一個數字而不必整段重繪。
+- `updateBoard()` 寫完 `state.board` 之後，對這三項各起一個 ticker：每一格把 `state.display` 往目標推 ±1，然後只改那一個數字的 `textContent`（不是整段 `renderBars()`）。合計攻擊力也走這條捷徑——實作時量到，每格重建整顆星芒會讓差 20 格的跳號花掉近 900ms。
 - 同一項若已有 ticker 在跑，**不新起一個**，只換掉它的目標值——spec 的〈連續變化不重跳〉就是這條。
-- `state.skip` 為真、或離開對局（`state.matchId` 變了）時，ticker 直接把 `shown` 設成目標並停掉。
+- `state.skip` 為真、或開新局時，ticker 直接把 `display` 設成目標並停掉。
 
 為什麼不用 CSS 動畫或 `requestAnimationFrame` 插值：要的是「一格一格」的離散感，不是平滑補間；而且數字必須隨時是整數，CSS 做不到逐格換字。
 
-**整段重繪的問題怎麼解**：`renderBars()` 仍然整段重繪（它還要處理頭像、SET 格、先攻徽章），但它重繪後寫進去的是 `state.shown` 的值，所以跳到一半被重繪也只是原地重畫同一個數字，ticker 下一格繼續。這比「讓 `renderBars` 不要重繪」便宜得多，也不必拆解那段 HTML。
+**整段重繪的問題怎麼解**：`renderBars()` 仍然整段重繪（它還要處理頭像、SET 格、先攻徽章），但它重繪後寫進去的是 `state.display` 的值，所以跳到一半被重繪也只是原地重畫同一個數字，ticker 下一格繼續。這比「讓 `renderBars` 不要重繪」便宜得多，也不必拆解那段 HTML。
 
 ### 決策 3：節拍固定總時長，不固定每格時間
 
-每格 `clamp(總時長 / 差值, 下限, 上限)`。差 1 格時就是一次 `bump`（視覺上與現狀相同），差 20 格時每格縮到下限、總時長不失控。
+每格 `clamp(總時長 / 差值, 下限, 上限)`。差 1 格時就是一次看得見的停頓，差 20 格時每格縮短、總時長不失控。
+
+**間隔一個目標只算一次。** 實作時先寫成「每格照剩餘距離重算」，結果越接近目標每格越慢（剩 1 格時算出來的是上限），差 20 格量到 860ms——預算的近三倍。改為起跑時定速、目標換了才重新定速：這樣「差 1 格的慢速」也不會被帶進後面那段差 40 格的跳號裡。
 
 替代方案「每格固定 40ms」被否決：合計攻擊力一次被改動 30 點並不罕見（大招），那會變成 1.2 秒的跳號卡在 `effect_applied` 的 520ms 節拍裡，演出會明顯脫節。
 

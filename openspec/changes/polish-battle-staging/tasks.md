@@ -1,22 +1,22 @@
 ## 1. 基準攻擊力送到前端
 
-- [ ] 1.1 `Game.emit()` 的盤面快照加 `base_atks`（`[p.round_initial_atk for p in self.players]`）；驗收：新增引擎測試，開牌後以效果改動攻擊力，斷言該事件同時帶 `atks` 與 `base_atks` 且兩者不同，而 `round_start` 的兩者相同
-- [ ] 1.2 `views.py` 的 `_self_view` 與 `_opponent_view` 加 `round_initial_atk`；驗收：新增 API 測試，開牌後取快照，斷言雙方視角都讀得到該值且等於引擎內的值
-- [ ] 1.3 確認 `_opponent_view` 露出基準值不洩漏隱藏資訊；驗收：對照 `battle-api`〈視角過濾〉的既有測試——對手的當前攻擊力本來就可見（已開牌），基準值是同一頁的屬性，不構成新的資訊洩漏；若判定有疑慮則改為只在自己視角提供並於此處記下理由
+- [x] 1.1 `Game.emit()` 的盤面快照加 `base_atks`（`[p.round_initial_atk for p in self.players]`）；驗收：新增引擎測試，開牌後以效果改動攻擊力，斷言該事件同時帶 `atks` 與 `base_atks` 且兩者不同，而 `round_start` 的兩者相同
+- [x] 1.2 `views.py` 的 `_self_view` 與 `_opponent_view` 加 `round_initial_atk`；驗收：新增 API 測試，開牌後取快照，斷言雙方視角都讀得到該值且等於引擎內的值
+- [x] 1.3 確認 `_opponent_view` 露出基準值不洩漏隱藏資訊；驗收：對照 `battle-api`〈視角過濾〉的既有測試——對手的當前攻擊力本來就可見（已開牌），基準值是同一頁的屬性，不構成新的資訊洩漏；若判定有疑慮則改為只在自己視角提供並於此處記下理由。**結論：不構成新的洩漏，兩個視角都提供。** `_apply_pick` 只在 `_resolve_round` 內、雙方都選完牌之後才跑，所以 `current_page`／`current_atk`／`round_initial_atk` 是同一刻寫入的，曝光時機完全相同；新測試 `test_the_opponents_baseline_is_no_more_visible_than_their_page` 把這件事釘住
 
 ## 2. 合計攻擊力依增減著色
 
-- [ ] 2.1 前端 `state.board` 加 `baseAtks`，由 `updateBoard()` 自事件的 `base_atks` 套用（比照既有 `atks` 的座位對調）；驗收：以瀏覽器探針讀 `state.board.baseAtks`，開牌後與 `atks` 相同
-- [ ] 2.2 `renderAtkTotal()` 依 `board.atks[idx]` 與 `board.baseAtks[idx]` 的大小關係套 `.num-up`／`.num-down`，相等時不套；驗收：新增測試，跑一場有攻擊力增減效果的對局，量該元素的 `color` 在增、減、回到基準三種時點各為何
-- [ ] 2.3 確認候選區的 `.cand-atk` 不套色；驗收：同一場對局中量候選上的合計攻擊力顏色，恆為原色
+- [x] 2.1 前端 `state.board` 加 `baseAtks`，由 `updateBoard()` 自事件的 `base_atks` 套用（比照既有 `atks` 的座位對調）；驗收：以瀏覽器探針讀 `state.board.baseAtks`，開牌後與 `atks` 相同。**實作追加**：`applySnapshot` 的「沿用上一輪」分支與 `renderPageSlot` 也要跟著設基準——只留 `atks` 的話，留在場上的頁會拿去跟歸零後的基準比而莫名上色；剛畫上去的預覽頁則會拿上一回合的基準比
+- [x] 2.2 `renderAtkTotal()` 依 `board.atks[idx]` 與 `board.baseAtks[idx]` 的大小關係套 `.num-up`／`.num-down`，相等時不套；驗收：新增測試，跑一場有攻擊力增減效果的對局，量該元素的 `color` 在增、減、回到基準三種時點各為何。**做法調整**：三種狀態改以合成事件驅動 `updateBoard()`（理由寫在 `tests/test_battle_staging.py` 的檔頭）；另需 `.atk-num.num-up`／`.atk-num.num-down` 兩個 class 的規則，否則壓不過 `.atk-num` 的 `color:#fff`
+- [x] 2.3 確認候選區的 `.cand-atk` 不套色；驗收：同一場對局中量候選上的合計攻擊力顏色，恆為原色
 
 ## 3. 數值逐格跳到新值
 
-- [ ] 3.1 新增 `state.shown = { atks, hearts, shields }` 與一個 ticker（每格 ±1、同項目只換目標不重起、`state.skip` 或離開對局時直接到位）；驗收：單元層級以假時鐘驗證 ticker 的三種行為（逐格、換目標續跳、直接到位）
-- [ ] 3.2 `renderBars()` 與 `renderAtkTotal()` 改讀 `state.shown`，`updateBoard()` 寫完 `state.board` 後起 ticker；驗收：跑一場對局，演出結束後 `state.shown` 與 `state.board` 三項完全相同
-- [ ] 3.3 節拍改為「固定總時長、每格時間 `clamp`」，常數集中一處；驗收：量差 1 格與差 20 格兩種情況的總時長，兩者相近且都不超過上限
-- [ ] 3.4 確認 HP 不逐格跳、且 ticker 不阻塞 `step()` 的節拍；驗收：量一場有大額傷害的對局，HP 變化為瞬時，且整場演出總時長與改動前相近
-- [ ] 3.5 跳號期間位數增減（9→10、10→9）不改變版面；驗收：量資訊列與合計攻擊力元素在跳號前後的位置與高度
+- [x] 3.1 新增 `state.display = { atks, hearts, shields }` 與一個 ticker（每格 ±1、同項目只換目標不重起、`state.skip` 或離開對局時直接到位）；驗收：三條瀏覽器測試以 MutationObserver 錄下每一次重繪，驗 ticker 的三種行為（逐格、換目標續跳、跳過直接到位）。**名稱調整**：design 決策 2 寫的是 `state.shown`，但 `state.board.shown` 已經是「這一側有沒有開著頁」，改名 `state.display`。**做法調整**：不用假時鐘——跳號是時間上的行為，在真瀏覽器裡聽重繪比假時鐘更接近要驗的東西；定時取樣則會漏掉最快的那一格（10ms），第一版因此誤判成「一次跳兩格」
+- [x] 3.2 `renderBars()` 與 `renderAtkTotal()` 改讀 `state.shown`，`updateBoard()` 寫完 `state.board` 後起 ticker；驗收：跑一場對局，演出結束後 `state.shown` 與 `state.board` 三項完全相同
+- [x] 3.3 節拍改為「固定總時長、每格時間 `clamp`」，常數集中一處（`TICK_BUDGET_MS`／`TICK_MIN_MS`／`TICK_MAX_MS`）；驗收：量差 1 格與差 20 格的總時長，差 20 格不超過預算上限、且 **SHALL NOT 隨差值線性成長**（不到差 1 格的 8 倍）。**實作踩到**：第一版每格都照**剩餘**距離重算間隔，於是越接近目標每格越慢（調和級數），差 20 格量到 860ms——是預算的近三倍。改為一個目標只定速一次、目標換了才重新定速
+- [x] 3.4 確認 HP 不逐格跳、且 ticker 不阻塞 `step()` 的節拍；驗收：HP 變化為瞬時（測試已釘住）；跳號途中套用下一則事件耗時 < 50ms（測試已釘住）；四回合演出總時長與 HEAD 的前端比對為 `[4.93, 4.77, 3.83, 4.78]` 對 `[4.91, 4.80, 3.85, 4.77]`，無可辨差異。**實作追加**：跳號途中若每格都重建整顆星芒，差 20 格會把預算吃成 900ms——改為只改數字並同步增減色（顏色讀目標值，必須事件一到就變）
+- [x] 3.5 跳號期間位數增減（9→10、10→9）不改變版面；驗收：量資訊列與合計攻擊力元素在跳號前後的位置與高度
 
 ## 4. 回合開場字幕
 

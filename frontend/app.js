@@ -79,6 +79,11 @@ const state = {
   slotted: [],                // 依槽位排好的候選（鍵盤 1/2/3 對應視覺位置）
   // 新回合開始到雙方開牌之間，事件帶的 atks 一律不採用，見 updateBoard 的註解
   atkFrozen: true,
+  /* 畫面上的數字目前走到哪。與 state.board 分開的理由：數值是一格一格跳過去的，
+     跳到一半時「盤面是多少」與「畫面寫著多少」本來就不同，而只有前者可以拿來做判斷。
+     名字不叫 shown——state.board.shown 已經是「這一側有沒有開著頁」了。 */
+  display: { atks: [0, 0], hearts: [0, 0], shields: [0, 0] },
+  tickers: { atks: [null, null], hearts: [null, null], shields: [null, null] },
 };
 
 // ---------- 卡號工具 ----------
@@ -616,17 +621,35 @@ function atkBurst(val) {
   return burst;
 }
 
+/* 比的是引擎給的目標值，不是跳號途中顯示到哪了：數字從 20 走到 15 的路上會經過
+ * 19、18…，跟著顯示值比的話顏色要到第一格才變紅，看起來像「數字先動、顏色後追」。
+ * 顏色在事件抵達的那一刻就定下來，數字再慢慢走過去。 */
+function atkTrend(idx) {
+  const b = state.board;
+  if (!b || !b.shown[idx] || !b.baseAtks) return "";
+  const now = b.atks[idx], base = b.baseAtks[idx];
+  if (now > base) return "num-up";
+  if (now < base) return "num-down";
+  return "";
+}
+
 function renderAtkTotal(side) {
   const idx = side === "opp" ? OPP : PLAYER;
   const b = state.board;
   const el = $("atk-" + side);
   const shown = b && b.shown[idx];
-  const val = shown ? String(b.atks[idx]) : "–";
+  // 數字讀顯示值（跳號走到哪就寫到哪），顏色讀目標值（見 atkTrend）。
+  const val = shown ? String(state.display.atks[idx]) : "–";
   const changed = el.dataset.val !== undefined && el.dataset.val !== val && shown;
   el.dataset.val = val;
   el.classList.toggle("empty", !shown);
   el.textContent = "";
-  el.appendChild(atkBurst(val));
+  const burst = atkBurst(val);
+  // 增減色沿用卡面效果文那一套（--n-up／--n-down）：同一件事在同一個畫面上
+  // 有兩種顏色語彙，玩家得各記一套。
+  const trend = atkTrend(idx);
+  if (trend) burst.querySelector(".atk-num").classList.add(trend);
+  el.appendChild(burst);
   if (changed) pulse(el.querySelector(".atk-num"), "bump");
 }
 
@@ -637,7 +660,9 @@ function renderPageSlot(slotId, page, { flip = false } = {}) {
   if (state.board) {
     state.board.shown[idx] = !!page;
     state.board.consecutives[idx] = !!(page && page.consecutive);
-    if (page) state.board.atks[idx] = page.atk;
+    // 剛畫上去的頁還沒有任何效果作用於其上，所以基準就是它自己——不跟著設的話，
+    // 上一回合留下來的基準會拿來跟這一頁比，預覽一畫上去就先上了色。
+    if (page) { state.board.atks[idx] = page.atk; state.board.baseAtks[idx] = page.atk; }
   }
   renderAtkTotal(side);
   slot.innerHTML = "";
@@ -678,10 +703,12 @@ function barHtml(side, b, idx) {
       ${avatarsHtml(idx)}
       <span class="pname">${esc(name)}</span>
       <span class="gem heart" id="heart-${side}" title="${esc(I18n.t("battle.heart"))}"
-        >${StatIcons.statIconHtml("heart", I18n.t("icon.name.heart"))}${b.hearts[idx]}</span>
-      <span class="stat shield ${b.shields[idx] ? "" : "off"}" id="shield-${side}"
+        >${StatIcons.statIconHtml("heart", I18n.t("icon.name.heart"))}<span class="statnum"
+        >${state.display.hearts[idx]}</span></span>
+      <span class="stat shield ${state.display.shields[idx] ? "" : "off"}" id="shield-${side}"
         title="${esc(I18n.t("battle.shield", { n: b.shields[idx] }))}"
-        >${StatIcons.statIconHtml("shield", I18n.t("icon.name.shield"))}${b.shields[idx]}</span>
+        >${StatIcons.statIconHtml("shield", I18n.t("icon.name.shield"))}<span class="statnum"
+        >${state.display.shields[idx]}</span></span>
       <button type="button" class="setslot ${b.sets[idx] ? "held" : "empty"}" id="set-${side}"
         data-setowner="${idx}"
         title="${esc(b.sets[idx]
@@ -837,6 +864,109 @@ function renderBars() {
 }
 
 /* 把某欄位的變化套到畫面，並在數值變動時給視覺反饋 */
+/* ---------- 數值逐格跳號 ----------
+ *
+ * 合計攻擊力、心之力與盾的變化一格一格走過去：變化的方向與幅度本身就是演出的一部分，
+ * 瞬間換掉只剩下結果。HP 不跳——單次傷害動輒數十點，逐格跳會把一次攻擊拖成好幾秒。
+ *
+ * 三件事決定了這個寫法：
+ * 1. **不阻塞演出。** ticker 自己跑，step() 照原本的節拍 await。寫成 await tick(...)
+ *    會把每一則事件的節拍都拉長。
+ * 2. **同一項不重起。** 下一則事件來時只是換了目標，ticker 每一格都重讀 state.board，
+ *    所以會從當前顯示的值續跳，不會回頭重來，也不會有兩段跳號同時進行。
+ * 3. **總時長有預算。** 每格的間隔由差值分攤，再夾在上下限之間：差 1 格時是一次
+ *    看得見的停頓，差 30 格時也不會跳成好幾秒。
+ */
+const TICK_BUDGET_MS = 300;   // 一次跳號想花掉的總時間
+const TICK_MIN_MS = 10;       // 每格最短：再短就只是糊成一團
+const TICK_MAX_MS = 110;      // 每格最長：差 1~2 格時不要快到看不見
+
+function tickGap(dist) {
+  if (dist <= 0) return TICK_MAX_MS;
+  return Math.min(TICK_MAX_MS, Math.max(TICK_MIN_MS, Math.round(TICK_BUDGET_MS / dist)));
+}
+
+/* 把某一項的某一側畫出來。只改那個數字，不整段重繪資訊列——
+ * renderBars() 要連頭像、SET 格、先攻徽章一起重建，每一格都做一次太貴。 */
+function paintStat(field, idx) {
+  const side = idx === PLAYER ? "you" : "opp";
+  if (field === "atks") {
+    const el = $("atk-" + side);
+    const num = el.querySelector(".atk-num");
+    /* 跳號途中只有數字在變，星芒那一整顆不必每格重建一次——量過：差 20 格時
+       整顆重建會把 300ms 的預算吃成將近 900ms，與 effect_applied 的節拍完全脫節。
+       顏色每次都跟著同步：它讀的是目標值（atkTrend），所以事件一到就該變，
+       不能等跳號走完。 */
+    if (num && state.board && state.board.shown[idx]) {
+      num.textContent = String(state.display.atks[idx]);
+      el.dataset.val = num.textContent;
+      const trend = atkTrend(idx);
+      num.classList.toggle("num-up", trend === "num-up");
+      num.classList.toggle("num-down", trend === "num-down");
+      return;
+    }
+    renderAtkTotal(side);
+    return;
+  }
+  const el = $(`${field === "hearts" ? "heart" : "shield"}-${side}`);
+  const num = el && el.querySelector(".statnum");
+  if (num) num.textContent = String(state.display[field][idx]);
+  // 盾歸零時整顆要暗下來，那是 barHtml 裡的 class，這裡跟著切。
+  if (field === "shields" && el) el.classList.toggle("off", !state.display.shields[idx]);
+}
+
+function stopTick(field, idx) {
+  const t = state.tickers[field];
+  if (t[idx]) { clearTimeout(t[idx]); t[idx] = null; }
+}
+
+/* 把某一項推向 state.board 的值。已經在跑的 ticker 不重起——它下一格自己會讀到新目標。
+ *
+ * 間隔一個目標只算一次，不是每一格都照**剩餘**距離重算：那樣越接近目標每格越慢
+ * （剩 1 格時 tickGap 回的是上限），20 格的總時長會變成預算的三倍左右——量過 860ms。
+ * 目標換了才重新定速，所以「差 1 格的慢速」不會被帶進後面那段差 40 格的跳號裡。 */
+function tickTo(field, idx) {
+  // 先畫一次：顏色與空／滿狀態讀的是目標值，事件一到就該反映，不能等跳號走完。
+  // 數字這一下仍寫當前顯示值，所以看起來就是「顏色先定、數字再走過去」。
+  paintStat(field, idx);
+  if (state.tickers[field][idx]) return;
+  if (!state.board) return;
+  let target = state.board[field][idx];
+  let gap = tickGap(Math.abs(target - state.display[field][idx]));
+  if (target === state.display[field][idx]) return;
+  const stepOnce = () => {
+    state.tickers[field][idx] = null;
+    const now = state.board ? state.board[field][idx] : target;
+    if (now !== target) {            // 目標換了：重新定速，從當前顯示的值續跳
+      target = now;
+      gap = tickGap(Math.abs(target - state.display[field][idx]));
+    }
+    const cur = state.display[field][idx];
+    if (cur === target) { paintStat(field, idx); return; }
+    if (state.skip) { state.display[field][idx] = target; paintStat(field, idx); return; }
+    state.display[field][idx] = cur + Math.sign(target - cur);
+    paintStat(field, idx);
+    state.tickers[field][idx] = setTimeout(stepOnce, gap);
+  };
+  state.tickers[field][idx] = setTimeout(stepOnce, state.skip ? 0 : gap);
+}
+
+/* 讓顯示值追上盤面。instant：不跳號，直接到位（開新局、離開對局、按下跳過）。 */
+function syncDisplay({ instant = false } = {}) {
+  if (!state.board) return;
+  for (const field of ["atks", "hearts", "shields"]) {
+    for (const idx of [PLAYER, OPP]) {
+      if (instant) {
+        stopTick(field, idx);
+        state.display[field][idx] = state.board[field][idx];
+        paintStat(field, idx);
+      } else {
+        tickTo(field, idx);
+      }
+    }
+  }
+}
+
 function pulse(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 
 /* skipAtks：引擎在進下一回合時已把 current_atk 歸零，但場上的對頁要留到玩家下次選牌才換，
@@ -854,8 +984,12 @@ function updateBoard(ev, { skipAtks = false } = {}) {
   // 恆等式，連線對戰的座位 1 就不是了。
   const mine = state.seat, theirs = 1 - state.seat;
   for (const k of keys) if (ev[k]) b[k] = [ev[k][mine], ev[k][theirs]];
+  // base_atks 與 atks 同進同退（都受 skipAtks 擋）：事件名用底線、board 用駝峰，
+  // 所以沒跟著上面那個同名迴圈走。
+  if (!skipAtks && ev.base_atks) b.baseAtks = [ev.base_atks[mine], ev.base_atks[theirs]];
   renderBars();
-  if (!skipAtks) { renderAtkTotal("opp"); renderAtkTotal("you"); }
+  // 合計攻擊力、心之力、盾一律走跳號（skipAtks 時 b.atks 本來就沒變，ticker 會原地停下）。
+  syncDisplay();
   for (const [side, idx] of [["you", PLAYER], ["opp", OPP]]) {
     if (prev.hearts[idx] !== b.hearts[idx]) pulse($(`heart-${side}`), "bump");
     if (prev.shields[idx] !== b.shields[idx] && b.shields[idx]) pulse($(`shield-${side}`), "bump");
@@ -889,6 +1023,9 @@ function applySnapshot(snap, { resetBoard = false } = {}) {
     hearts: [snap.you.heart, snap.opponent.heart],
     shields: [snap.you.shield, snap.opponent.shield],
     atks: [snap.you.current_atk, snap.opponent.current_atk],
+    // 本回合開牌時的攻擊力。拿它與 atks 比就知道這一頁被效果調高還是調低——
+    // 引擎給的，前端不自己記（battle-api〈事件自帶盤面快照〉）。
+    baseAtks: [snap.you.round_initial_atk, snap.opponent.round_initial_atk],
     sets: [snap.you.has_set, snap.opponent.has_set],
     // 對頁與其合計攻擊力都保留到下次選牌，故沿用上一輪的顯示狀態
     shown: prev ? prev.shown.slice() : [false, false],
@@ -896,6 +1033,9 @@ function applySnapshot(snap, { resetBoard = false } = {}) {
     first: snap.first,
     round: snap.round,
   };
+  // 顯示值先追上盤面再畫——反過來的話，renderBars 會先把上一局的舊數字寫上去。
+  // 新的一局直接到位，不從 0 跳上來。
+  syncDisplay({ instant: resetBoard });
   renderBars();
   // 原作是左上角一塊寫著「R1」的小牌子；這裡照它做成兩行，窄欄位也不會折行折得難看
   $("roundinfo").innerHTML = roundInfoHtml(snap.round, snap.max_rounds);
@@ -909,7 +1049,13 @@ function applySnapshot(snap, { resetBoard = false } = {}) {
     for (const [side, idx, cur] of [["opp", OPP, snap.opponent.current_page],
                                     ["you", PLAYER, snap.you.current_page]]) {
       if (cur) renderPageSlot(side + "-page", cur);
-      else if (prev) { state.board.atks[idx] = prev.atks[idx]; renderAtkTotal(side); }
+      else if (prev) {
+        state.board.atks[idx] = prev.atks[idx];
+        // 基準要跟著一起留：只留 atks 的話，留下來的那個數字會被拿去跟歸零後的
+        // 基準比，於是上一回合打完的頁在場上會莫名其妙變成綠色。
+        state.board.baseAtks[idx] = prev.baseAtks[idx];
+        renderAtkTotal(side);
+      }
     }
   }
   renderHand(snap);
@@ -3553,7 +3699,9 @@ $("coach-next").onclick = () => { if (tut && tut.resolve) tut.resolve(); };
 $("coach-end").onclick = () => { const note = tutT().done; tutStop(); if (note) toast(note, "fx"); };
 $("tut-again").onclick = () => { $("result").classList.add("hidden"); startTutorial(); };
 $("tut-home").onclick = () => goHome();
-$("skip-btn").onclick = () => { state.skip = true; };
+/* 跳過＝「動畫我看過了」：連跳號一起停掉，數字直接到位。
+   不只是設旗標——正在跑的那一格最長還要等 110ms 才會讀到它。 */
+$("skip-btn").onclick = () => { state.skip = true; syncDisplay({ instant: true }); };
 $("again-btn").onclick = () => {
   $("result").classList.add("hidden");
   $("battle").classList.add("hidden");

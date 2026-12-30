@@ -508,3 +508,50 @@ def test_lethal_damage_still_counts_in_full_for_effect_conditions():
     hit = g.players[1] if g.players[1].hp == 0 else g.players[0]
     assert hit.hp == 0
     assert hit.dmg_taken_attack == 1000, "名目傷害被夾成剩餘 HP 了"   # 見開き左右各 500
+
+
+# ---------- 事件快照帶基準攻擊力 ----------
+
+def test_every_event_carries_the_attack_the_page_opened_with():
+    """事件快照 SHALL 同時帶當前攻擊力與開牌時的基準（`battle-api`〈事件自帶盤面快照〉）。
+
+    讀取方要能判斷「這一頁的攻擊力是被調高還是調低」。只給 atks 的話，讀取方得自己
+    記住開牌那一則事件的值——那是一份得跟著事件順序維護的狀態，而重連的客戶端
+    根本沒有那一則事件可記。
+    """
+    buff = card("buff-L", atk=10, effects=[
+        {"timing": "onUse", "do": [{"type": "atk", "op": "add", "value": 7, "of": "self"}]}])
+    g = new_game(deck("buff", buff, card("buff-R", atk=10), 12),
+                 vanilla_deck("plain", atk=10), seed=8)
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+
+    assert all("base_atks" in e for e in g.log), "有事件沒帶基準攻擊力"
+
+    start = [e for e in g.log if e["kind"] == "round_start"][0]
+    assert start["atks"] == start["base_atks"] == [0, 0], \
+        "尚未開牌時基準與當前應同為歸零後的值，不該另立特例"
+
+    reveal = [e for e in g.log if e["kind"] == "reveal"][0]
+    assert reveal["base_atks"][0] == reveal["atks"][0] == 20, "開牌當下兩者應相同"
+
+    after = [e for e in g.log if e["kind"] == "effect_applied"][-1]
+    assert after["base_atks"][0] == 20, "基準不該被效果改動"
+    assert after["atks"][0] == 27, "當前攻擊力應已被效果調高"
+    assert after["atks"][0] > after["base_atks"][0], \
+        "讀取方要能只看這一則事件就判定攻擊力被調高"
+
+
+def test_the_baseline_attack_includes_the_consecutive_bonus():
+    """基準 SHALL 是「這一頁本來就該有的攻擊力」，含金色化與連號——否則連號頁一開牌
+    就會被讀成「攻擊力被調高了」。"""
+    from golden.engine.deck import CONSECUTIVE_BONUS
+    a = card("01-001L", atk=10)
+    b = card("01-002R", atk=10)   # 連號
+    g = new_game(deck("consec", a, b, 12), vanilla_deck("plain", atk=10), seed=8)
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    reveal = [e for e in g.log if e["kind"] == "reveal"][0]
+    assert reveal["base_atks"][0] == 20 + CONSECUTIVE_BONUS, \
+        "連號加成應已算進基準，否則開牌本身會被讀成攻擊力變化"
+    assert reveal["atks"][0] == reveal["base_atks"][0]

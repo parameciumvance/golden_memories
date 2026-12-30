@@ -202,6 +202,11 @@ class Game:
             "hearts": [p.effective_heart for p in self.players],
             "shields": [p.shield for p in self.players],
             "atks": [p.current_atk for p in self.players],
+            # 本回合開牌時的攻擊力（已含金色化與連號）。讀取方拿它與 atks 比，
+            # 就知道這一頁的攻擊力是被效果調高還是調低——不必自己記住開牌那一則
+            # 事件的值。前端若改用「記住 reveal 的 atks」，就得跟著事件順序維護
+            # 一份狀態，而重連的客戶端根本沒有 reveal 可記。
+            "base_atks": [p.round_initial_atk for p in self.players],
             "sets": [p.set_slot is not None for p in self.players],
         }
         board.update(data)

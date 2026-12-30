@@ -295,6 +295,11 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
                2px -2px 0 #6b3c06, -2px -2px 0 #6b3c06; }
 .atk-total.empty .atk-burst::before { display: none; }
 .atk-total.empty .atk-num { color: #6a5a3a; text-shadow: none; }
+/* 合計攻擊力被效果改過時上增減色。要兩個 class 才壓得過上面 .atk-num 的 color:#fff
+   ——那條在這個檔案裡比 .num-up／.num-down 晚出現，同權重下後者輸。
+   深棕描邊留著：綠與紅都要從見開き中縫那片卡圖上浮出來。 */
+.atk-num.num-up { color: var(--n-up); }
+.atk-num.num-down { color: var(--n-down); }
 .atk-num.bump { display: inline-block; animation: bump .32s ease-out; }
 .flip-in { animation: flipin .28s ease-out; }
 @keyframes flipin { from { transform: rotateY(90deg) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
