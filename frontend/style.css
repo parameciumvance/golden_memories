@@ -12,6 +12,14 @@
   --c: #9a9a9a;
   --panel: #1d150d;
   --cw: 116px;  /* 卡寬預設值；.field（對戰場）／.handrow（候選列）各自覆寫 */
+  /* 卡框粗細。box-sizing 是 border-box，所以卡框一粗，卡內可用的寬高就跟著少——
+     凡是「從卡寬推導卡內尺寸」的算式（卡圖裁切點、合計攻擊力星芒的縱向位置）
+     都得扣掉它。那些算式一律引用這個變數，不要再寫死數字：先前五處寫死 2px 的
+     地方散在三個區塊、其中一處還在 media query 裡，改粗細時很難找齊。 */
+  --cbw: 3px;
+  /* 卡框的金：實卡是有反光的金箔，單一色讀起來是黃框而非金框，所以給它明暗。
+     明暗的走向與 .primary 按鈕同一套語彙（亮在上、暗在下），不是另發明一套。 */
+  --cframe: linear-gradient(160deg,#f6dc8a 0%,#e8b84b 16%,#8f6a1e 40%,#f1cf6e 56%,#9c7424 76%,#e8b84b 100%);
   /* 五個數值圖示的顏色，取自卡面量測（量法與驗算見 docs/icons-ja.md）。
      一組值、一處定義：效果文裡的圖示與資訊列上的是同一個 SVG、同一個顏色，
      否則同一個數值在同一個畫面上會有兩種長相。 */
@@ -266,11 +274,12 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   transform: translate(-50%, -50%);
   display: flex; align-items: center; line-height: 1; white-space: nowrap; }
 /* 放在「兩塊遮罩合起來那一帶」的正中央：橫向是兩卡交界，直向是遮罩高度的一半。
-   遮罩高 = 卡圖高 × 15.5% = (--cw − 4) × 1.44595 × 0.155 = (--cw − 4) × 0.2241，
-   取一半 0.1121；再加 6px＝卡片在 .page-slot 裡上方的空隙 4px ＋ 卡片上邊框 2px
-   （box-sizing 是 border-box，卡圖是從邊框內側才開始的）。 */
-#atk-opp { top: calc(6px + (var(--cw) - 4px) * 0.1121); }
-#atk-you { top: calc(var(--cw) * 1.45 + 8px + 32px + 6px + (var(--cw) - 4px) * 0.1121); }
+   遮罩高 = 卡圖高 × 15.5% = 卡圖寬 × 1.44595 × 0.155 = 卡圖寬 × 0.2241，取一半 0.1121；
+   卡圖寬＝卡寬扣掉左右兩道卡框，故為 --cw − 2×--cbw。再加「卡片在 .page-slot 裡
+   上方的空隙 4px ＋ 卡片上邊框一道」（box-sizing 是 border-box，卡圖是從邊框內側
+   才開始的）——那道邊框同樣寫成 --cbw，卡框改粗細時這裡才不會留在原地。 */
+#atk-opp { top: calc(4px + var(--cbw) + (var(--cw) - 2 * var(--cbw)) * 0.1121); }
+#atk-you { top: calc(var(--cw) * 1.45 + 8px + 32px + 4px + var(--cbw) + (var(--cw) - 2 * var(--cbw)) * 0.1121); }
 .atk-burst { position: relative; display: grid; place-items: center;
   width: 1.45em; height: 1.45em;
   font-size: clamp(18px, calc(var(--cw) * 0.29), 70px); }   /* 上限夠高，--cw 到 230 都還是等比 */
@@ -295,17 +304,25 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
    卡愈大插圖佔比愈高，而效果永遠保證看得到四行 */
 .card {
   width: var(--cw); height: calc(var(--cw) * 1.45);
-  background: #0d0a06; border-radius: 8px; overflow: hidden;
-  border: 2px solid var(--c); position: relative;
+  border-radius: 8px; overflow: hidden;
+  /* 全卡金框：本作一般對戰中所有卡都是金色化的，卡框理當是金的。
+     雙層背景＝padding-box 鋪卡底、border-box 鋪金箔漸層，這是原本 .card.legend
+     做彩虹框的同一個手法，只是從 legend 專用推廣到全部卡。 */
+  border: var(--cbw) solid transparent;
+  background: linear-gradient(#0d0a06,#0d0a06) padding-box, var(--cframe) border-box;
+  position: relative;
+  --rare: var(--c);                 /* 稀有度色，由下面三條覆寫；用在卡號列的文字上 */
   font-size: clamp(9px, calc(var(--cw) * 0.085), 15px);
   display: flex; flex-direction: column;
 }
-.card.legend { border: 2px solid transparent; background:
-  linear-gradient(#0d0a06,#0d0a06) padding-box,
-  linear-gradient(135deg,#ffd76a,#ff7bd0,#7ad0ff,#9affa0) border-box; }
-.card.sr { border-color: var(--sr); }
-.card.r { border-color: var(--r); }
-.card.c { border-color: var(--c); }
+/* 稀有度對結算零作用，不以卡框編碼：一個頁面是左右兩張卡並排，卡框上的任何彩色線
+   都會在兩卡交界畫出兩條並行的線，把「一個頁面是一張圖」切開——而那裡正是合計
+   攻擊力的星芒壓著的地方。試過 1px／2px／3px：細到不礙事時就看不見，粗到看得見時
+   中縫就壞了，沒有一個厚度兩邊都成立。
+   所以稀有度就留在卡號列上那個字，只是給它自己的顏色。 */
+.card.sr { --rare: var(--sr); }
+.card.r { --rare: var(--r); }
+.card.c { --rare: var(--c); }
 .card .art { flex: 1 1 auto; min-height: 0; background-color: #241a10; overflow: hidden;
   display: flex; align-items: center; justify-content: center; color: #6a5a3a; font-size: 1em; }
 /* 有卡圖時改為上緣對齊：卡圖比插圖區高，露出的是上半截（含攻擊力與頭像），下半截裁掉。
@@ -319,7 +336,7 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
    還高 2% 左右），多出來的高度交給效果框吸收——卡片總高仍由 .card 決定，版面不動。
    小卡上空間本來就不夠，max-height 不會生效，自然就切在更上面，一樣安全。 */
 .card .art.hasimg { align-items: flex-start; position: relative;
-  flex: 0 1 auto; max-height: calc((var(--cw) - 4px) * 0.80); }
+  flex: 0 1 auto; max-height: calc((var(--cw) - 2 * var(--cbw)) * 0.80); }
 
 /* 卡圖與其上的覆蓋層。.artwrap 與卡圖等大，覆蓋層的百分比才是對卡圖算的——
    .art 會把卡圖下半截裁掉，拿它當基準會算錯。 */
@@ -393,7 +410,24 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - .75em), rgba(0, 0, 0, .15));
           mask-image: linear-gradient(to bottom, #000 calc(100% - .75em), rgba(0, 0, 0, .15));
 }
-.card .meta { flex: 0 0 auto; display: flex; justify-content: space-between; padding: 2px 5px; color: #8a7a55; }
+/* 卡號 ‖ 屬性 ‖ 稀有度。行高釘死、不折行：預設行高下，中日文的屬性（「守護」）行框
+   比拉丁文高 2px，而卡片總高是固定的——那 2px 會被插圖或效果區吸走，於是同一列裡
+   有屬性的卡與沒屬性的卡內部佈局就不一樣了。釘死之後，某語言若真的長到放不下會
+   變成看得見的溢出，而不是靜默的版面漂移（同 .handlabel 的理由）。
+   行高用 em 而非 px：這一列的字級隨 --cw 縮放，寫死 px 會在大卡上把字擠扁。 */
+.card .meta { flex: 0 0 auto; display: flex; justify-content: space-between;
+  padding: 2px 5px; color: #8a7a55; line-height: 1.25em; white-space: nowrap; }
+.card .meta .attr { color: #c9b98f; }
+/* 稀有度：卡框是金的，四種稀有度就靠這個字分辨，所以它要上自己的顏色而不是
+   跟卡號一樣的灰。加粗是為了讓這麼小的字撐得住顏色。 */
+.card .meta .rar { color: var(--rare); font-weight: 700; }
+/* legend 是彩虹，不是單色——文字漸層的標準做法：背景鋪上去，再把背景剪成字形。
+   角度不沿用 --legend（135°）：那是為卡框那一圈細長的框算的，橫過「LEGEND」這種
+   又扁又寬的字會擠成幾條硬邊。這裡沿著字長的方向走。 */
+.card.legend .meta .rar {
+  background: linear-gradient(100deg,#ffd76a,#ff7bd0 38%,#7ad0ff 68%,#9affa0);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
 
 /* 手牌（候選）：高度固定，避免在候選/結算提示間切換時跳動。
    height 不能再寫死——候選卡放大之後一列排不排得下三組要看視窗寬，排不下就換列，
@@ -414,18 +448,20 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   padding: 6px; border: 1px dashed #4a3a1a; border-radius: 10px; cursor: pointer; background: #140f08;
   transition: transform .1s, border-color .1s, box-shadow .1s; }
 /* 該組的合計攻擊力：與場上同一顆星芒（.atk-total 的共通樣式），同樣壓在兩卡交界、
-   遮罩帶的正中央。縱向的起點是 .cand 的 6px 內距＋卡片上邊框 2px＝8px，再加遮罩高的
-   一半 (--cw − 4) × 0.1121——算式與場上同一條，只有「上方空隙」那一項不同。
+   遮罩帶的正中央。縱向的起點是 .cand 的 6px 內距＋卡片上邊框一道（--cbw），再加遮罩高的
+   一半 (--cw − 2×--cbw) × 0.1121——算式與場上同一條，只有「上方空隙」那一項不同。
    常數不照抄 #atk-you：那串是我方那一側的縱向位移，與候選無關（決策 2）。 */
-.cand-atk { top: calc(8px + (var(--cw) - 4px) * 0.1121); }
+.cand-atk { top: calc(6px + var(--cbw) + (var(--cw) - 2 * var(--cbw)) * 0.1121); }
 .cand .cardrow { gap: 4px; }
-.cand:hover, .cand:focus { transform: translateY(-4px); border-color: var(--gold);
+/* 游標所在／已選的那一組用象牙白，不用金色：卡框本身已經是金的，兩層金會黏成一塊，
+   看不出選的是哪一組。白在候選區沒有被當成任何其他狀態用過，對比也最乾淨。 */
+.cand:hover, .cand:focus { transform: translateY(-4px); border-color: var(--ink);
   box-shadow: 0 6px 16px rgba(0,0,0,.5); outline: none; }
 .cand.disabled { opacity: .5; pointer-events: none; }
 /* 演出中：候選卡保留在原位但變暗停用，你選的那組維持高亮 */
 .hand.busy .cand { opacity: .32; pointer-events: none; transform: none; }
-.hand.busy .cand.picked { opacity: 1; border-style: solid; border-color: var(--gold);
-  box-shadow: 0 0 12px rgba(232,184,75,.45); }
+.hand.busy .cand.picked { opacity: 1; border-style: solid; border-color: var(--ink);
+  box-shadow: 0 0 12px rgba(244,236,216,.45); }
 .hand.busy .handlabel { color: #a08a5a; }
 
 /* .card.mini 不再自帶尺寸：候選卡大小由 .handrow 的 --cw 決定。
@@ -524,7 +560,13 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 /* 卡面圖：卡在左、編號清單在右，說明與它指的部位同一條水平線上。 */
 .rules-fig.fig-cardface { display: grid; grid-template-columns: auto 1fr;
   gap: 8px 24px; align-items: center; }
-.rules-fig.fig-cardface .fig-cards { --cw: 196px; grid-row: 1; }
+/* 這張卡比對頁圖的卡大得多，不是為了好看：卡號列現在要塞三個標號。那一列的字級
+   在 --cw 約 177px 以上就被 clamp 封頂在 15px，所以再加寬只長空間、不長字——
+   英文最長（01-054R + Devotion + R 就要 144px），244px 時三個標號各自落在
+   space-between 留出的空檔裡，兩側還各剩 7px。再小一點，⑥ 就會壓到屬性那個詞上。
+   窄視窗不另外縮：縮了就塞不下，這張圖寧可比別的圖大（下面那條 132px 的通則
+   選擇器比這條弱，吃不到這張卡，不必再寫一次覆蓋）。 */
+.rules-fig.fig-cardface .fig-cards { --cw: 244px; grid-row: 1; }
 .rules-fig.fig-cardface .fig-parts { grid-row: 1; margin: 0; }
 .rules-fig.fig-cardface figcaption { grid-column: 1 / -1; text-align: left; }
 
@@ -536,8 +578,13 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .fig-cardface .card .eff,
 .fig-cardface .card .meta { position: relative; padding-left: 27px; }
 .fig-cardface .fig-mark { top: 4px; left: 4px; }
-.fig-cardface .card .banner > .fig-mark,
-.fig-cardface .card .meta > .fig-mark { top: 50%; transform: translateY(-50%); }
+.fig-cardface .card .banner > .fig-mark { top: 50%; transform: translateY(-50%); }
+/* 卡號列有三格（卡號／屬性／稀有度），各自一個標號——它們在卡面上是分開的三個
+   東西，中間還隔著彼此，併成一條說明就會指著一個不連續的區域。
+   三個標號都擺在各自那一格的左邊：那一列是 space-between，格與格之間本來就留著
+   空檔，最左邊的卡號則靠 .meta 讓出的那塊內距。 */
+.fig-cardface .card .meta > span { position: relative; }
+.fig-cardface .card .meta > span > .fig-mark { top: 50%; left: -24px; transform: translateY(-50%); }
 
 /* 對戰畫面：標號用百分比釘在截圖上，所以容器必須與截圖等大（inline-block + 圖片 block）。 */
 .fig-shot { position: relative; display: block; margin: 0 auto; max-width: 720px; }
@@ -558,7 +605,6 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   .rules-fig .fig-cards { --cw: 132px; }
   /* 卡面圖改成上下排：左右並排時清單只剩不到 200px，每條說明都會折成三四行。 */
   .rules-fig.fig-cardface { grid-template-columns: 1fr; justify-items: center; }
-  .rules-fig.fig-cardface .fig-cards { --cw: 164px; }
   .rules-fig.fig-cardface .fig-parts { grid-row: auto; padding-left: 22px; }
 }
 
@@ -659,7 +705,7 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
      卡片是由 --cw 等比推導的，放大就插圖與字級一起長回來（插圖 30→66px）。
      代價是一列排不下三組、改成兩組一列，選牌區因此長高——見下方 .hand。 */
   .pages { gap: 20px; } .handrow { --cw: 110px; }
-  #atk-you { top: calc(var(--cw) * 1.45 + 8px + 20px + 6px + (var(--cw) - 4px) * 0.1121); }
+  #atk-you { top: calc(var(--cw) * 1.45 + 8px + 20px + 4px + var(--cbw) + (var(--cw) - 2 * var(--cbw)) * 0.1121); }
   .fieldaux { gap: 10px; }
   .deckpick { gap: 10px; }
   /* 手機候選頁會換成多列，讓選牌區可以長高而非被切掉。

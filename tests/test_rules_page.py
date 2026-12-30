@@ -31,7 +31,7 @@ LANGS = ("zh-TW", "ja", "en")
 DOCS = {lang: json.loads((RULES_DIR / f"{lang}.json").read_text("utf-8")) for lang in LANGS}
 
 # spec〈規則說明涵蓋玩一場所需的規則〉所列的面向，各對應一個章節。
-REQUIRED_SECTIONS = ("goal", "page", "deck", "icons", "turn", "order",
+REQUIRED_SECTIONS = ("goal", "page", "deck", "icons", "attribute", "turn", "order",
                      "damage", "heart", "set", "combo", "golden", "locked", "house")
 
 # 圖的種類。前兩種由 cardEl() 當場畫真卡，第三種是截圖（tools/make_rules_figures.py）。
@@ -386,3 +386,51 @@ def test_the_figures_render_with_every_mark_in_place():
     assert got["named"] == 3, "卡畫出來了但沒有卡名——多半是卡號查不到，畫成了空卡"
     assert got["marks"] == got["parts"], "標號數與說明數對不起來"
     assert got["shotW"] and all(w > 0 for w in got["shotW"]), "對戰畫面沒載進來"
+
+
+@pytest.mark.slow
+@browser
+def test_the_marks_on_the_card_number_row_clear_the_text_in_every_language():
+    """卡面圖上卡號列的三個標號 SHALL NOT 壓到那一列的字（`rules-reference`）。
+
+    卡號、屬性、稀有度各有一個標號，三個都擺在自己那一格的左邊，用的是
+    space-between 在格與格之間留下的空檔。那個空檔有多寬，取決於這一列的字有多長
+    ——英文的屬性名最長，而字級在卡夠寬時就被 clamp 封頂了，所以空檔只跟卡寬有關。
+    圖解的卡一旦改小，標號就會爬到前一格的字上；這條測試量的就是那件事。
+    """
+    async def run():
+        async with shot.open_app(lang="zh-TW", seed=7) as c:
+            await _open_rules(c)
+            out = {}
+            for lang in LANGS:
+                await c.js(f"switchLang({json.dumps(lang)}); 0")
+                await asyncio.sleep(0.6)
+                out[lang] = json.loads(await c.js(
+                    "JSON.stringify((() => {"
+                    " const row = document.querySelector('.fig-cardface .card .meta');"
+                    " const cells = [...row.children].map(sp => {"
+                    "   const m = sp.querySelector('.fig-mark');"
+                    "   return {name: sp.className,"
+                    "           text: [sp.getBoundingClientRect().left,"
+                    "                  sp.getBoundingClientRect().right],"
+                    "           mark: m ? [m.getBoundingClientRect().left,"
+                    "                      m.getBoundingClientRect().right] : null};"
+                    " });"
+                    " return {cells, clipped: row.scrollWidth > row.clientWidth};"
+                    "})())"))
+            return out
+    try:
+        seen = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    for lang, got in seen.items():
+        cells = got["cells"]
+        assert [c["name"] for c in cells] == ["num", "attr", "rar"], \
+            f"{lang} 的卡號列不是卡號／屬性／稀有度三格——示範卡要有屬性才標得出來"
+        assert all(c["mark"] for c in cells), f"{lang} 有一格沒有標號"
+        assert not got["clipped"], f"{lang} 的卡號列溢出了"
+        spans = [(c["name"], *c["text"]) for c in cells]
+        for name, left, right in [(c["name"], *c["mark"]) for c in cells]:
+            for other, oleft, oright in spans:
+                assert right <= oleft or left >= oright, \
+                    f"{lang}：{name} 的標號壓在 {other} 的字上"
