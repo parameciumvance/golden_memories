@@ -526,6 +526,8 @@ def test_an_unplayable_deck_stops_before_any_request_goes_out():
               };
               return 1; })()''')
             await _click(a, "on-create")
+            await _until(a, 'document.querySelectorAll("#table-list .tablerow button").length > 0',
+                         "可加入的牌桌")
             await a.js('document.querySelector("#table-list .tablerow button").click(); 0')
             await asyncio.sleep(1.0)
             return {
@@ -551,6 +553,10 @@ def test_the_waiting_screen_can_be_copied_from_and_backed_out_of():
             await _click(a, "online-btn")
             await _until(a, f'({SHOWN})("online")', "連線大廳")
             # 先走牌桌那條路：取消之後那張桌子 SHALL 立刻回到空桌
+            # 牌桌列是進大廳之後才向伺服器問來的，畫面切過去的那一刻還是空的——
+            # 等它長出來再點，否則 querySelector 回 null，整條測試死在 .click() 上。
+            await _until(a, 'document.querySelectorAll("#table-list .tablerow button").length > 0',
+                         "可加入的牌桌")
             await a.js('document.querySelector("#table-list .tablerow button").click(); 0')
             await _until(a, f'({SHOWN})("waiting")', "等待畫面")
             seated = await a.js('Online.tables().then(r => r.tables[0].status)')

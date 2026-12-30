@@ -125,6 +125,7 @@ def swept() -> dict:
             await c.js("document.getElementById('start-btn').click(); 0")
             await _until(c, "!!document.querySelector('#hand .cand')", "第一回合的候選")
             await c.js("document.querySelectorAll('#hand .cand')[0].click(); 0")
+            await shot.confirm_pick(c)   # 點候選只是預覽，要再確定一次才打得出去
             await _until(c,
                          "document.querySelector('.handlabel').textContent"
                          " === I18n.t('battle.pickPrompt')"

@@ -102,6 +102,7 @@ async def _play(c, rounds: int) -> list[dict]:
         obs["picked"] = slot
         seen.append(obs)
         await c.js(f"document.querySelector('#hand .cand[data-slot=\"{slot}\"]').click(); 0")
+        await shot.confirm_pick(c)       # 點候選只是預覽，要再確定一次才打得出去
         await _until(c, "state.playing ? (state.skip = true) : false", "演出開始")
         await _until(c, "!state.playing", "演出結束")
         await _until(c,

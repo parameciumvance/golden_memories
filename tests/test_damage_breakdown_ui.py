@@ -56,6 +56,7 @@ async def _play(c, rounds: int = 6):
             " if (!k.length) return 'no-cand'; k[0].click(); return 'ok'; })()")
         if got != "ok":
             break
+        await shot.confirm_pick(c)      # 點候選只是預覽，要再確定一次才打得出去
         await asyncio.sleep(3.2)
 
 
