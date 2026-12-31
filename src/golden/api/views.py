@@ -205,6 +205,9 @@ def _self_view(game: Game, idx: int) -> dict:
         "pool_count": len(p.pool),
         "current_page": page_view(p.current_page),
         "current_atk": p.current_atk,
+        # 開牌當下的攻擊力。快照也要帶，否則中途載入或重連的客戶端要等到下一回合
+        # 開牌才知道基準在哪，這一回合的增減就讀不出來。
+        "round_initial_atk": p.round_initial_atk,
     }
 
 
@@ -231,6 +234,9 @@ def _opponent_view(game: Game, idx: int) -> dict:
         "pool_count": len(p.pool),
         "current_page": page_view(p.current_page),  # 已開牌，可見
         "current_atk": p.current_atk,
+        # 對手的基準值不是隱藏資訊：他開的那一頁已經可見，基準就是那一頁在效果
+        # 作用前的合計攻擊力，玩家自己把兩張卡的數字加起來也算得出來。
+        "round_initial_atk": p.round_initial_atk,
         # 不含 pool 內容、pending、set_slot 內容
     }
 

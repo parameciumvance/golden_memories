@@ -96,6 +96,7 @@ def seen() -> dict:
             await _until(c, "!!document.querySelector('#hand .cand')", "第一回合的候選")
             # 第一回合場上還是空的，所以先打一回合再讀——候選要與場上的見開き比
             await c.js("document.querySelectorAll('#hand .cand')[0].click(); 0")
+            await shot.confirm_pick(c)   # 點候選只是預覽，要再確定一次才打得出去
             # 等到**畫面**回到選牌狀態為止，不只是 snapshot 的旗標：演出結束與
             # renderHand 之間有一小段時間，標題還停在「對手出牌中…」而場上正在重畫。
             await _until(c,
@@ -114,6 +115,9 @@ def seen() -> dict:
                 await c.send("Input.dispatchKeyEvent", type=t, key="2", code="Digit2",
                              text="2" if t == "rawKeyDown" else "",
                              windowsVirtualKeyCode=50, nativeVirtualKeyCode=50)
+            # 數字鍵現在是「預覽第二組」，不是「出第二組」——要確定過才看得到 .picked。
+            # 測的還是同一件事：按 2 之後真的被送出去的，是視覺上的第二組。
+            await shot.confirm_pick(c)
             await asyncio.sleep(0.8)
             picked = await c.js(
                 "(() => { const p = document.querySelector('#hand .cand.picked');"

@@ -17,6 +17,10 @@
      都得扣掉它。那些算式一律引用這個變數，不要再寫死數字：先前五處寫死 2px 的
      地方散在三個區塊、其中一處還在 media query 裡，改粗細時很難找齊。 */
   --cbw: 3px;
+  /* 選牌第二步要按住多久。只定義在這裡，JS 讀這個值（見 app.js 的 holdMs）——
+     進度條是 CSS transition 跑的，兩邊各寫一份時間，條跑完的那一刻與真正送出的
+     那一刻就會對不上。 */
+  --hold-ms: 600ms;
   /* 卡框的金：實卡是有反光的金箔，單一色讀起來是黃框而非金框，所以給它明暗。
      明暗的走向與 .primary 按鈕同一套語彙（亮在上、暗在下），不是另發明一套。 */
   --cframe: linear-gradient(160deg,#f6dc8a 0%,#e8b84b 16%,#8f6a1e 40%,#f1cf6e 56%,#9c7424 76%,#e8b84b 100%);
@@ -258,9 +262,72 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .field { --cw: 120px; }   /* 宣告在 .field 而非 .pages：.fieldaux 讓位給星芒時也要用到卡寬 */
 .pages { display: flex; flex-direction: column; align-items: center; gap: 32px;
   position: relative; }
-.page-slot { height: calc(var(--cw) * 1.45 + 8px); display: flex; gap: 6px;
+/* position: relative 是給預覽的進度條定位用的（.page-slot.previewing::after）。
+   不影響合計攻擊力那兩顆：它們是 .pages 的子元素，定位對的是 .pages。 */
+.page-slot { position: relative; height: calc(var(--cw) * 1.45 + 8px); display: flex; gap: 6px;
   justify-content: center; align-items: center; }
 .page { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+/* ---- 選牌第二步：在主畫面上按住那一頁才算確定 ---- */
+/* 預覽中的那一頁。只給一圈柔光，不加實框：旁邊已經有卡框（金）與候選選中框（象牙白），
+   再加第三種框就分不出誰是誰了。touch-action 只設在這一格，不往容器外擴——
+   設在容器上，窄螢幕的對戰畫面就捲不動了。 */
+.page-slot.previewing { outline: none; touch-action: none;
+  filter: drop-shadow(0 0 10px rgba(244,236,216,.35)); }
+/* 進度條，不是進度環：環在 120px 寬的卡上只剩幾個像素的弧，讀不出走到哪了。
+   條壓在那一頁的下緣，寬度就是那一頁的寬度，走完＝送出。 */
+.page-slot.previewing::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px;
+  height: 4px; border-radius: 2px; background: var(--ink);
+  transform: scaleX(0); transform-origin: left center; opacity: 0; }
+.page-slot.previewing.holding::after { opacity: 1; transform: scaleX(1);
+  transition: transform var(--hold-ms) linear, opacity .08s; }
+/* 按住期間光暈再亮一些：手機上進度條壓在指頭底下看不見，這一圈是另一個回饋。 */
+.page-slot.previewing.holding { filter: drop-shadow(0 0 14px rgba(244,236,216,.55)); }
+
+/* 「長按確定」圓鈕，照原作（教學2 的中央截圖）：壓在見開き中縫上、名稱列正上方，
+   深色玻璃面配一圈金屬邊，字是兩行帶藍光的白字。
+
+   尺寸與位置都照那張圖量，換算成卡寬的比例，不寫死像素——原作那張卡寬 207px、
+   鈕直徑 72.5px（0.35×卡寬），鈕心落在卡高的 46%，鈕的下緣剛好停在紅色名稱列上。
+   用比例寫，--cw 從 120 變到 230 時這三件事都還成立。
+
+   pointer-events: none：這顆鈕只是把「要按住」講出來，真正收事件的是整個頁面槽
+   （長按、放開、Enter 全掛在那裡）。鈕自己收的話，手指稍微滑出鈕外就等於放開。 */
+.hold-badge { position: absolute; left: 50%; z-index: 5; pointer-events: none;
+  top: calc(4px + var(--cw) * 1.45 * 0.46);
+  transform: translate(-50%, -50%);
+  /* --hbd 是這顆鈕的直徑，字級與邊框粗細都從它推。預設照原作的比例向卡寬要，
+     但版面擠的時候 app.js 的 place() 會改寫它——字級不跟著一起縮的話，鈕縮了字
+     還是原來那麼大，會從圓裡滿出來（量過：1280x620 的英文就是這樣破的）。 */
+  --hbd: clamp(40px, calc(var(--cw) * 0.35), 92px);
+  width: var(--hbd); aspect-ratio: 1;
+  border: clamp(2px, calc(var(--hbd) * 0.052), 5px) solid transparent; border-radius: 50%;
+  /* 面與邊分兩層畫：padding-box 鋪深色玻璃面，border-box 鋪金屬邊的漸層——
+     與 .card 的金框同一個手法。 */
+  background: radial-gradient(circle at 50% 26%, #4e4e4e 0%, #232323 46%, #090909 100%) padding-box,
+              linear-gradient(170deg, #ededed, #8e8e8e 38%, #46464a 62%, #c4c4c4) border-box;
+  box-shadow: 0 3px 8px rgba(0,0,0,.65);
+  display: grid; place-items: center; text-align: center;
+  white-space: pre-line;                      /* 斷行寫在文案裡，中日英各斷各的 */
+  line-height: 1.12; font-weight: 800; letter-spacing: .02em;
+  font-size: clamp(8px, calc(var(--hbd) * 0.249), 22px);
+  color: #eaf6ff;
+  text-shadow: 0 0 6px rgba(79,195,255,.95), 0 0 2px rgba(79,195,255,.8), 0 1px 1px #000;
+  transition: transform .1s ease-out, box-shadow .1s ease-out; }
+.hold-badge.cramped { opacity: 0; }    /* 擠不下的版面上不畫，見 app.js 的 place() */
+/* 拉丁字母那兩行比中日的長（confirm 七個字母，決定兩個字），同樣字級塞不進這顆圓。
+   圓的大小照原作不動，縮的是字——這顆鈕的尺寸是版面的一部分，字級不是。
+   下限也比中日低：圓縮到 38px 時 8px 的 confirm 就已經滿出來了。 */
+html[lang="en"] .hold-badge { font-size: clamp(7px, calc(var(--hbd) * 0.183), 17px); }
+/* 面上那道高光，位置偏上——原作的鈕看起來是一顆有弧面的玻璃，不是一個平的圓 */
+.hold-badge::before { content: ""; position: absolute; left: 13%; right: 13%; top: 7%; height: 34%;
+  border-radius: 50%; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,0)); }
+/* 按下去就真的凹下去一點：進度條在頁面下緣，手指壓在鈕上時看不到，這是鈕自己的回饋 */
+.page-slot.previewing.holding .hold-badge {
+  transform: translate(-50%, -50%) scale(.93);
+  box-shadow: 0 1px 2px rgba(0,0,0,.7), inset 0 0 12px rgba(0,0,0,.85); }
+.cand.previewing { border-color: var(--ink); box-shadow: 0 0 10px rgba(244,236,216,.3); }
 .cardrow { display: flex; gap: 6px; justify-content: center; }
 /* 本回合合計攻擊力：白色大字配金色星芒，放在該方見開き的正中央。
  * 絕對定位（.pages 已是 position: relative），所以它多大都不會動到固定的版面高度。
@@ -295,6 +362,11 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
                2px -2px 0 #6b3c06, -2px -2px 0 #6b3c06; }
 .atk-total.empty .atk-burst::before { display: none; }
 .atk-total.empty .atk-num { color: #6a5a3a; text-shadow: none; }
+/* 合計攻擊力被效果改過時上增減色。要兩個 class 才壓得過上面 .atk-num 的 color:#fff
+   ——那條在這個檔案裡比 .num-up／.num-down 晚出現，同權重下後者輸。
+   深棕描邊留著：綠與紅都要從見開き中縫那片卡圖上浮出來。 */
+.atk-num.num-up { color: var(--n-up); }
+.atk-num.num-down { color: var(--n-down); }
 .atk-num.bump { display: inline-block; animation: bump .32s ease-out; }
 .flip-in { animation: flipin .28s ease-out; }
 @keyframes flipin { from { transform: rotateY(90deg) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -663,12 +735,42 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
      這個目的（決策 7）。 */
   max-width: min(90%, 520px); text-align: center; }
 .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
 .toast.fx { border-color: var(--gold); color: var(--gold); }
 .toast.set { border-color: var(--gold); color: #ffd76a; }
 .toast.lucky { border-color: #7fd3ff; color: #7fd3ff; }
 .toast.unlucky { border-color: #9a9a9a; color: #c9c9c9; }
 /* 会心／回避：觸發率與倍率是本專案自訂的（data/house-rules.json），所以演出要讓人看得見它發生過 */
 .toast.crit { border-color: #ff4a2a; color: #ffb04a; text-shadow: 0 0 12px rgba(255, 90, 40, .7); }
+
+/* 回合開場字幕。絕對定位在 .pages 上、pointer-events: none：它不進任何固定高度區域的
+   流排，所以〈畫面佈局穩定〉自動成立，不必為它另外保留空間。
+   比 .toast 高一層：兩者都壓在盤面中央，回合開場時字幕才是要讀的那一個。
+
+   top 不是 50%：盤面的正中央正是我方見開き中縫那顆合計攻擊力星芒所在，字幕壓上去
+   會跟一顆金色的放射星芒疊在一起。往上挪一點，落在上一組見開き的卡號列上——
+   那裡只有小字。 */
+.roundbanner { position: absolute; left: 50%; top: 44%; z-index: 7;
+  transform: translate(-50%, -50%) scale(.86); opacity: 0; pointer-events: none;
+  transition: opacity .18s ease-out, transform .18s ease-out;
+  text-align: center; white-space: nowrap; }
+/* 柔光底，不是有框的方塊：方塊會變成卡框、候選框之外的第三層框。
+   字幕壓著的是見開き的卡圖與中縫那顆星芒，窄螢幕上第二行正好落在星芒上，
+   光靠描邊讀不出來——放射狀的暗底沒有邊界，只是把字底下壓暗一圈。 */
+.roundbanner::before { content: ""; position: absolute; left: 50%; top: 50%;
+  width: 190%; height: 320%; transform: translate(-50%, -50%); z-index: -1;
+  background: radial-gradient(ellipse at center, rgba(8,6,3,.92) 0%,
+              rgba(8,6,3,.78) 42%, rgba(8,6,3,0) 72%); }
+.roundbanner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+/* 字級比 .toast 大得多：這是一塊字幕，不是一則提示。描邊的手法與 .atk-num 同一套。
+   跟著視窗縮：430px 寬的畫面上 44px 會橫跨整個盤面。 */
+.roundbanner .rb-n { font-size: clamp(28px, 5.2vw, 44px); font-weight: 900;
+  letter-spacing: .02em; color: var(--ink);
+  text-shadow: 0 0 10px rgba(0,0,0,.9), 2px 2px 0 #241a0c, -2px 2px 0 #241a0c,
+               2px -2px 0 #241a0c, -2px -2px 0 #241a0c; }
+.roundbanner .rb-final { display: block; margin-top: 2px; font-weight: 800;
+  font-size: clamp(13px, 2.1vw, 18px); letter-spacing: .08em; color: var(--gold);
+  text-shadow: 0 0 8px rgba(0,0,0,.9), 1px 1px 0 #241a0c, -1px 1px 0 #241a0c; }
 
 .skip { display: block; margin: 0; background: transparent; color: #c9b98f;
   border: 1px solid #4a3a1a; border-radius: 8px; padding: 4px 14px; font-size: 13px; cursor: pointer; }

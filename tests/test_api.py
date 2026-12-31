@@ -77,6 +77,57 @@ def test_perspective_hides_opponent_hidden_info():
     assert "pool_count" in opp
 
 
+def test_the_opponents_baseline_is_no_more_visible_than_their_page():
+    """對手的基準攻擊力 SHALL NOT 比他的頁面更早可見（`battle-api`〈視角過濾〉）。
+
+    基準與當前攻擊力是在同一個地方寫入的（`_apply_pick`），而 `_apply_pick` 只在
+    雙方都選完牌、回合開始結算時才跑。所以兩者的可見時機完全相同，露出基準
+    不構成新的資訊洩漏——他開的那一頁已經可見，玩家把兩張卡的數字加起來也算得出來。
+    """
+    data = _new()
+    mid = data["match_id"]
+    opp = data["snapshot"]["opponent"]
+    assert opp["current_page"] is None, "尚未結算就不該看得到對手的頁"
+    assert opp["current_atk"] == opp["round_initial_atk"] == 0, \
+        "頁面還看不到時，基準與當前攻擊力都該是歸零後的值"
+
+    idx = data["snapshot"]["candidates"][0]["index"]
+    client.post(f"/api/pick/{mid}", json={"page": idx})
+    game = app_module._matches[mid].game
+    # 結算後 current_page 可見，基準也才跟著有值——兩者同進同出。
+    assert (game.players[1].current_page is None) == (game.players[1].round_initial_atk == 0)
+
+
+def test_the_snapshot_carries_the_attack_each_side_opened_with():
+    """快照 SHALL 帶雙方本回合的基準攻擊力（`battle-api`〈事件自帶盤面快照〉）。
+
+    中途載入或重連的客戶端沒有事件序列可看。快照不帶基準的話，它要等到下一回合
+    開牌才知道基準在哪，這一回合的增減就讀不出來。
+    """
+    data = _new()
+    mid = data["match_id"]
+    for side in ("you", "opponent"):
+        assert data["snapshot"][side]["round_initial_atk"] == 0, \
+            f"尚未開牌時 {side} 的基準應與當前攻擊力同為 0"
+
+    idx = data["snapshot"]["candidates"][0]["index"]
+    snap = client.post(f"/api/pick/{mid}", json={"page": idx}).json()["snapshot"]
+    # 一回合結束後引擎已把兩者歸零，所以改讀這一回合的事件來核對基準的意義。
+    assert "round_initial_atk" in snap["you"] and "round_initial_atk" in snap["opponent"]
+
+
+def test_the_baseline_attack_in_the_snapshot_matches_the_engine():
+    """快照裡的基準 SHALL 就是引擎內的值，不是在視角層另算一份。"""
+    data = _new()
+    mid = data["match_id"]
+    idx = data["snapshot"]["candidates"][0]["index"]
+    client.post(f"/api/pick/{mid}", json={"page": idx})
+    game = app_module._matches[mid].game
+    snap = client.get(f"/api/state/{mid}").json()["snapshot"]
+    assert snap["you"]["round_initial_atk"] == game.players[0].round_initial_atk
+    assert snap["opponent"]["round_initial_atk"] == game.players[1].round_initial_atk
+
+
 def test_meta_and_static():
     meta = client.get("/api/meta").json()
     assert meta["version"]

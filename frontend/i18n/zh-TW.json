@@ -189,6 +189,10 @@
   "battle": {
     "roundHead": "第 {round} 回合",
     "roundOf": "／共 {max}",
+    "finalRound": "最終回合",
+    "holdToConfirm": "按住主畫面上的頁面確定（或按 Enter）",
+    "holdBadge": "長按\n確定",
+    "holdRelease": "鬆開就取消",
     "skip": "跳過演出 »",
     "leaveConfirm": "離開這局對戰？",
     "sideYou": "你",

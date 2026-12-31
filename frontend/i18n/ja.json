@@ -189,6 +189,10 @@
   "battle": {
     "roundHead": "ラウンド {round}",
     "roundOf": "／全 {max}",
+    "finalRound": "最終ラウンド",
+    "holdToConfirm": "メイン画面の見開きを長押しで決定（Enter でも可）",
+    "holdBadge": "長押しで\n決定",
+    "holdRelease": "離すと取り消し",
     "skip": "演出をスキップ »",
     "leaveConfirm": "このバトルをやめますか？",
     "sideYou": "あなた",

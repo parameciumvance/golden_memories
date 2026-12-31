@@ -99,9 +99,9 @@ BAR = """
       icons: [...bar.querySelectorAll("svg.sicon")].map(
         (s) => [...s.classList].find((k) => k.startsWith("sicon-")).slice(6)),
       shieldIcon: sh.querySelectorAll("svg.sicon").length,
-      // 只取直屬的文字節點：textContent 會把 <svg> 裡那個給朗讀用的 <title> 也算進來
-      shieldText: [...sh.childNodes].filter((n) => n.nodeType === 3)
-        .map((n) => n.textContent).join("").trim(),
+      // 數字包在 .statnum 裡（polish-battle-staging：跳號要能只改那個數字，
+      // 不整段重繪資訊列）。直接問它，不必再濾掉 <svg> 裡給朗讀用的 <title>。
+      shieldText: (sh.querySelector(".statnum") || {}).textContent || "",
       shieldOff: sh.classList.contains("off"),
     };
   };
@@ -256,7 +256,11 @@ def test_the_info_bar_shield_is_an_icon_with_a_number():
     async def body(c):
         # 盾為 0 的那一刻先量一次，再塞一個盾量第二次——兩種狀態都要驗到
         out = {"zero": json.loads(await c.js(BAR))}
-        await c.js("state.board.shields = [12, 34]; renderBars(state.board); 0")
+        # 資訊列畫的是 state.display（畫面走到哪），不是 state.board（盤面是多少）。
+        # 直接戳 board 之後要讓顯示值追上去，否則畫面停在上一個數字——
+        # 正式碼走的是 updateBoard→syncDisplay，這裡沒有事件可走，故手動同步。
+        await c.js("state.board.shields = [12, 34];"
+                   " syncDisplay({ instant: true }); renderBars(); 0")
         await asyncio.sleep(0.2)
         out["some"] = json.loads(await c.js(BAR))
         return out

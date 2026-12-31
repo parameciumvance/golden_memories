@@ -215,6 +215,25 @@ async def open_app(W: int = 1440, H: int = 1000, lang: str | None = None,
                 proc.kill()
 
 
+# 選牌是兩步的：點候選只是把那一組畫到主畫面上預覽，要在主畫面的見開き上按住
+# 才算確定（polish-battle-staging）。驅動程式一律走鍵盤那條路——長按得派一串
+# pointer 事件再等滿 --hold-ms，而 Enter 進的是同一個 commit()。
+CONFIRM_JS = ('(() => { document.getElementById("you-page").dispatchEvent('
+              'new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));'
+              ' return !!state.playing; })()')
+
+
+async def confirm_pick(c, settle: float = 0.2):
+    """把預覽中的那一組送出去；點完候選要再呼叫它，這一回合才真的打出去。
+
+    settle 是點候選與確定之間的空檔：preview() 要重畫主畫面那一頁，派得太急會在
+    還沒進入預覽狀態時就按下 Enter，而 keydown 的處理常式會直接忽略它。
+    """
+    if settle:
+        await asyncio.sleep(settle)
+    return await c.js(CONFIRM_JS)
+
+
 async def main() -> None:
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
@@ -241,6 +260,9 @@ async def main() -> None:
                 " return 'ok'; })()")
             if got != "ok":
                 print("選牌中止：", got)
+                break
+            if not await confirm_pick(c):
+                print("選牌中止：按住確定沒生效（主畫面沒進入預覽？）")
                 break
             await asyncio.sleep(3.2)      # 等演出跑完
         # before=<js>：拍照前先執行一段，用來開彈窗／切狀態（probe 是拍完才跑的）
