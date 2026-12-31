@@ -843,6 +843,7 @@ _BADGE = """
   const seam = (R(cards[0]).right + R(cards[1]).left) / 2;
   const banner = slot.querySelector(".card .banner");
   const burst = document.getElementById("atk-you").getBoundingClientRect();
+  const num = document.querySelector("#atk-you .atk-num").getBoundingClientRect();
   return JSON.stringify({
     text: b.textContent,
     cramped: b.classList.contains("cramped"),
@@ -856,6 +857,10 @@ _BADGE = """
            && parseFloat(getComputedStyle(b).borderRadius) >= bb.width / 2 - 1,
     // 文字有沒有被圓切掉：撐破盒子就是切了
     fits: b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1,
+    // 要問的是「有沒有蓋到合計攻擊力的數字」。#atk-you 的外框連八芒星一起量，
+    // 星芒下面那根尖角本來就該被鈕蓋住一點，照外框算會冤枉半顆鈕。
+    overNum: +(num.bottom - bb.top).toFixed(1),
+    numH: +num.height.toFixed(1),
     // 鈕上那一點被誰收走：鈕只是說明，事件該落在頁面槽上
     hitAtCentre: (document.elementFromPoint((bb.left + bb.right) / 2,
                                             (bb.top + bb.bottom) / 2) || {}).className,
@@ -885,7 +890,7 @@ def test_the_preview_puts_a_hold_button_on_the_seam():
     assert got["round"], "不是一顆圓鈕"
     assert abs(got["dxFromSeam"]) <= 1, f"沒落在兩卡交界：橫向差 {got['dxFromSeam']}px"
     assert -8 <= got["overBanner"] <= 0, f"下緣沒停在名稱列上：差 {got['overBanner']}px"
-    assert got["overBurst"] <= 0, f"壓到合計攻擊力的數字上了：重疊 {got['overBurst']}px"
+    assert got["overNum"] <= 0, f"壓到合計攻擊力的數字上了：重疊 {got['overNum']}px"
     assert 0.30 <= got["diaOverCardW"] <= 0.40, f"直徑不像原作的三分之一卡寬：{got['diaOverCardW']}"
     assert got["fits"], "字被圓切掉了"
 
@@ -978,13 +983,46 @@ def test_the_hold_button_speaks_the_language_in_front_of_you():
     assert len(set(texts)) == 3, f"三種語言寫的是同一句：{texts}"
 
 
-def test_the_hold_button_steps_aside_where_it_would_not_fit():
-    """放不下的版面上 SHALL NOT 硬畫——卡寬 120px 時星芒與名稱列之間只剩 36px。
+def test_the_hold_button_shows_on_an_ordinary_laptop_window():
+    """一般筆電視窗 SHALL 看得到這顆鈕——這是它上線第一天就被回報不見的那個版面。
 
+    卡寬是跟著**視窗高度**走的（`--cw` 那個 clamp 裡是 100vh），而真的開一個瀏覽器
+    視窗，扣掉分頁列與網址列，可視高度大多落在 620～730，卡寬只剩 96～144px。
+    拿 1000px 高的無頭視窗驗收會全程看不到這一段。
+    """
+    async def run():
+        async with shot.open_app(1366, 640, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            await c.js("(() => { document.querySelectorAll('#hand .cand')[0].click(); return 1; })()")
+            await asyncio.sleep(0.5)
+            got = json.loads(await c.js(_BADGE))
+            got["cw"] = await c.js(
+                "parseFloat(getComputedStyle(document.querySelector('#you-page .card')).width)")
+            return got
+    try:
+        got = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert not got.get("none"), "預覽中卻沒有長按提示"
+    assert got["cw"] < 130, f"這個視窗的卡寬不是矮視窗那一檔（{got['cw']}），測到的不是要測的事"
+    assert not got["cramped"] and got["opacity"] == 1, "一般筆電視窗上把鈕收起來了"
+    assert got["dia"] >= 30, f"縮得看不懂了：直徑只剩 {got['dia']}px"
+    assert got["round"] and got["fits"], "縮過之後不是圓的，或字被切掉了"
+    assert abs(got["dxFromSeam"]) <= 1, f"沒落在兩卡交界：橫向差 {got['dxFromSeam']}px"
+    assert -8 <= got["overBanner"] <= 0, f"下緣沒停在名稱列上：差 {got['overBanner']}px"
+    # 數字那一行的行框下緣還含一截行距，看得見的字沒有那麼低；越過這一截才算蓋到字。
+    assert got["overNum"] <= got["numH"] * 0.2, (
+        f"蓋到合計攻擊力的數字上了：越過行框底 {got['overNum']}px（行高 {got['numH']}px）")
+
+
+def test_the_hold_button_steps_aside_where_it_would_not_fit():
+    """放不下的版面上 SHALL NOT 硬畫——視窗矮到卡寬被壓到 96px 的下限時就是這樣。
+
+    那一檔數字底到名稱列只剩 21px，鈕縮到那麼小，上面一行會被合計攻擊力壓掉。
     不畫也不會讓人無從得知：選牌區標題那一行照樣寫著要按住。
     """
     async def run():
-        async with shot.open_app(780, 900, lang="ja", seed=5) as c:
+        async with shot.open_app(1152, 560, lang="ja", seed=5) as c:
             await _start(c)
             await c.js("(() => { document.querySelectorAll('#hand .cand')[0].click(); return 1; })()")
             await asyncio.sleep(0.5)
@@ -997,6 +1035,6 @@ def test_the_hold_button_steps_aside_where_it_would_not_fit():
         got = asyncio.run(run())
     except shot.BrowserUnavailable as exc:
         pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
-    assert got["cw"] < 130, f"這個版面的卡寬不是 120px 那一檔（{got['cw']}），測到的不是要測的事"
+    assert got["cw"] <= 96, f"這個版面的卡寬不是 96px 的下限那一檔（{got['cw']}），測到的不是要測的事"
     assert got["cramped"] and got["opacity"] == 0, "擠不下卻還是畫了出來"
     assert got["label"].strip(), "鈕收起來了，提示那一行也空著——這樣就沒人知道要按住"

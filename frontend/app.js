@@ -1661,6 +1661,9 @@ function preview(pageIndex, page, el) {
 
    pointer-events: none（在 CSS 裡）：鈕只是說明，按下去要落在頁面槽上，
    長按的那一整套事件都掛在那裡。 */
+/* 中縫那顆鈕縮到這麼小就不要了：兩行字各自還要看得懂，再小只剩一團發亮的圓。 */
+const MIN_HOLD_BADGE = 30;
+
 function holdBadge(slot) {
   const b = document.createElement("div");
   b.className = "hold-badge";
@@ -1674,16 +1677,28 @@ function holdBadge(slot) {
      11px，--cw=120 壓到 27px。CSS 裡那個 top 是還沒量到以前的起手值。 */
   const place = () => {
     const banner = slot.querySelector(".card .banner");
-    if (!banner || !b.isConnected) return;
+    const num = $("atk-you").querySelector(".atk-num");
+    if (!banner || !num || !b.isConnected) return;
     const slotTop = slot.getBoundingClientRect().top;
     const top = banner.getBoundingClientRect().top - slotTop;
-    b.style.top = `${Math.round(top - b.offsetHeight / 2 - 2)}px`;
-    /* 放得下才放。星芒與名稱列之間就這麼高，而卡愈小這一段愈短——560～960px 寬的
-       版面卡寬只有 120px，這一段只剩 36px，鈕會疊在合計攻擊力的數字上，字也擠成
-       三行。那種時候寧可不畫：要按住這件事，選牌區標題那一行照樣說得清楚。
+    /* 這顆鈕能有多大，也向版面問：下緣停在名稱列上，上緣不壓到合計攻擊力的數字，
+       中間剩多少就是它的上限。擠一點就縮，縮到字看不懂了才收起來。
+
+       為什麼不是拿 #atk-you 的外框來比：那是連八芒星一起量的，星芒下面那根尖角本來
+       就該被鈕蓋住一點，照外框算會提早半顆鈕判定擠不下。而 .atk-num 是一行行框，上下
+       各含一截行距，看得見的字沒有那麼低——量過約一成五，不扣掉同樣會過早。
+
+       這一段非有不可，因為卡寬是跟著**視窗高度**走的（--cw 那個 clamp 裡是 100vh）：
+       真的開一個瀏覽器視窗，可視高度大多落在 620～730，卡寬只剩 96～144px。
+       原本只照卡寬寫死比例，一般筆電上這顆鈕等於從來沒出現過。 */
+    const nr = num.getBoundingClientRect();
+    const band = top - (nr.bottom - nr.height * 0.15 - slotTop) - 2;
+    b.style.removeProperty("--hbd");        // 先還原，才量得到 CSS 原本要給的大小
+    if (band < b.offsetWidth) b.style.setProperty("--hbd", `${Math.floor(band)}px`);
+    /* 擠不下就不畫：要按住這件事，選牌區標題那一行照樣說得清楚。
        用透明而不是 display: none——還要繼續量它，量不到就再也回不來了。 */
-    const burstBottom = $("atk-you").getBoundingClientRect().bottom - slotTop;
-    b.classList.toggle("cramped", top - burstBottom < b.offsetHeight + 6);
+    b.classList.toggle("cramped", band < MIN_HOLD_BADGE);
+    b.style.top = `${Math.round(top - b.offsetHeight / 2 - 2)}px`;
   };
   place();
   /* 量一次還不夠：卡圖是現做的 <img>，即使在快取裡，建出來的當下高度仍是 0，而插圖

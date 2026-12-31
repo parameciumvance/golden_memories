@@ -296,8 +296,12 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .hold-badge { position: absolute; left: 50%; z-index: 5; pointer-events: none;
   top: calc(4px + var(--cw) * 1.45 * 0.46);
   transform: translate(-50%, -50%);
-  width: clamp(40px, calc(var(--cw) * 0.35), 92px); aspect-ratio: 1;
-  border: clamp(2px, calc(var(--cw) * 0.018), 5px) solid transparent; border-radius: 50%;
+  /* --hbd 是這顆鈕的直徑，字級與邊框粗細都從它推。預設照原作的比例向卡寬要，
+     但版面擠的時候 app.js 的 place() 會改寫它——字級不跟著一起縮的話，鈕縮了字
+     還是原來那麼大，會從圓裡滿出來（量過：1280x620 的英文就是這樣破的）。 */
+  --hbd: clamp(40px, calc(var(--cw) * 0.35), 92px);
+  width: var(--hbd); aspect-ratio: 1;
+  border: clamp(2px, calc(var(--hbd) * 0.052), 5px) solid transparent; border-radius: 50%;
   /* 面與邊分兩層畫：padding-box 鋪深色玻璃面，border-box 鋪金屬邊的漸層——
      與 .card 的金框同一個手法。 */
   background: radial-gradient(circle at 50% 26%, #4e4e4e 0%, #232323 46%, #090909 100%) padding-box,
@@ -306,14 +310,15 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   display: grid; place-items: center; text-align: center;
   white-space: pre-line;                      /* 斷行寫在文案裡，中日英各斷各的 */
   line-height: 1.12; font-weight: 800; letter-spacing: .02em;
-  font-size: clamp(9px, calc(var(--cw) * 0.087), 22px);
+  font-size: clamp(8px, calc(var(--hbd) * 0.249), 22px);
   color: #eaf6ff;
   text-shadow: 0 0 6px rgba(79,195,255,.95), 0 0 2px rgba(79,195,255,.8), 0 1px 1px #000;
   transition: transform .1s ease-out, box-shadow .1s ease-out; }
 .hold-badge.cramped { opacity: 0; }    /* 擠不下的版面上不畫，見 app.js 的 place() */
 /* 拉丁字母那兩行比中日的長（confirm 七個字母，決定兩個字），同樣字級塞不進這顆圓。
-   圓的大小照原作不動，縮的是字——這顆鈕的尺寸是版面的一部分，字級不是。 */
-html[lang="en"] .hold-badge { font-size: clamp(8px, calc(var(--cw) * 0.064), 17px); }
+   圓的大小照原作不動，縮的是字——這顆鈕的尺寸是版面的一部分，字級不是。
+   下限也比中日低：圓縮到 38px 時 8px 的 confirm 就已經滿出來了。 */
+html[lang="en"] .hold-badge { font-size: clamp(7px, calc(var(--hbd) * 0.183), 17px); }
 /* 面上那道高光，位置偏上——原作的鈕看起來是一顆有弧面的玻璃，不是一個平的圓 */
 .hold-badge::before { content: ""; position: absolute; left: 13%; right: 13%; top: 7%; height: 34%;
   border-radius: 50%; pointer-events: none;
