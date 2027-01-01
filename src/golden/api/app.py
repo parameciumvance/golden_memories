@@ -10,6 +10,7 @@ import asyncio
 import json
 import mimetypes
 import os
+import random
 import secrets
 import time
 from dataclasses import dataclass
@@ -17,13 +18,14 @@ from dataclasses import dataclass
 from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from ..engine.cards import GOLDEN_ATK_BONUS, GOLDEN_HP_BONUS
 from ..engine.deck import (CANDIDATES_PER_ROUND, CONSECUTIVE_BONUS, DECK_PAGES, MAX_ROUNDS,
                           DeckError, deck_from_pairs, draw_round_of, load_deck,
                           required_index_for, validate_deck)
 from ..engine.characters import CharacterDataError
+from ..engine.deckgen import generate_deck
 from ..engine.engine import IllegalCommand, legal_picks, new_game, submit_pick
 from ..engine.issues import RuleError, issue
 from ..engine.state import GAME_OVER, HEART_PER_ROUND, Game
@@ -115,12 +117,44 @@ class DeckSpec(BaseModel):
     pages: list[list[str]]
 
 
+class RandomDeck(BaseModel):
+    """不指定某一副牌，只說「隨機」（見 `random-deck`）。
+
+    兩種來源：
+    - `build`——伺服器當場依組成政策組一副，請求不必帶任何卡號。
+    - `pick`——從請求方給的候選裡抽一副。候選**必須由請求方提供**：自訂牌組不存在於
+      伺服器（見〈自訂牌組的驗證與使用〉），伺服器無從得知這個人櫃子裡有什麼。
+      預設牌組以名字給（`decks`），自訂牌組以完整規格給（`specs`）。
+
+    不合法的候選在抽之前就排掉，而不是抽中了再拒絕——抽到一副開不了局的牌組，
+    等於這個選項壞了。
+    """
+    kind: str = "build"
+    decks: list[str] = []
+    specs: list[DeckSpec] = []
+
+    @model_validator(mode="after")
+    def _known_kind(self):
+        if self.kind not in ("build", "pick"):
+            raise ValueError("kind 只能是 build 或 pick")
+        return self
+
+
 class NewMatch(BaseModel):
     deck: str = "gash"
     opponent_deck: str = "tio"
     seed: int | None = None
-    # 有 deck_spec 時取代 `deck`（玩家側）；對手側維持預設牌組。
+    # 以下兩者各自取代 `deck`（玩家側）。三種說法互斥，見 _one_way_only。
     deck_spec: DeckSpec | None = None
+    random_deck: RandomDeck | None = None
+    # 對手側：有它時取代 `opponent_deck`。
+    opponent_random: RandomDeck | None = None
+
+    @model_validator(mode="after")
+    def _one_way_only(self):
+        if self.deck_spec is not None and self.random_deck is not None:
+            raise ValueError("deck_spec 與 random_deck 不能同時給")
+        return self
 
 
 class Pick(BaseModel):
@@ -332,9 +366,19 @@ def api_validate_deck(spec: DeckSpec):
 @app.post("/api/new")
 def api_new(body: NewMatch):
     _evict_expired()
+    seed = body.seed if body.seed is not None else secrets.randbelow(2**31)
+    # 組牌的亂數與對局的亂數分開兩條流：同一個 seed 重建兩次要得到同一副牌組
+    # （`random-deck`〈隨機組牌可重播〉），但組牌不該消耗掉對局那條流的狀態。
+    deck_rng = random.Random(f"deck:{seed}")
     try:
-        d0 = _build_spec(body.deck_spec) if body.deck_spec else load_deck(body.deck)
-        d1 = load_deck(body.opponent_deck)
+        if body.random_deck is not None:
+            d0 = _random_deck(body.random_deck, deck_rng)
+        elif body.deck_spec:
+            d0 = _build_spec(body.deck_spec)
+        else:
+            d0 = load_deck(body.deck)
+        d1 = (_random_deck(body.opponent_random, deck_rng)
+              if body.opponent_random is not None else load_deck(body.opponent_deck))
     except (DeckError, OSError, KeyError) as e:
         raise HTTPException(status_code=400,
                             detail=issue("deck_load_failed", why=_why(e)).as_dict())
@@ -344,14 +388,16 @@ def api_new(body: NewMatch):
             raise HTTPException(
                 status_code=400,
                 detail=issue("deck_illegal", issues=[x.as_dict() for x in errs]).as_dict())
-    seed = body.seed if body.seed is not None else secrets.randbelow(2**31)
     # 不傳顯示名：引擎的 name 是內部標籤（預設 "you"／"ai"），「你」「AI」怎麼說
     # 由呈現層決定（design 決策 4）。原本在這裡釘了中文，於是日文與英文介面的
     # 資訊列照樣寫著「你」。
     g = new_game(d0, d1, seed=seed)
     match_id = secrets.token_urlsafe(9)
     _matches[match_id] = _Match(game=g, seen=time.monotonic())
-    return {"match_id": match_id, "snapshot": snapshot(g, PLAYER)}
+    # 己方的完整規格一起回去：來源是隨機時，介面得拿得到它才存得下來
+    # （`random-deck`〈打完之後留得下來〉）。對手那副不給——那受視角過濾管。
+    return {"match_id": match_id, "snapshot": snapshot(g, PLAYER),
+            "your_deck": _spec_view(d0)}
 
 
 @app.get("/api/state/{match_id}")
@@ -393,23 +439,77 @@ class RoomCreate(BaseModel):
     """
     deck: str = "gash"
     deck_spec: DeckSpec | None = None
+    random_deck: RandomDeck | None = None
     nickname: str | None = None
 
 
 class RoomJoin(BaseModel):
     deck: str = "gash"
     deck_spec: DeckSpec | None = None
+    random_deck: RandomDeck | None = None
     nickname: str | None = None
 
 
-def _deck_or_400(name: str, spec: DeckSpec | None):
+def _spec_view(deck) -> dict:
+    """一副牌組的完整規格，格式與 `DeckSpec` 相同——介面要能把它存成自訂牌組。
+
+    `name` 原樣帶出去（生成的牌組是空字串）：伺服器不產生任何一種語言的文字，
+    要叫什麼由呈現層決定。
+    """
+    return {
+        "name": deck.name,
+        "character": deck.character.id,
+        "skills": [s.name_ja for s in deck.skills],
+        "pages": [[p.left.number, p.right.number] for p in deck.pages],
+    }
+
+
+def _random_deck(rnd: RandomDeck, rng: random.Random):
+    """把一個隨機來源變成一副牌組。不合法的候選在抽之前就排掉。
+
+    `build` 不吃候選——它不需要知道這個人有什麼，卡池就是全部的素材。
+    """
+    if rnd.kind == "build":
+        return generate_deck(rng)
+
+    pool = []
+    for name in rnd.decks:
+        try:
+            pool.append(load_deck(name))
+        except (DeckError, OSError, KeyError):
+            continue                       # 候選裡有壞的不該讓整件事失敗，跳過就好
+    for spec in rnd.specs:
+        try:
+            pool.append(_build_spec(spec))
+        except (DeckError, KeyError, CharacterDataError):
+            continue
+    legal = [d for d in pool if not validate_deck(d)]
+    if not legal:
+        raise HTTPException(
+            status_code=400,
+            detail=issue("no_deck_to_pick_from",
+                         offered=len(rnd.decks) + len(rnd.specs)).as_dict())
+    # 先排序再抽：同一份候選、同一個種子要抽到同一副，而送進來的順序不保證穩定
+    legal.sort(key=lambda d: (d.character.id, _spec_view(d)["pages"]))
+    return rng.choice(legal)
+
+
+def _deck_or_400(name: str, spec: DeckSpec | None, rnd: RandomDeck | None = None,
+                 rng: random.Random | None = None):
     """把一副牌組做出來並驗證，不合法就以既有的牌組原因碼回 400。
 
     與 `api_new` 的同類邏輯刻意沒有合併：那裡是先載入雙方、再驗證雙方，錯誤的先後
     順序是既有契約測試看得見的東西。為了少寫八行而去動它不划算。
     """
     try:
-        d = _build_spec(spec) if spec else load_deck(name)
+        if rnd is not None:
+            # 連線對戰這條路不吃客戶端的種子（spec〈建立房間〉：種子不由客戶端決定），
+            # 所以沒給 rng 時自己取一個不可預測的。
+            d = _random_deck(rnd, rng or random.Random(secrets.randbits(64)))
+        elif spec:
+            d = _build_spec(spec)
+        else:
+            d = load_deck(name)
     except (DeckError, OSError, KeyError) as e:
         raise HTTPException(status_code=400,
                             detail=issue("deck_load_failed", why=_why(e)).as_dict())
@@ -437,7 +537,7 @@ def _room_or_404(code: str) -> rooms.Room:
 @app.post("/api/room")
 def api_room_create(body: RoomCreate):
     rooms.sweep()   # 建房時順手收掉過期與被丟下的房間，不開背景任務
-    deck = _deck_or_400(body.deck, body.deck_spec)
+    deck = _deck_or_400(body.deck, body.deck_spec, body.random_deck)
     room = rooms.create(deck, nickname=body.nickname)
     return {
         "code": room.code,
@@ -446,6 +546,9 @@ def api_room_create(body: RoomCreate):
         # 主機名），而前端知道自己的 origin。由它補完整比讓伺服器猜可靠。
         "join_url": f"/?room={room.code}",
         "status": room.status,
+        # 來源是隨機時，這是這個人唯一拿得到自己那副牌的機會
+        # （`random-deck`〈打完之後留得下來〉）。自己的牌組不受視角過濾。
+        "your_deck": _spec_view(deck),
     }
 
 
@@ -456,7 +559,7 @@ async def api_room_join(code: str, body: RoomJoin):
         # 牌桌的房間只能經牌桌入座，否則把房號貼出去就能繞過排隊。
         raise HTTPException(status_code=409,
                             detail=issue("room_table_only", room=code).as_dict())
-    deck = _deck_or_400(body.deck, body.deck_spec)
+    deck = _deck_or_400(body.deck, body.deck_spec, body.random_deck)
     try:
         seat = rooms.join(room, deck, nickname=body.nickname)
     except rooms.RoomFull:
@@ -471,6 +574,7 @@ async def api_room_join(code: str, body: RoomJoin):
         "token": room.seats[seat].token,
         "status": room.status,
         "snapshot": snapshot(room.game, seat),
+        "your_deck": _spec_view(deck),
     }
 
 
@@ -635,6 +739,7 @@ class TableSit(BaseModel):
     """入座。`expect` 是玩家按下去的那一刻他以為的牌桌狀態（empty 或 waiting）。"""
     deck: str = "gash"
     deck_spec: DeckSpec | None = None
+    random_deck: RandomDeck | None = None
     nickname: str | None = None
     expect: str = tables.EMPTY
 
@@ -660,7 +765,7 @@ def api_tables():
 
 @app.post("/api/tables/{number}/sit")
 async def api_table_sit(number: int, body: TableSit):
-    deck = _deck_or_400(body.deck, body.deck_spec)
+    deck = _deck_or_400(body.deck, body.deck_spec, body.random_deck)
     try:
         room, seat = tables.sit(number, deck, body.nickname, body.expect)
     except tables.TableError as e:
@@ -681,6 +786,7 @@ async def api_table_sit(number: int, body: TableSit):
         "seat": seat,
         "status": room.status,
         "snapshot": snapshot(room.game, seat) if room.game is not None else None,
+        "your_deck": _spec_view(deck),
     }
 
 

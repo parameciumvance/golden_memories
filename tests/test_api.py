@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 
 from fastapi.testclient import TestClient
@@ -203,6 +204,27 @@ def test_validate_deck_reports_why_it_is_illegal():
     assert r2["ok"] is False
     assert any(e["code"] == "card_not_found" and e["values"]["number"] == "01-999L"
                for e in r2["errors"])
+
+
+def test_a_deck_with_the_same_card_twice_is_rejected():
+    """重複卡擋在引擎裡，所以編輯器的即時檢查與開局兩條路都吃得到同一條理由。
+
+    編輯器問的就是 `/api/deck/validate`（`battle-api`〈自訂牌組的驗證與使用〉），
+    不是另一套本機判斷——規則權威只有一處。
+    """
+    spec = client.get("/api/deck/brago").json()
+    spec["pages"][3] = list(spec["pages"][0])              # 第 4 對頁複製第 1 對頁
+    r = client.post("/api/deck/validate", json=spec).json()
+    assert r["ok"] is False and r["hp"] is None
+    dup = [e for e in r["errors"] if e["code"] == "deck_duplicate_card"]
+    assert len(dup) == 2                                   # 左右兩張各一條
+    assert {e["values"]["number"] for e in dup} == set(spec["pages"][0])
+    assert all(e["values"]["pages"] == [1, 4] and e["values"]["count"] == 2 for e in dup)
+    # 理由不含任何一種語言的散文（`battle-api`〈理由不含任何一種語言的散文〉）
+    assert all(set(e) == {"code", "values"} for e in r["errors"])
+
+    bad = client.post("/api/new", json={"deck_spec": spec, "opponent_deck": "gash"})
+    assert bad.status_code == 400
 
 
 def test_match_can_start_from_a_custom_deck_spec():
@@ -541,3 +563,112 @@ def test_an_expired_match_and_an_unknown_match_look_the_same(monkeypatch):
     assert expired.json()["detail"]["code"] == unknown.json()["detail"]["code"]
     # 連帶的值也只差在 match_id 本身
     assert set(expired.json()["detail"]["values"]) == set(unknown.json()["detail"]["values"])
+
+
+# ---------------------------------------------------------------- 隨機牌組來源
+
+def test_a_match_can_start_from_a_generated_deck():
+    """`build` 不必帶任何卡號——卡池就是全部的素材（`battle-api`〈以隨機來源建立對局〉）。"""
+    r = client.post("/api/new", json={"random_deck": {"kind": "build"},
+                                      "opponent_random": {"kind": "build"}, "seed": 11})
+    assert r.status_code == 200
+    spec = r.json()["your_deck"]
+    assert len(spec["pages"]) == DECK_PAGES and all(len(p) == 2 for p in spec["pages"])
+    assert len(spec["skills"]) == 2
+    # 帶回來的規格原樣送回驗證 SHALL 合法——介面就是拿它存成自訂牌組的
+    assert client.post("/api/deck/validate", json=spec).json()["ok"] is True
+
+
+def test_the_generated_deck_carries_no_server_written_name():
+    """伺服器不產生任何一種語言的文字，牌組名由呈現層決定。"""
+    spec = client.post("/api/new", json={"random_deck": {"kind": "build"},
+                                         "opponent_deck": "gash"}).json()["your_deck"]
+    assert spec["name"] == ""
+
+
+def test_the_same_seed_rebuilds_the_same_random_deck():
+    body = {"random_deck": {"kind": "build"}, "opponent_random": {"kind": "build"}, "seed": 4242}
+    a = client.post("/api/new", json=body).json()["your_deck"]
+    b = client.post("/api/new", json=body).json()["your_deck"]
+    assert a == b
+
+
+def test_picking_draws_from_the_candidates_the_caller_sent():
+    """候選必須由請求方提供——自訂牌組不存在於伺服器。"""
+    spec = client.get("/api/deck/tio").json()
+    r = client.post("/api/new", json={"random_deck": {"kind": "pick", "specs": [spec]},
+                                      "opponent_deck": "gash"})
+    assert r.status_code == 200
+    assert r.json()["your_deck"]["character"] == "tio"
+
+
+def test_picking_skips_the_candidates_that_are_not_legal():
+    """不合法的在抽之前就排掉，而不是抽中了再拒絕。"""
+    bad = client.get("/api/deck/brago").json()
+    bad["pages"][3] = list(bad["pages"][0])                 # 重複卡 → 不合法
+    for _ in range(12):
+        r = client.post("/api/new", json={
+            "random_deck": {"kind": "pick", "decks": ["tio"], "specs": [bad]},
+            "opponent_deck": "gash"})
+        assert r.status_code == 200
+        assert r.json()["your_deck"]["character"] == "tio"
+
+
+def test_picking_with_nothing_usable_is_refused_without_prose():
+    for body in ({"kind": "pick"},
+                 {"kind": "pick", "decks": ["nope", "also-nope"]}):
+        r = client.post("/api/new", json={"random_deck": body, "opponent_deck": "gash"})
+        assert r.status_code == 400
+        detail = r.json()["detail"]
+        assert detail["code"] == "no_deck_to_pick_from"
+        assert set(detail) == {"code", "values"}
+
+
+def test_a_generated_deck_is_validated_like_any_other(monkeypatch):
+    """SHALL NOT 因為是自己產生的就放行。"""
+    from golden.api import app as app_mod
+    illegal = app_mod.load_deck("brago")
+    illegal.pages = illegal.pages[:5]                       # 頁數不對
+    monkeypatch.setattr(app_mod, "generate_deck", lambda rng: illegal)
+    r = client.post("/api/new", json={"random_deck": {"kind": "build"},
+                                      "opponent_deck": "gash"})
+    assert r.status_code == 400
+    assert r.json()["detail"]["code"] == "deck_illegal"
+
+
+def test_the_response_does_not_leak_the_opponent_deck():
+    """回應只帶請求方自己那副；對手那副受既有的視角過濾管。"""
+    data = client.post("/api/new", json={"random_deck": {"kind": "build"},
+                                         "opponent_random": {"kind": "build"},
+                                         "seed": 5}).json()
+    assert set(data) == {"match_id", "snapshot", "your_deck"}
+    mine = {n for page in data["your_deck"]["pages"] for n in page}
+    opponent = data["snapshot"]["opponent"]
+    assert not (mine & set(json.dumps(opponent).split('"')))
+
+
+def test_two_ways_of_naming_one_deck_are_refused():
+    r = client.post("/api/new", json={"random_deck": {"kind": "build"},
+                                      "deck_spec": client.get("/api/deck/tio").json()})
+    assert r.status_code == 422
+
+
+def test_an_unknown_random_kind_is_refused():
+    r = client.post("/api/new", json={"random_deck": {"kind": "summon"}})
+    assert r.status_code == 422
+
+
+def test_ten_matches_in_a_row_do_not_all_use_the_same_deck():
+    """隨機來源是**來源**不是某一副牌：每一局重抽（`random-deck`〈隨機來源每局重抽〉）。
+
+    不指定 seed——指定了就是在驗「同一個種子給同一副」，那條另有測試。
+    """
+    seen, chars = set(), set()
+    for _ in range(10):
+        spec = client.post("/api/new", json={"random_deck": {"kind": "build"},
+                                             "opponent_random": {"kind": "build"}}
+                           ).json()["your_deck"]
+        seen.add(json.dumps(spec, sort_keys=True))
+        chars.add(spec["character"])
+    assert len(seen) == 10, "十局抽到了重複的牌組"
+    assert len(chars) > 1, "十局都是同一個角色"

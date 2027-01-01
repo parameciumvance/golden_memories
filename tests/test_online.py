@@ -1133,3 +1133,44 @@ def test_a_table_both_players_walked_away_from_goes_empty():
         _go_quiet(room, seat, rooms.UNRESPONSIVE_SECONDS + 1)
     assert tables.status(tables.get(5)) == tables.EMPTY
     assert rooms.peek(code) is None
+
+
+# ---------- 隨機牌組來源（random-deck） ----------
+
+def test_all_three_online_entrances_take_a_random_source():
+    """建房、加入、入座共用同一條 `_deck_or_400`，所以三個入口都該吃得到。"""
+    build = {"kind": "build"}
+    a = client.post("/api/room", json={"random_deck": build})
+    assert a.status_code == 200
+    b = client.post(f"/api/room/{a.json()['code']}/join", json={"random_deck": build})
+    assert b.status_code == 200
+    room = rooms.peek(a.json()["code"])
+    assert room.status == rooms.PLAYING
+    for seat in room.seats:
+        assert len(seat.deck.pages) == 12
+        assert {s.side for s in seat.deck.skills} == {"mamodo", "partner"}
+
+    s = client.post("/api/tables/1/sit",
+                    json={"random_deck": build, "expect": tables.EMPTY})
+    assert s.status_code == 200
+
+
+def test_an_online_random_deck_does_not_come_from_a_client_seed():
+    """能指定種子就能預知對手會抽到什麼——連線這條路的隨機不吃客戶端的種子。
+
+    送 200 次還是同一副的機率小到可以當成零；真正釘住的是「不照 seed 走」。
+    """
+    seen = set()
+    for _ in range(12):
+        rooms.clear()
+        code = client.post("/api/room",
+                           json={"random_deck": {"kind": "build"}, "seed": 42}).json()["code"]
+        deck = rooms.peek(code).seats[0].deck
+        seen.add((deck.character.id, tuple(p.left.number for p in deck.pages)))
+    assert len(seen) > 1, "連線建房的隨機牌組不該由客戶端的種子決定"
+
+
+def test_an_online_random_pick_draws_from_what_the_caller_sent():
+    code = client.post("/api/room", json={
+        "random_deck": {"kind": "pick", "decks": ["wonrei"]}}).json()["code"]
+    assert rooms.peek(code).seats[0].deck.character.id == "wonrei"

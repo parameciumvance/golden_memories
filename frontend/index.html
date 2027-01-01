@@ -338,6 +338,10 @@
       <h2 id="result-title"></h2>
       <p id="result-sub"></p>
       <button id="again-btn" class="primary" data-t="result.again"></button>
+      <!-- 打完把這一局自己用的牌組存成自訂牌組。隨機組一副時，這是唯一拿得回它的
+           機會（random-deck〈打完之後留得下來〉）；其他來源也給，理由見 app.js。 -->
+      <button type="button" id="save-deck-btn" class="ghost hidden"
+              data-t="result.saveDeck"></button>
       <!-- 教學結束時改用這兩顆（文字來自 i18n/tutorial/，故不用 data-t） -->
       <button type="button" id="tut-again" class="primary hidden"></button>
       <button type="button" id="tut-home" class="ghost hidden"></button>

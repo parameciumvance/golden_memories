@@ -257,6 +257,11 @@ function reasonText(iss) {
   const v = { ...(iss?.values || {}) };
   if (v.side) v.side = I18n.t("side." + v.side);
   if (v.slot) v.slot = I18n.t("slot." + v.slot);
+  /* 清單型的值（如重複卡出現在哪幾對頁）在這裡接成一串。交給 interpolate 的 String()
+     會接成 "1,2"——分隔符是語言的事，而伺服器只給種類與值，不給標點。 */
+  for (const k of Object.keys(v)) {
+    if (Array.isArray(v[k])) v[k] = v[k].join(I18n.t("common.listSep"));
+  }
   let code = iss?.code || "illegal";
   // 卡片未實作但資料沒給原因時，別讓文案長出一對空括號
   if (code === "card_unimplemented" && !v.why) code = "card_unimplemented_no_reason";
@@ -280,6 +285,15 @@ function fillDeckSelects() {
   const keep = { you: $("your-deck").value, ai: $("ai-deck").value };
   for (const [sel, withCustom] of [[$("your-deck"), true], [$("ai-deck"), false]]) {
     sel.innerHTML = "";
+    /* 兩條隨機的路排在最前面。對手那側預設就停在「隨機組一副」——每局換一個對手，
+       是這個選項存在的理由（random-deck〈對手預設就是隨機組的〉）。 */
+    for (const src of RANDOM_SOURCES) {
+      const o = document.createElement("option");
+      o.value = src.value;
+      o.textContent = src.label();
+      o.title = src.why();
+      sel.appendChild(o);
+    }
     for (const d of META.decks) {
       const o = document.createElement("option");
       o.value = d.id;
@@ -315,10 +329,14 @@ function fillDeckSelects() {
       });
     }
   }
-  if (keep.you) $("your-deck").value = keep.you;
-  if (keep.ai) $("ai-deck").value = keep.ai;
-  else if (META.decks.length > 1) $("ai-deck").selectedIndex = 1;
-  if (!$("your-deck").value) $("your-deck").selectedIndex = 0;
+  /* 先清空再塞回去：選單重畫後 value 會自動停在第一個選項（也就是「隨機挑一副」），
+     那是個真值，用 `if (!value)` 判斷不出「剛才選的那副已經不在了」。 */
+  $("your-deck").value = keep.you || "";
+  $("ai-deck").value = keep.ai || "";
+  /* 你這側預設第一副預設牌組：初次進來就被丟進一場不知道自己用什麼的對局，
+     比「每局換一個對手」難接受得多。隨機是選出來的，不是預設給你的。 */
+  if (!$("your-deck").value) $("your-deck").value = META.decks[0]?.id || RANDOM_BUILD;
+  if (!$("ai-deck").value) $("ai-deck").value = RANDOM_BUILD;
   syncEditBtn();
   syncStartBtn();
   syncDeckFaces();
@@ -330,7 +348,27 @@ function fillDeckSelects() {
  * 用的是對戰中那兩個頭像的同一份資料與同一個裁切（avatarStyle）：頭像沒有獨立素材，
  * 是專用卡卡面角落星框裡的那張臉。這裡不給點擊——能力在下拉的 title 裡，
  * 而開始畫面上多一個會跳出浮層的東西只會擋住它自己要做的事。 */
+/* 兩個隨機來源（random-deck〈牌組來源包含兩條隨機的路〉）。它們是**來源**不是某一副牌：
+   停在這裡時，實際用哪一副由伺服器在每一局開始時決定，所以角色與初始 HP 在開局前
+   並不存在。差別只在來源——一個是現成的，一個是當場組的。 */
+const RANDOM_PICK = "random:pick";
+const RANDOM_BUILD = "random:build";
+
+/* 文案寫成字面呼叫而不是 `t(cond ? "a" : "b")`：雙向掃描只認 `t("字面值")`，
+   動態拼出來的鍵會被當成沒人用而報成廢棄文案（見 test_i18n）。 */
+const RANDOM_SOURCES = [
+  { value: RANDOM_PICK,
+    label: () => I18n.t("deck.randomPick"),
+    why: () => I18n.t("deck.randomPickWhy") },
+  { value: RANDOM_BUILD,
+    label: () => I18n.t("deck.randomBuild"),
+    why: () => I18n.t("deck.randomBuildWhy") },
+];
+const randomSource = (value) => RANDOM_SOURCES.find((r) => r.value === value);
+const isRandom = (value) => Boolean(randomSource(value));
+
 function deckCharacter(value) {
+  if (isRandom(value)) return null;       // 還沒決定，不是「查不到」
   if (!value) return null;
   if (value.startsWith("custom:")) {
     const spec = customDecks()[value.slice(7)];
@@ -345,7 +383,19 @@ function syncDeckFaces() {
 }
 
 function renderFaces(selId, boxId) {
-  const ch = deckCharacter($(selId).value);
+  const value = $(selId).value;
+  /* 來源是隨機時，角色與初始 HP 在開局前並不存在（random-deck〈隨機來源在開局前沒有
+     角色與初始 HP〉）。畫兩個「？」而不是留白，也不是先畫一位之後再換掉——顯示一個
+     會被換掉的值，比不顯示更難讀。兩個格子佔的位置與真頭像一樣，所以版面不跳。 */
+  if (isRandom(value)) {
+    const nm = I18n.t("deck.undecided");
+    $(boxId).innerHTML = [0, 1].map(() =>
+      `<span class="avatar noart undecided" role="img"
+        title="${esc(nm)}" aria-label="${esc(nm)}"
+        ><span class="initial">?</span></span>`).join("");
+    return;
+  }
+  const ch = deckCharacter(value);
   const slots = ch ? [[ch.avatar, tx(ch.name, ch.name_ja)],
                       [ch.partner_avatar, tx(ch.partner, ch.partner_ja)]] : [];
   $(boxId).innerHTML = slots.map(([av, nm]) => {
@@ -360,7 +410,11 @@ function renderFaces(selId, boxId) {
 /* 編輯鈕一直都能按：選預設牌組時是「以它為底複製一份來改」（預設牌組本身不動），
    選自訂牌組時才是真的編輯它。按鈕上要寫清楚待會會發生哪一件事。 */
 function syncEditBtn() {
-  const mine = $("your-deck").value.startsWith("custom:");
+  const value = $("your-deck").value;
+  /* 隨機來源沒有哪一副可以當底——它還不是一副牌。停用而不是藏起來：
+     按鈕消失會讓那一列的寬度變動（battle-ui〈畫面佈局穩定〉）。 */
+  $("edit-btn").disabled = isRandom(value);
+  const mine = value.startsWith("custom:");
   $("edit-btn").textContent = mine ? I18n.t("start.editThisDeck") : I18n.t("start.editAsBase");
 }
 
@@ -374,6 +428,11 @@ function syncStartBtn() {
   note.textContent = "";
   note.title = "";
   $("start-btn").disabled = false;
+  if (isRandom(value)) {
+    // 還沒決定用哪一副，沒有合法性可言——真正用上的那副由伺服器驗
+    note.textContent = randomSource(value).why();
+    return;
+  }
   if (!value.startsWith("custom:")) return;    // 預設牌組一定合法，不必等
   note.textContent = I18n.t("common.checking");
   deckStatusOf(value).then((st) => {
@@ -407,6 +466,7 @@ async function startMatch() {
     });
     state.matchId = data.match_id;
     state.maxHp = [data.snapshot.you.hp, data.snapshot.opponent.hp];
+    rememberMyDeck(data.your_deck);
     clearLog();
     $("start").classList.add("hidden");
     $("battle").classList.remove("hidden");
@@ -421,12 +481,22 @@ async function startMatch() {
 /* 自訂牌組不在伺服器上，所以開局時整副隨請求送過去（deck_spec）。
    引擎照樣會驗一次——規則權威在引擎，編輯器的即時檢查只是回饋。 */
 function matchBody() {
-  return { opponent_deck: $("ai-deck").value, ...deckBody($("your-deck").value) };
+  return { ...opponentBody($("ai-deck").value), ...deckBody($("your-deck").value) };
+}
+
+/* 對手那側的欄位名不一樣（`opponent_deck` / `opponent_random`），但「是哪一種」的
+   判斷只該有一處，所以借 deckBody 判完再改名。對手不吃自訂牌組，只會是這兩種。 */
+function opponentBody(value) {
+  const body = deckBody(value);
+  return body.random_deck ? { opponent_random: body.random_deck }
+                          : { opponent_deck: body.deck };
 }
 
 /* 牌組選單的值 → 請求裡的牌組欄位。單人對局、開房、加入、入座，四個入口共用這一個：
    自訂牌組要整副送過去，預設牌組只要名字，而「哪一種」只該判斷一次。 */
 function deckBody(value) {
+  if (value === RANDOM_BUILD) return { random_deck: { kind: "build" } };
+  if (value === RANDOM_PICK) return { random_deck: randomPickPool() };
   if (!value.startsWith("custom:")) return { deck: value };
   const spec = customDecks()[value.slice(7)];
   if (!spec) throw issueError("custom_deck_missing");
@@ -434,6 +504,28 @@ function deckBody(value) {
     deck_spec: { name: spec.name, character: spec.character,
                  skills: spec.skills, pages: spec.pages },
   };
+}
+
+/* 「隨機挑一副」的候選。
+
+   為什麼由這裡送而不是伺服器自己找：自訂牌組不存在於伺服器（battle-api〈自訂牌組的
+   驗證與使用〉），它無從得知這個人櫃子裡有什麼。預設牌組以名字給就夠，自訂牌組要
+   整副送過去。
+
+   不合法的自訂牌組先在這裡濾掉——抽到一副開不了局的牌組，等於這個選項壞了。
+   伺服器收到之後仍會再濾一次：規則權威在引擎，這裡只是少送幾副。
+   合法性問的是既有的那份快取，還沒問到答案的一律先送，讓伺服器去判。 */
+function randomPickPool() {
+  const decks = (META?.decks || []).map((d) => d.id);
+  const mine = customDecks();
+  const specs = [];
+  for (const id of Object.keys(mine)) {
+    if (settledDeckStatus["custom:" + id]?.ok === false) continue;
+    const spec = mine[id];
+    specs.push({ name: spec.name, character: spec.character,
+                 skills: spec.skills, pages: spec.pages });
+  }
+  return { kind: "pick", decks, specs };
 }
 
 // ---------- 卡片 / 頁面渲染 ----------
@@ -2269,6 +2361,58 @@ async function openRules() {
 
 function closeRules() { $("rules").classList.add("hidden"); }
 
+/* 這一局自己用的那副牌（伺服器回的 `your_deck`，格式與 DeckSpec 相同）。
+
+   為什麼要記：來源是隨機時，這是唯一拿得到它的機會——牌組在伺服器上當場組出來、
+   用完就沒了。沒有這條路，「隨機組一副」就是一個會把自己的產出丟掉的功能
+   （random-deck〈打完之後留得下來〉）。 */
+let myDeckThisMatch = null;
+let savedThisMatch = false;
+
+function rememberMyDeck(spec) {
+  myDeckThisMatch = spec || null;
+  savedThisMatch = false;
+}
+
+/* 把這一局用的牌組存成一副自訂牌組。
+
+   不限隨機來源：以預設牌組打完也可能想存一份來改，而「只有隨機來的存得下來」
+   是一條要額外解釋的規則。對手那副不提供——那不是玩家的牌組，而且受視角過濾管。 */
+function saveMyDeck() {
+  if (!myDeckThisMatch || savedThisMatch) return;
+  const spec = {
+    id: newDeckId(),
+    // 伺服器不產生任何一種語言的文字，所以生成的牌組沒有名字，由這裡命名
+    name: myDeckThisMatch.name || I18n.t("deck.savedName", {
+      ch: charName(myDeckThisMatch.character),
+    }),
+    character: myDeckThisMatch.character,
+    skills: myDeckThisMatch.skills || [],
+    pages: myDeckThisMatch.pages || [],
+  };
+  putDeck(spec);
+  savedThisMatch = true;
+  fillDeckSelects();
+  syncSaveDeckBtn();
+}
+
+function charName(id) {
+  const ch = charOf(id);
+  return ch ? tx(ch.name, ch.name_ja) : id;
+}
+
+/* 按鈕只在「這一局有自己的牌組、而且還沒存過」時可按。存過之後留著但停用並改字——
+   消失會讓結果畫面那排按鈕的寬度變動，而且「已存起來」本身就是要說的話。 */
+function syncSaveDeckBtn() {
+  const btn = $("save-deck-btn");
+  const can = !!myDeckThisMatch && !inTutorial();
+  btn.classList.toggle("hidden", !can);
+  btn.disabled = savedThisMatch;
+  // 兩個字面呼叫而不是一個三元運算式：雙向掃描的 setStaticKey 規則只認字面值
+  if (savedThisMatch) setStaticKey(btn, "result.deckSaved");
+  else setStaticKey(btn, "result.saveDeck");
+}
+
 function showResult(snap) {
   const box = $("result").querySelector(".result-box");
   box.className = "result-box " + (snap.draw ? "draw" : snap.you_won ? "win" : "lose");
@@ -2298,6 +2442,7 @@ function showResult(snap) {
   $("leavetable-btn").classList.toggle("hidden", !online);
   if (online && onTable) setStaticKey($("leavetable-btn"), "online.leaveTable");
   else if (online) setStaticKey($("leavetable-btn"), "common.back");
+  syncSaveDeckBtn();
   $("result").classList.remove("hidden");
 }
 
@@ -2330,10 +2475,16 @@ function dropDeck(id) {
  * 值是 Promise，所以同一副被問兩次只會發一個請求。 */
 const deckStatus = {};
 
+/* 已經問到答案的那些，另外記一份同步讀得到的。
+   `deckStatus` 的值是 Promise，而「隨機挑一副」要在送出請求的當下（同步）決定
+   候選名單，等不了一輪 await。沒記到的一律視為還不知道，照送不漏。 */
+const settledDeckStatus = {};
+
 function deckStatusOf(value) {
   if (!deckStatus[value]) {
     deckStatus[value] = computeDeckStatus(value).then((st) => {
       if (st.unknown) delete deckStatus[value];   // 問不到不留快取，下次重試
+      else settledDeckStatus[value] = st;
       return st;
     });
   }
@@ -2342,6 +2493,7 @@ function deckStatusOf(value) {
 
 function invalidateDeckStatus(id) {
   delete deckStatus["custom:" + id];
+  delete settledDeckStatus["custom:" + id];
 }
 
 async function computeDeckStatus(value) {
@@ -3604,7 +3756,7 @@ async function sitDown(number, expect) {
       ...deckBody($("on-deck").value), nickname: nickname(), expect,
     });
     enterRoom({
-      code: data.code, token: data.token, table: number, seat: data.seat,
+      code: data.code, token: data.token, table: number, seat: data.seat, deck: data.your_deck,
       status: data.status, snapshot: data.snapshot,
       text: I18n.t("online.waitingTable", { n: number }),
     });
@@ -3622,7 +3774,7 @@ async function createRoom() {
       ...deckBody($("on-deck").value), nickname: nickname(),
     });
     enterRoom({
-      code: data.code, token: data.token, table: null, seat: 0,
+      code: data.code, token: data.token, table: null, seat: 0, deck: data.your_deck,
       status: data.status, snapshot: null,
       text: I18n.t("online.waitingHost"), showCode: true,
     });
@@ -3641,7 +3793,7 @@ async function joinByCode() {
       ...deckBody($("on-deck").value), nickname: nickname(),
     });
     enterRoom({
-      code: data.code, token: data.token, table: null, seat: 1,
+      code: data.code, token: data.token, table: null, seat: 1, deck: data.your_deck,
       status: data.status, snapshot: data.snapshot,
     });
   } catch (e) {
@@ -3655,8 +3807,10 @@ async function joinByCode() {
 
    先連線再看狀態：已經開局的話（加入者、兩邊都再戰）直接進對戰畫面，否則停在等待畫面
    等推送把人帶進去。暱稱另外問一次房間資訊——那是資訊列上要寫的字。 */
-function enterRoom({ code, token, table, seat, status, snapshot, text, showCode = false }) {
+function enterRoom({ code, token, table, seat, status, snapshot, text, deck,
+                    showCode = false }) {
   stopLobbyPoll();
+  rememberMyDeck(deck);
   state.room = { code, token, table, seat, nicknames: [], unresponsive: [false, false], status };
   state.seat = seat;
   waitFor = { code, token, table, text: text || "", showCode };
@@ -4004,6 +4158,7 @@ $("skip-btn").onclick = () => { state.skip = true; syncDisplay({ instant: true }
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); commit(); }
   });
 })();
+$("save-deck-btn").onclick = saveMyDeck;
 $("again-btn").onclick = () => {
   $("result").classList.add("hidden");
   $("battle").classList.add("hidden");
