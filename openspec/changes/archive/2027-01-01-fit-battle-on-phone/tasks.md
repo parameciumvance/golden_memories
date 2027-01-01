@@ -1,7 +1,7 @@
 ## 1. 量測基準與驗收工具
 
 - [x] 1.1 用 `tools/shot.py` 把三個直式尺寸（430×932、390×844、360×740）的現況量成一份基準：`scrollHeight`、各區段 top/height、`--cw` 實際值；驗收：基準數字與 `design.md`〈Context〉那張表對得上，若不同以新量的為準並更新該表
-- [ ] 1.2 在 `tests/` 新增一條「直式手機不捲動」的測試骨架（三個尺寸各一），先寫成預期失敗；驗收：三條都紅，且紅的理由是 `scrollHeight > innerHeight` 而非選取器錯
+- [x] 1.2 在 `tests/` 新增一條「直式手機不捲動」的測試骨架（三個尺寸各一），先寫成預期失敗；驗收：三條都紅，且紅的理由是 `scrollHeight > innerHeight` 而非選取器錯。成果是 `tests/test_phone_layout.py::test_the_battle_screen_fits_a_phone_without_scrolling`（三尺寸 parametrize），改版面前確實紅在 `scrollHeight > innerHeight`
 
 ## 2. 候選改成縮圖
 
