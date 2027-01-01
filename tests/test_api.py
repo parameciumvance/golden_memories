@@ -656,3 +656,19 @@ def test_two_ways_of_naming_one_deck_are_refused():
 def test_an_unknown_random_kind_is_refused():
     r = client.post("/api/new", json={"random_deck": {"kind": "summon"}})
     assert r.status_code == 422
+
+
+def test_ten_matches_in_a_row_do_not_all_use_the_same_deck():
+    """隨機來源是**來源**不是某一副牌：每一局重抽（`random-deck`〈隨機來源每局重抽〉）。
+
+    不指定 seed——指定了就是在驗「同一個種子給同一副」，那條另有測試。
+    """
+    seen, chars = set(), set()
+    for _ in range(10):
+        spec = client.post("/api/new", json={"random_deck": {"kind": "build"},
+                                             "opponent_random": {"kind": "build"}}
+                           ).json()["your_deck"]
+        seen.add(json.dumps(spec, sort_keys=True))
+        chars.add(spec["character"])
+    assert len(seen) == 10, "十局抽到了重複的牌組"
+    assert len(chars) > 1, "十局都是同一個角色"

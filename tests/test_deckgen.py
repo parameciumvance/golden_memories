@@ -185,3 +185,32 @@ def test_two_exclusive_pairs_sharing_a_marker_still_count_as_one():
         assert validate_deck(deck) == [], seed
         assert sum(1 for p in deck.pages
                    if pair_owner(p) == character_db()["tio"].name_ja) == 1, seed
+
+
+# ---- 驗收：大量生成的統計性質 ----
+
+def test_two_thousand_generated_decks_are_all_legal_and_varied():
+    """規模驗收。單看幾副看不出「分布塌掉了」——例如專用組數其實固定在某一個值。"""
+    spread, chars, shapes = Counter(), Counter(), set()
+    for seed in range(2000):
+        deck = generate_deck(seed)
+        assert validate_deck(deck) == [], seed
+        name = deck.character.name_ja
+        spread[sum(1 for p in deck.pages if pair_owner(p) == name)] += 1
+        chars[deck.character.id] += 1
+        shapes.add(_shape(deck))
+
+    # 今天的卡池上限被「九組擇一」壓在 8；9 要等卡池長大才到得了
+    assert set(spread) == {6, 7, 8}, dict(spread)
+    assert all(n > 300 for n in spread.values()), dict(spread)
+    assert set(chars) == set(CHARACTERS), dict(chars)
+    assert all(n > 250 for n in chars.values()), dict(chars)
+    assert len(shapes) == 2000, f"2000 副裡只有 {len(shapes)} 種，撞號了"
+
+
+def test_the_policy_never_squeezes_generic_pairs_out():
+    """上限那條的用意：卡池怎麼長，通用卡都還有位置。"""
+    for seed in range(500):
+        deck = generate_deck(seed)
+        generic = sum(1 for p in deck.pages if pair_owner(p) is None)
+        assert generic >= MIN_GENERIC, (seed, generic)

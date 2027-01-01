@@ -546,6 +546,9 @@ def api_room_create(body: RoomCreate):
         # 主機名），而前端知道自己的 origin。由它補完整比讓伺服器猜可靠。
         "join_url": f"/?room={room.code}",
         "status": room.status,
+        # 來源是隨機時，這是這個人唯一拿得到自己那副牌的機會
+        # （`random-deck`〈打完之後留得下來〉）。自己的牌組不受視角過濾。
+        "your_deck": _spec_view(deck),
     }
 
 
@@ -571,6 +574,7 @@ async def api_room_join(code: str, body: RoomJoin):
         "token": room.seats[seat].token,
         "status": room.status,
         "snapshot": snapshot(room.game, seat),
+        "your_deck": _spec_view(deck),
     }
 
 
@@ -782,6 +786,7 @@ async def api_table_sit(number: int, body: TableSit):
         "seat": seat,
         "status": room.status,
         "snapshot": snapshot(room.game, seat) if room.game is not None else None,
+        "your_deck": _spec_view(deck),
     }
 
 

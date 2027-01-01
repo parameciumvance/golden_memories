@@ -199,6 +199,12 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .avatar .initial { position: absolute; inset: 0; display: grid; place-items: center;
   font-size: 15px; font-weight: 800; color: #d9c79a; }
 .avatar:not(.noart) .initial { display: none; }
+/* 牌組來源是隨機時的未定狀態（random-deck〈隨機來源在開局前沒有角色與初始 HP〉）。
+   尺寸與真頭像完全相同——在隨機與某一副牌之間切換時，那一列不能跳。
+   虛線說的是「還沒定」，不是「壞了」，所以不用警示色。 */
+.avatar.undecided { border-style: dashed; cursor: default; }
+.avatar.undecided:hover { border-color: #4a3a1a; transform: none; }
+.avatar.undecided .initial { color: #8a7a55; font-weight: 700; }
 
 /* 能力浮層：掛在 body 上絕對定位，資訊列的固定高度不會被撐開 */
 .skillpop { position: absolute; z-index: 60; display: none; width: 290px; max-width: calc(100vw - 16px);
