@@ -310,3 +310,91 @@ def test_every_entry_has_words_in_every_language(lang):
                 assert value.strip(), f"{lang}: {key} 沒有字"
                 assert "⟦" not in value, f"{lang}: {key} 查不到文案 → {value}"
     run(go())
+
+
+# ---------------------------------------------------------------- 端到端
+
+def test_a_random_deck_travels_from_one_match_to_the_next():
+    """這個功能的起點，一路走完：隨機組一副 → 打完 → 複製碼 → 在編輯器貼上
+    → 存起來 → 以該副開局。
+
+    每一段單獨都有測試，但接起來才看得出接縫：結算畫面拿到的規格、碼的形式、編輯器
+    吃進去的形狀、存進 localStorage 的樣子、開局時送出去的 body——任何一處形狀對不上，
+    單段的測試都照樣綠。
+    """
+    import importlib.util as _ilu
+    _s = _ilu.spec_from_file_location("golden_staging", ROOT / "tests/test_battle_staging.py")
+    T = _ilu.module_from_spec(_s)
+    _s.loader.exec_module(T)
+
+    async def go():
+        async with shot.open_app(1100, 900, lang="zh-TW", seed=11) as c:
+            # 1) 以「隨機組一副」開局
+            await c.js("""(() => {
+              const s = document.getElementById("your-deck");
+              s.value = "random:build"; s.dispatchEvent(new Event("change"));
+            })()""")
+            await T._start(c, rounds=1)
+            for _ in range(12):
+                if await c.js(
+                        """(() => !document.getElementById("result")"""
+                        """.classList.contains("hidden"))()"""):
+                    break
+                await T._play_round(c)
+            played = json.loads(await c.js(
+                """(() => JSON.stringify(myDeckThisMatch))()"""))
+            assert played and len(played["pages"]) == 12, played
+
+            # 2) 結算畫面複製碼
+            await c.js("""document.getElementById("deck-code-btn").click()""")
+            await asyncio.sleep(1.4)
+            code = await c.js("""document.getElementById("deck-code-out").value""")
+            assert len(code.replace("-", "")) == 38, code
+
+            # 3) 回開始畫面，開一副空白牌組，把碼貼進去
+            await c.js("""document.getElementById("again-btn").click()""")
+            await asyncio.sleep(0.8)
+            await c.js("""(() => { location.reload(); })()""")
+            await asyncio.sleep(1.2)
+            await c.js("""document.getElementById("new-deck-btn").click()""")
+            await asyncio.sleep(0.5)
+            await c.js("""document.getElementById("bd-paste").click()""")
+            await c.js(f"""(() => {{
+              document.getElementById("bd-code-in").value = {code!r};
+              document.getElementById("bd-code-apply").click();
+            }})()""")
+            await asyncio.sleep(1.5)
+            got = json.loads(await c.js("""(() => JSON.stringify({
+              ch: draft.character, pages: draft.pages,
+              saveDisabled: document.getElementById("bd-save").disabled,
+            }))()"""))
+            assert got["ch"] == played["character"], (got["ch"], played["character"])
+            assert got["pages"] == played["pages"], "貼進來的牌組與打完那副不同"
+            assert not got["saveDisabled"], "貼進來的牌組存不了"
+
+            # 4) 存起來
+            await c.js("""(() => {
+              document.getElementById("bd-name").value = "旅行過的牌組";
+              document.getElementById("bd-save").click();
+            })()""")
+            await asyncio.sleep(1.0)
+            saved = json.loads(await c.js("""(() => {
+              const all = customDecks();
+              const id = Object.keys(all).find(k => all[k].name === "旅行過的牌組");
+              return JSON.stringify({id, deck: id ? all[id] : null});
+            })()"""))
+            assert saved["id"], "沒存進去"
+            assert saved["deck"]["pages"] == played["pages"], saved["deck"]
+
+            # 5) 以該副開局
+            await c.js(f"""(() => {{
+              const s = document.getElementById("your-deck");
+              s.value = "custom:{saved['id']}"; s.dispatchEvent(new Event("change"));
+            }})()""")
+            await T._start(c, rounds=1)
+            alive = json.loads(await c.js("""(() => JSON.stringify({
+              hp: state.board ? state.board.hps[0] : null,
+              started: !document.getElementById("battle").classList.contains("hidden"),
+            }))()"""))
+            assert alive["started"] and alive["hp"] > 0, alive
+    run(go())

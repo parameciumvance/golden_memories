@@ -191,8 +191,8 @@
     </div>
     <!-- 貼碼列：按下「貼上碼」才出現，免得佔掉編輯器本來就緊的那一列 -->
     <div class="bd-codebar hidden" id="bd-codebar">
-      <input id="bd-code-in" class="codebox" spellcheck="false" autocomplete="off"
-             data-t-ph="builder.codePlaceholder" />
+      <textarea id="bd-code-in" class="codebox" rows="2" spellcheck="false"
+                autocomplete="off" data-t-ph="builder.codePlaceholder"></textarea>
       <button id="bd-code-apply" class="primary" data-t="builder.codeApply"></button>
       <button id="bd-code-cancel" class="ghost" data-t="common.cancel"></button>
     </div>
@@ -226,8 +226,8 @@
            「換裝置別丟失」（deck-management〈整批與單副在同一個地方〉）。 -->
       <p class="sub" data-t="deckio.codeLead"></p>
       <div class="io-coderow">
-        <input id="io-code" class="codebox" spellcheck="false" autocomplete="off"
-               data-t-ph="deckio.codePlaceholder" />
+        <textarea id="io-code" class="codebox" rows="2" spellcheck="false"
+                  autocomplete="off" data-t-ph="deckio.codePlaceholder"></textarea>
         <button id="io-code-add" class="primary" data-t="deckio.codeAdd"></button>
       </div>
       <p class="hint" id="io-code-msg"></p>
@@ -368,8 +368,8 @@
            起來——規格已經在手上。碼的輸入框按下去才出現，免得動到量過的結算版面。 -->
       <button type="button" id="deck-code-btn" class="ghost hidden"
               data-t="result.copyCode"></button>
-      <input type="text" id="deck-code-out" class="codebox hidden" readonly
-             spellcheck="false" autocomplete="off" />
+      <textarea id="deck-code-out" class="codebox hidden" rows="2" readonly
+                spellcheck="false" autocomplete="off"></textarea>
       <p class="hint" id="deck-code-msg"></p>
       <!-- 教學結束時改用這兩顆（文字來自 i18n/tutorial/，故不用 data-t） -->
       <button type="button" id="tut-again" class="primary hidden"></button>

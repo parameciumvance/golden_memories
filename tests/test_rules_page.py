@@ -203,6 +203,23 @@ async def _open_rules(c) -> None:
     raise AssertionError("等不到規則頁的目錄")
 
 
+async def _await_figure_shots(c) -> None:
+    """等圖裡的截圖真的載進來。
+
+    目錄出現不代表圖載完：`.fig-shot img` 指向 97KB 的 webp，`naturalWidth` 在 HTTP
+    回應到達之前都是 0。不等就是在賭圖片比 JS 查詢快——實測同一份程式連跑三次，有兩次
+    立刻量到 0、等 1.5 秒後三次都是 1080。這種賭局平時會贏，頁面上多幾個節點就開始輸，
+    而輸的時候看起來像「圖壞了」。
+    """
+    end = asyncio.get_event_loop().time() + 20
+    while asyncio.get_event_loop().time() < end:
+        if await c.js("[...document.querySelectorAll('.fig-shot img')]"
+                      ".every(i => i.naturalWidth > 0)"):
+            return
+        await asyncio.sleep(0.08)
+    raise AssertionError("等不到圖裡的對戰截圖載進來")
+
+
 @pytest.mark.slow
 @browser
 def test_opening_the_rules_mid_battle_does_not_touch_the_game():
@@ -367,6 +384,7 @@ def test_the_figures_render_with_every_mark_in_place():
     async def run():
         async with shot.open_app(lang="zh-TW", seed=7) as c:
             await _open_rules(c)
+            await _await_figure_shots(c)
             return json.loads(await c.js(
                 "JSON.stringify({"
                 " figs: document.querySelectorAll('.rules-fig').length,"
