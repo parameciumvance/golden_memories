@@ -56,5 +56,31 @@
 - [x] 7.1 生成 2000 副跑 `validate_deck`，全數合法；統計專用組數量的分布落在 6～8（今天的卡池上限），五位角色都出現過。`test_deckgen.py::test_two_thousand_generated_decks_are_all_legal_and_varied`：2000 副全合法、專用組分布恰為 {6, 7, 8} 且每檔都 >300、五位角色每位 >250、2000 副無一重複。另加一條專門釘住「通用組永遠 ≥3」
 - [x] 7.2 連開十局「隨機組一副」，十局的牌組規格不全相同；驗收：至少出現兩種不同的角色。`test_api.py::test_ten_matches_in_a_row_do_not_all_use_the_same_deck`：不指定 seed 連開十局，十副皆不同、至少兩種角色
 - [x] 7.3 線上對戰四個入口各走一次隨機來源；驗收：建房、加入、入座、單人都開得了局。由 `test_online.py::test_all_three_online_entrances_take_a_random_source`（建房／加入／入座）與 `test_random_deck_ui.py::test_the_request_body_says_which_random_source_it_is`（四個入口共用的 `deckBody`／`opponentBody`）兩條涵蓋
-- [ ] 7.4 三語 × 三手機尺寸目視：開始畫面的「？」狀態、結果畫面的新按鈕都不出格；驗收：`test_phone_layout.py` 的橫向測試仍綠
-- [ ] 7.5 全套測試綠
+- [x] 7.4 三語 × 三手機尺寸目視：開始畫面的「？」狀態、結果畫面的新按鈕都不出格；驗收：`test_phone_layout.py` 的橫向測試仍綠。九組（430×932／390×844／360×740 × zh-TW／ja／en）兩個畫面各量一次，`over` 為 `縱向/橫向` 溢出像素：
+
+  ```
+  430x932 zh-TW  開始 over=0/0    ?=2 ｜ 結果 over=0/0 鈕=[112,39] 切字=False
+  430x932 ja     開始 over=0/0    ?=2 ｜ 結果 over=0/0 鈕=[138,39] 切字=False
+  430x932 en     開始 over=0/0    ?=2 ｜ 結果 over=0/0 鈕=[141,37] 切字=False
+  390x844 zh-TW  開始 over=0/0    ?=2 ｜ 結果 over=0/0 鈕=[112,39] 切字=False
+  390x844 ja     開始 over=26/0   ?=2 ｜ 結果 over=0/0 鈕=[138,39] 切字=False
+  390x844 en     開始 over=33/0   ?=2 ｜ 結果 over=0/0 鈕=[141,37] 切字=False
+  360x740 zh-TW  開始 over=105/0  ?=2 ｜ 結果 over=0/0 鈕=[112,39] 切字=False
+  360x740 ja     開始 over=123/0  ?=2 ｜ 結果 over=0/0 鈕=[138,39] 切字=False
+  360x740 en     開始 over=184/0  ?=2 ｜ 結果 over=0/0 鈕=[141,37] 切字=False
+  ```
+
+  橫向溢出九組全為 0；兩個「？」頭像都在；存檔按鈕 112–141 × 37–39，三語都沒被切。
+- [x] 7.4a 開始畫面在矮螢幕上的縱向溢出**是既有行為，與本次改動無關**。同尺寸同語言量了基準線，比較「選預設牌組」與「選隨機來源」：
+
+  ```
+  390x844 zh-TW  預設 over=  0 note高=20 列高=134 ｜ 隨機 over=  0 note高=20 列高=134
+  390x844 ja     預設 over= 26 note高=20 列高=134 ｜ 隨機 over= 26 note高=20 列高=134
+  390x844 en     預設 over= 33 note高=20 列高=130 ｜ 隨機 over= 33 note高=20 列高=130
+  360x740 zh-TW  預設 over=105 note高=20 列高=134 ｜ 隨機 over=105 note高=20 列高=134
+  360x740 ja     預設 over=123 note高=20 列高=134 ｜ 隨機 over=123 note高=20 列高=134
+  360x740 en     預設 over=184 note高=20 列高=130 ｜ 隨機 over=184 note高=20 列高=130
+  ```
+
+  兩欄數字完全相同，`note` 高度固定 20px、列高固定 134／130——`.deck-note` 本來就是 `white-space: nowrap` 單行截斷，說明再長也不會把畫面撐高。繁中是最短的文案卻溢出 105px，可見與字串長度無關，是開始畫面本身在矮螢幕上就放不下。`fit-battle-on-phone` 要求的是**對戰畫面**不捲動，開始畫面的縱向捲動不在任何 spec 的要求範圍內。據實記錄，本 change 不修。
+- [x] 7.5 全套測試綠。`916 passed, 1 skipped`（1133 秒），0 failed
