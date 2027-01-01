@@ -8,7 +8,7 @@
 
 ### Requirement: 名稱三語相同且不經翻譯
 
-這個復刻的名稱 SHALL 是「Gash Golden Memories Revive」，在所有語言下完全相同。名稱 SHALL NOT 由文本目錄產生，SHALL NOT 隨語言切換而改變字形或用詞。
+這個復刻的名稱 SHALL 是「Gash Golden Memories Recall」，在所有語言下完全相同。名稱 SHALL NOT 由文本目錄產生，SHALL NOT 隨語言切換而改變字形或用詞。
 
 #### Scenario: 切換語言不改變名稱
 
@@ -22,7 +22,9 @@
 
 ### Requirement: 字標由徽章與三行名稱構成
 
-字標 SHALL 由一個徽章與三行名稱（`GASH`／`GOLDEN MEMORIES`／`REVIVE`）構成，三行 SHALL 沿同一條中線對齊。字標 SHALL 提供大小兩種尺寸：大尺寸用於開始畫面，小尺寸用於固定在左上角的入口。
+字標 SHALL 由一個徽章與三行名稱（`GASH`／`GOLDEN MEMORIES`／`RECALL`）構成，三行 SHALL 沿同一條中線對齊。字標 SHALL 提供大小兩種尺寸：大尺寸用於開始畫面，小尺寸用於固定在左上角的入口。
+
+三行 SHALL 以同一套字型呈現。自架的字型子集 SHALL 涵蓋名稱用到的每一個字——少一個字，那個字就會掉回系統字體，而字標是一塊東西，一個字形不一致就看得出來。
 
 #### Scenario: 兩種尺寸同源
 
@@ -33,6 +35,11 @@
 
 - **WHEN** 字標以小尺寸呈現在固定高度的頂列中
 - **THEN** 三行名稱 SHALL 排成不超過該列高度的形式，SHALL NOT 把頂列撐高
+
+#### Scenario: 字型子集蓋得住名稱的每一個字
+
+- **WHEN** 檢視自架的字型子集
+- **THEN** 名稱用到的每一個字 SHALL 在子集的涵蓋範圍內
 
 ### Requirement: 徽章同時作為瀏覽器圖示
 
