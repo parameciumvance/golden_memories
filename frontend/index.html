@@ -20,7 +20,13 @@
       <button type="button" class="danger" id="brand-yes" data-t="common.leave"></button>
       <button type="button" class="ghost" id="brand-no" data-t="common.cancel"></button>
     </span>
-    <span class="topright">
+    <!-- 直式手機上頂列只剩字標與這顆鈕，規則／語言／版本收進它開出來的選單。
+         字標留在原處不收：〈回到開始畫面的固定入口〉指名它在固定位置。
+         語言也沒有被藏起來——〈語言切換入口〉要的是「任何畫面都到得了、不必離開當前
+         畫面」，選單展開在原地，對局不中斷。 -->
+    <button type="button" class="menubtn" id="menu-btn" data-t-aria="nav.menu"
+            aria-expanded="false" aria-controls="topright">☰</button>
+    <span class="topright" id="topright">
       <!-- 規則入口。跟語言切換同一組而不是貼在字標旁：頂列是 space-between，
            貼在字標旁會被擠到正中央（.brand-confirm 的註解已經記過這個坑）。
            尺寸沿用 .langpick .lang——頂列是固定高度區域，長高會讓寬螢幕重新開始滾動。 -->
@@ -241,7 +247,19 @@
 
     <div class="sidebar">
       <div class="hand" id="hand"></div>
-      <div class="log" id="log"></div>
+      <!-- 對戰記錄。寬螢幕上 #logwrap 只是個透明的外殼，記錄照舊常駐在側欄裡；
+           直式手機上它變成遮罩式面板（battle-ui〈結算回饋〉：日誌不必常駐，
+           但入口要固定可達），入口是我方資訊列上的那顆鈕。
+           外殼不用 .hidden 控制開合：那個 class 在寬螢幕上會把常駐的記錄一起藏掉。 -->
+      <div id="logwrap">
+        <div class="logbox">
+          <div class="loghead">
+            <h2 id="log-title" data-t="battle.logTitle"></h2>
+            <button type="button" class="rules-close" id="log-close">✕</button>
+          </div>
+          <div class="log" id="log"></div>
+        </div>
+      </div>
     </div>
 
     <!-- 連線狀態。固定定位的浮層，不佔版面的格子——對戰畫面各區域是固定高度的
