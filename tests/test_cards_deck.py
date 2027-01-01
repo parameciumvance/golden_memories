@@ -40,6 +40,25 @@ def _deck(pages, name="t", character=TEST_CHAR, skills=None):
     return Deck(name, pages, character, skills)
 
 
+def _fill(db, *pages):
+    """把要驗的那幾頁補成一副 12 對頁的牌組。
+
+    為什麼不再用「同一頁重複 12 次」：重複卡本身就不合法（`card-model`
+    〈牌組中不得有重複的卡〉），那個骨架會讓每一條測試都多收到一批
+    `deck_duplicate_card`，淹掉它真正要驗的那一條。補進來的是互不相同的
+    通用紅頁，除了湊數之外不帶任何性質。
+    """
+    out = list(pages)
+    i = 0
+    while len(out) < DECK_PAGES:
+        left, right = f"09-{2 * i + 1:03d}L", f"09-{2 * i + 2:03d}R"
+        db[left] = card_from_dict(_card(left, "red"))
+        db[right] = card_from_dict(_card(right, "red"))
+        out.append(make_page(left, right, db))
+        i += 1
+    return out
+
+
 # ---- schema ----
 
 def test_card_requires_fields():
@@ -202,13 +221,13 @@ def test_page_lock_two_pages_cannot_share_a_round():
 
 def test_deck_must_be_fixed_twelve_pages():
     db = _db([_card("01-001L", "red"), _card("01-002R", "red")])
-    page = lambda: make_page("01-001L", "01-002R", db)
-    short = validate_deck(_deck([page() for _ in range(5)]))
-    long_ = validate_deck(_deck([page() for _ in range(15)]))
+    page = make_page("01-001L", "01-002R", db)
+    short = validate_deck(_deck(_fill(db, page)[:5]))
+    long_ = validate_deck(_deck(_fill(db, page) + _fill(dict(db))[:3]))
     for errs, n in ((short, 5), (long_, 15)):                                         # 過短／過長
         bad = [e for e in errs if e.code == "deck_wrong_page_count"]
         assert len(bad) == 1 and bad[0].values == {"expected": 12, "actual": n}
-    assert not validate_deck(_deck([page() for _ in range(12)]))                      # 恰 12 合法
+    assert not validate_deck(_deck(_fill(db, page)))                                  # 恰 12 合法
 
 
 # ---- 效果尚未實作的卡不得進牌組 ----
@@ -244,10 +263,9 @@ def test_deck_rejects_a_card_whose_effect_is_not_fully_implemented():
                               "do": [{"type": "directDamage", "value": 5, "of": "self"}]}],
                     unimplemented="後半的條件式排程加成還沒有"),
               _card("01-002R", "red")])
-    pages = [make_page("01-001L", "01-002R", db) for _ in range(DECK_PAGES)]
-    errs = validate_deck(_deck(pages))
-    assert errs and all(e.code == "card_unimplemented"
-                        and e.values["number"] == "01-001L" for e in errs), errs
+    errs = validate_deck(_deck(_fill(db, make_page("01-001L", "01-002R", db))))
+    assert len(errs) == 1, errs
+    assert errs[0].code == "card_unimplemented" and errs[0].values["number"] == "01-001L"
 
 
 # ---- 角色頭像出處 ----
@@ -310,11 +328,11 @@ def test_deck_base_hp_is_character_hp_plus_golden():
 def test_exclusive_card_only_fits_its_own_character():
     db = _char_db()
     mine = make_page("01-001L", "01-002R", db)                  # テスト 專用 + 通用
-    assert not validate_deck(_deck([mine] * DECK_PAGES))
+    assert not validate_deck(_deck(_fill(db, mine)))
 
     theirs = make_page("01-003L", "01-002R", db)                # よその子 專用
-    errs = validate_deck(_deck([theirs] * DECK_PAGES))
-    assert len(errs) == DECK_PAGES
+    errs = validate_deck(_deck(_fill(dict(db), theirs)))
+    assert len(errs) == 1
     assert errs[0].code == "exclusive_card_other_character"
     assert errs[0].values["card_character"] == "よその子"
     assert errs[0].values["deck_character"] == "テスト"
@@ -325,15 +343,51 @@ def test_generic_cards_fit_any_character():
     db = _db([_card("01-005L", "red", exclusive=False, character="よその子"),
               _card("01-002R", "red", exclusive=False)])
     page = make_page("01-005L", "01-002R", db)
-    assert not validate_deck(_deck([page] * DECK_PAGES))
+    assert not validate_deck(_deck(_fill(db, page)))
+
+
+# ---- 同一張卡不得用兩次 ----
+
+def test_the_same_card_cannot_sit_on_two_pages():
+    """重複卡不合法（`card-model`〈牌組中不得有重複的卡〉）。
+
+    在這條規則之前，12 對頁全填同一對卡的牌組回傳 0 個錯誤、開得了局——而它每回合
+    抽到同一頁、候選三組永遠是同一組，對局變成沒有選擇的儀式。
+    """
+    db = _db([_card("01-001L", "red"), _card("01-002R", "red")])
+    page = make_page("01-001L", "01-002R", db)
+    errs = validate_deck(_deck(_fill(db, page, page)))
+    dup = [e for e in errs if e.code == "deck_duplicate_card"]
+    assert len(dup) == 2                                    # 左右兩張各一條
+    by_number = {e.values["number"]: e.values for e in dup}
+    assert by_number["01-001L"]["count"] == 2
+    assert by_number["01-001L"]["pages"] == [1, 2]
+    assert by_number["01-002R"]["pages"] == [1, 2]
+
+
+def test_a_card_cannot_sit_on_both_halves_of_one_page():
+    """同一對頁左右填同一張卡也是重複——`pages` 只有一個值，所以 `count` 要說得出次數。"""
+    db = _db([_card("01-001L", "red"), _card("01-002R", "red")])
+    page = Page(db["01-001L"], db["01-001L"])
+    errs = [e for e in validate_deck(_deck(_fill(db, page)))
+            if e.code == "deck_duplicate_card"]
+    assert len(errs) == 1
+    assert errs[0].values == {"number": "01-001L", "count": 2, "pages": [1]}
+
+
+def test_a_deck_of_twelve_distinct_pages_is_fine():
+    """不重複就不該被這條規則碰到——它只擋重複，不擋「長得像」。"""
+    db = _db([_card("01-001L", "red"), _card("01-002R", "red")])
+    assert not [e for e in validate_deck(_deck(_fill(db)))
+                if e.code == "deck_duplicate_card"]
 
 
 def test_exclusive_card_without_character_is_a_data_error():
     db = _char_db()
     page = make_page("01-001L", "01-004R", db)                  # 004R 專用卻未標角色
-    errs = validate_deck(_deck([page] * DECK_PAGES))
-    assert len(errs) == DECK_PAGES
-    assert all(e.code == "exclusive_card_without_character" for e in errs)
+    errs = validate_deck(_deck(_fill(db, page)))
+    assert len(errs) == 1
+    assert errs[0].code == "exclusive_card_without_character"
 
 
 def test_load_deck_requires_a_character(tmp_path):

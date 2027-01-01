@@ -257,6 +257,11 @@ function reasonText(iss) {
   const v = { ...(iss?.values || {}) };
   if (v.side) v.side = I18n.t("side." + v.side);
   if (v.slot) v.slot = I18n.t("slot." + v.slot);
+  /* 清單型的值（如重複卡出現在哪幾對頁）在這裡接成一串。交給 interpolate 的 String()
+     會接成 "1,2"——分隔符是語言的事，而伺服器只給種類與值，不給標點。 */
+  for (const k of Object.keys(v)) {
+    if (Array.isArray(v[k])) v[k] = v[k].join(I18n.t("common.listSep"));
+  }
   let code = iss?.code || "illegal";
   // 卡片未實作但資料沒給原因時，別讓文案長出一對空括號
   if (code === "card_unimplemented" && !v.why) code = "card_unimplemented_no_reason";

@@ -228,6 +228,7 @@
   },
   "reason": {
     "deck_wrong_page_count": "デッキは{expected}見開き固定です（現在{actual}）",
+    "deck_duplicate_card": "{number} がこのデッキに {count} 回入っています（{pages}見開き目）。同じカードは1枚までです",
     "skill_not_on_character": "スキル「{skill}」は{character}のものではありません",
     "skill_unimplemented": "スキル「{skill}」は未実装です（{why}）",
     "skill_side_missing": "{side}側にスキルを1つ装備してください",
@@ -256,6 +257,7 @@
     "page_not_a_candidate": "{page}見開き目はこのラウンドの候補にありません",
     "deck_not_found": "デッキ {deck} が見つかりません",
     "deck_load_failed": "デッキの読み込みに失敗しました",
+    "no_deck_to_pick_from": "引けるデッキがありません：{offered} 件のうち有効なものがひとつもありません",
     "deck_illegal": "デッキが無効です",
     "card_art_missing": "カード画像が未導入です",
     "custom_deck_missing": "このカスタムデッキが見つかりません",

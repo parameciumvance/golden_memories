@@ -139,6 +139,60 @@ class Page:
         return f"Page({self.left.number}+{self.right.number}, {self.color}, atk={self.base_atk})"
 
 
+def page_is_buildable(page: Page) -> bool:
+    """這一對頁與角色無關的那幾條規則都過得了嗎。
+
+    卡號相鄰**不保證**組得成頁：卡池裡有 5 組連號但左右不同色的（`01-101L+01-102R`、
+    `01-133L+01-134R`、`01-138L+01-139R`、`01-149L+01-150R`、`01-155L+01-156R`），
+    它們永遠過不了 `page_color_mismatch`。自動組牌要先把這種排掉，否則每組一次就被
+    驗證退一次。
+
+    這裡只是 `validate_deck` 那幾條的前置篩選，不是另一套判斷：規則權威仍是
+    `validate_deck`，`deckgen` 組完會再跑一次完整驗證。本函式漏判只會讓那次驗證
+    擲錯，不會讓不合法的牌組出去。與角色有關的那條（專用卡歸屬）不在這裡——
+    它要知道是誰的牌組。
+    """
+    return (page.color_ok and page.side_ok
+            and page.left.implemented and page.right.implemented
+            and not (page.left.page_lock and page.right.page_lock
+                     and page.left.page_lock != page.right.page_lock))
+
+
+def pair_owner(page: Page) -> str | None:
+    """這一對頁屬於哪位角色（日文名）；兩張都是圓框通用卡時為 None。"""
+    owners = {c.character for c in page.cards if c.exclusive}
+    if len(owners) != 1:
+        return None
+    return next(iter(owners))
+
+
+def native_pairs(db: dict[str, Card] | None = None) -> list[Page]:
+    """卡池裡全部的原生搭檔（`nL` + `(n+1)R`），依左卡卡號排序。
+
+    不做任何篩選——回傳的是卡池的結構事實，能不能用由呼叫端以 `page_is_buildable`
+    與 `pair_owner` 決定。01- 彈有 78 組：五位角色各 9 組專用，其餘 33 組通用
+    （其中 5 組左右不同色，組不成頁）。
+
+    以卡號直接推出搭檔的卡號，不是兩層迴圈互比：後者在 180 張卡上要跑三萬多次
+    `is_consecutive`，而答案本來就算得出來。
+    """
+    db = card_db() if db is None else db
+    out: list[Page] = []
+    for number, card in db.items():
+        if card.side != "L":
+            continue
+        parts = _num_parts(number)
+        if parts is None:
+            continue
+        issue_no, n, _ = parts
+        width = len(number.split("-", 1)[1]) - 1        # 數字段的位數，補零要照原樣
+        partner = f"{issue_no}-{n + 1:0{width}d}R"
+        right = db.get(partner)
+        if right is not None and is_consecutive(number, partner):
+            out.append(Page(card, right))
+    return sorted(out, key=lambda pg: pg.left.number)
+
+
 def draw_round_of(index: int) -> int:
     """第 index 對頁（0-based）會在第幾回合被抽到。
 
@@ -229,6 +283,25 @@ def validate_deck(deck: Deck) -> list[Issue]:
             errors.append(issue("skill_side_missing", side=side))
         elif count > 1:
             errors.append(issue("skill_side_too_many", side=side, actual=count))
+    # 同一張卡不得在一副牌組中出現兩次（card-model〈牌組中不得有重複的卡〉）。
+    #
+    # 為什麼擋在這裡而不是在產生牌組的地方避開：避開只讓「不重複」對自動產生的牌組成立，
+    # 手組的與匯入的照樣過得了關。實測過——12 對頁全填同一對卡的牌組原本回傳 0 個錯誤、
+    # 開得了局，而它每回合抽到同一頁、候選三組永遠是同一組，對局變成沒有選擇的儀式。
+    #
+    # 「24 張不重複」原本只寫在 card-content 對**預設牌組資料**的要求裡，那條管的是本專案
+    # 出貨的那五副牌長什麼樣，管不到自訂牌組與外來匯入。規則要成立就得在組牌驗證裡。
+    #
+    # `pages` 去重後排序，`count` 另外給：同一對頁左右填了同一張卡時 pages 只有一個值，
+    # 但那確實是出現兩次，少了 count 就說不清楚。
+    where: dict[str, list[int]] = {}
+    for i, page in enumerate(deck.pages):
+        for card in page.cards:
+            where.setdefault(card.number, []).append(i + 1)
+    for number, at in where.items():
+        if len(at) > 1:
+            errors.append(issue("deck_duplicate_card", number=number,
+                                count=len(at), pages=sorted(set(at))))
     for i, page in enumerate(deck.pages):
         # 角色限定：星框（exclusive）卡只能進它所屬角色的牌組；圓框通用卡不限。
         for card in page.cards:

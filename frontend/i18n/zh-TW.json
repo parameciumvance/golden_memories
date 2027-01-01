@@ -228,6 +228,7 @@
   },
   "reason": {
     "deck_wrong_page_count": "牌組須固定 {expected} 對頁，目前 {actual} 頁",
+    "deck_duplicate_card": "{number} 在這副牌組裡出現了 {count} 次（第 {pages} 對頁）；同一張卡只能用一次",
     "skill_not_on_character": "能力「{skill}」不屬於 {character}",
     "skill_unimplemented": "能力「{skill}」尚未實作（{why}），不可掛上牌組",
     "skill_side_missing": "{side}側必須掛 1 個能力，目前沒有",
@@ -256,6 +257,7 @@
     "page_not_a_candidate": "第 {page} 頁不在這回合的候選裡",
     "deck_not_found": "找不到牌組 {deck}",
     "deck_load_failed": "牌組載入失敗",
+    "no_deck_to_pick_from": "沒有可以抽的牌組：送來 {offered} 副，沒有一副是合法的",
     "deck_illegal": "牌組不合法",
     "card_art_missing": "卡圖未安裝",
     "custom_deck_missing": "找不到這副自訂牌組",
