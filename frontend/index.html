@@ -180,10 +180,23 @@
       <span class="bd-hp" id="bd-hp"></span>
       <span class="bd-actions">
         <button id="bd-save" class="primary" data-t="builder.save"></button>
+        <!-- 牌組碼：複製這副交給別人，或貼上別人的碼取代這副
+             （deck-code〈介面上拿得到也貼得進去〉）。複製在這副編不出碼時停用——
+             不留按了沒反應的死入口。 -->
+        <button id="bd-code" class="ghost" data-t="builder.copyCode"></button>
+        <button id="bd-paste" class="ghost" data-t="builder.pasteCode"></button>
         <!-- 複製／匯出入／刪除都是跨牌組的動作，已搬到牌組管理畫面；編輯器只編一副 -->
         <button id="bd-back" class="ghost" data-t="builder.back"></button>
       </span>
     </div>
+    <!-- 貼碼列：按下「貼上碼」才出現，免得佔掉編輯器本來就緊的那一列 -->
+    <div class="bd-codebar hidden" id="bd-codebar">
+      <input id="bd-code-in" class="codebox" spellcheck="false" autocomplete="off"
+             data-t-ph="builder.codePlaceholder" />
+      <button id="bd-code-apply" class="primary" data-t="builder.codeApply"></button>
+      <button id="bd-code-cancel" class="ghost" data-t="common.cancel"></button>
+    </div>
+    <p class="bd-msg" id="bd-code-msg"></p>
     <!-- 能力挑選：每個選項直接把效果文寫出來。用 <select> 時效果只在 option 的 title 裡，
          等於盲選——而每側至多三個能力，攤開來放得下。 -->
     <div class="bd-skills" id="bd-skills"></div>
@@ -209,6 +222,15 @@
   <div id="deckio" class="overlay hidden">
     <div class="result-box io-box">
       <h2 data-t="deckio.title"></h2>
+      <!-- 單副短碼。與下面的整批 JSON 並存：一個解「把這一副交給別人」，一個解
+           「換裝置別丟失」（deck-management〈整批與單副在同一個地方〉）。 -->
+      <p class="sub" data-t="deckio.codeLead"></p>
+      <div class="io-coderow">
+        <input id="io-code" class="codebox" spellcheck="false" autocomplete="off"
+               data-t-ph="deckio.codePlaceholder" />
+        <button id="io-code-add" class="primary" data-t="deckio.codeAdd"></button>
+      </div>
+      <p class="hint" id="io-code-msg"></p>
       <p class="sub" data-t="deckio.lead"></p>
       <textarea id="io-text" rows="8" spellcheck="false"></textarea>
       <p class="hint" id="io-msg"></p>
@@ -342,6 +364,13 @@
            機會（random-deck〈打完之後留得下來〉）；其他來源也給，理由見 app.js。 -->
       <button type="button" id="save-deck-btn" class="ghost hidden"
               data-t="result.saveDeck"></button>
+      <!-- 把這一局的牌組交給別人（deck-code〈介面上拿得到也貼得進去〉）。不要求先存
+           起來——規格已經在手上。碼的輸入框按下去才出現，免得動到量過的結算版面。 -->
+      <button type="button" id="deck-code-btn" class="ghost hidden"
+              data-t="result.copyCode"></button>
+      <input type="text" id="deck-code-out" class="codebox hidden" readonly
+             spellcheck="false" autocomplete="off" />
+      <p class="hint" id="deck-code-msg"></p>
       <!-- 教學結束時改用這兩顆（文字來自 i18n/tutorial/，故不用 data-t） -->
       <button type="button" id="tut-again" class="primary hidden"></button>
       <button type="button" id="tut-home" class="ghost hidden"></button>
