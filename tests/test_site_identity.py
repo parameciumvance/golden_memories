@@ -23,6 +23,7 @@ import asyncio
 import importlib.util
 import json
 import re
+import string
 from pathlib import Path
 
 import pytest
@@ -30,7 +31,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "frontend"
 LANGS = ("zh-TW", "ja", "en")
-NAME = "Gash Golden Memories Revive"
+NAME = "Gash Golden Memories Recall"
 
 # 權利段必須點名原作，而且是用該語言自己的寫法——翻譯一個作品名的方式不只一種，
 # 這裡釘的是「有指名」，不是「字串長這樣」。
@@ -230,6 +231,74 @@ def test_the_wordmark_does_not_grow_the_topbar():
     seen = _read_each_language()
     heights = {lang: got["topbar"] for lang, got in seen.items()}
     assert set(heights.values()) == {36}, f"頂列高度跑掉了：{heights}"
+
+
+# 字標宣告的字型（`style.css` 的 `@font-face`）。子集裡缺一個字，那個字就掉到系統
+# 字體——印得出來，只是字形不一樣，所以除了肉眼沒有東西會抱怨。
+#
+# 探針讓同一個字畫兩次：一次指名字標的字型，一次指名一個根本不存在的家族。畫出來
+# 不一樣，表示這個字形是子集給的；一模一樣，表示子集沒有它，兩邊畫的都是同一個退路。
+#
+# 對照那一邊必須是「不存在的家族」，不能拿 `.wordmark` 真正的退路（`"Oswald",
+# sans-serif`）來比：只指名一個找不到的家族時，瀏覽器掉的是它的**預設字體**，而那
+# 不是 sans-serif。拿真正的退路當對照，缺字的字母會因為「預設字體 vs sans-serif」
+# 的差異被誤判成在子集裡——`B` 就是這樣騙過第一版探針的。
+WORDMARK_FONT = '200px "Oswald Title"'
+NO_SUCH_FONT = '200px "__no_such_family__"'
+
+COVERAGE = """
+(async (letters) => {
+  await document.fonts.load(%s, letters.join(""));
+  const draw = (ch, font) => {
+    const cv = document.createElement("canvas");
+    cv.width = 300; cv.height = 300;
+    const ctx = cv.getContext("2d");
+    ctx.font = font;
+    ctx.fillText(ch, 20, 240);
+    return cv.toDataURL();
+  };
+  const out = {};
+  for (const ch of letters) out[ch] = draw(ch, %s) !== draw(ch, %s);
+  return JSON.stringify(out);
+})(LETTERS)
+""" % (json.dumps(WORDMARK_FONT), json.dumps(WORDMARK_FONT), json.dumps(NO_SUCH_FONT))
+
+
+def _glyph_coverage(letters: list[str]) -> dict[str, bool]:
+    async def run():
+        async with shot.open_app(lang=LANGS[0], seed=7) as c:
+            return json.loads(await c.js(
+                COVERAGE.replace("LETTERS", json.dumps(letters))))
+    try:
+        return asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+
+
+@pytest.mark.slow
+@browser
+def test_the_font_subset_covers_every_letter_of_the_name():
+    """自架的字型子集 SHALL 涵蓋名稱用到的每一個字（`site-identity`）。
+
+    子集是照名稱的字母取的，所以改名就得重取。漏了重取不會壞掉，只會有一個字的
+    字形跟另外十幾個不一樣——`REVIVE` 改 `RECALL` 那次就是這樣：舊子集沒有 `C`，
+    而字標是一塊東西，一個字形不一致就看得出來。當時是靠人工比對字母才發現的，
+    下一個改名的人不會比對。
+
+    最後那個對照組是這條測試的骨架：名稱沒用到的字母必須回報「不在子集裡」。
+    少了它，探針哪天變成一律回 true 也沒人會知道——而它恰好就是退役的 `V`。
+    """
+    letters = sorted(set(NAME.upper()) - {" "})
+    control = next(ch for ch in string.ascii_uppercase if ch not in letters)
+    got = _glyph_coverage(letters + [control])
+
+    missing = [ch for ch in letters if not got[ch]]
+    assert not missing, (
+        f"這些字不在 oswald-title.woff2 裡，會掉回系統字體：{missing}"
+        "；照 frontend/fonts/README.md 重取子集")
+    assert not got[control], (
+        f"名稱沒用到的 {control!r} 也回報在子集裡——探針失效了，"
+        "它已經驗不出任何一個字的缺席")
 
 
 @pytest.mark.slow

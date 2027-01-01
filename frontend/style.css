@@ -68,7 +68,7 @@ body {
 /* 三行沿同一條中線置中；字距會在字尾多出一段空白，以等量左內距平衡，墨色才對齊中線 */
 .wm-text { display: flex; flex-direction: column; align-items: center; gap: var(--wm-lg); }
 .wm-gash { font-weight: 700; font-size: var(--wm-g); letter-spacing: .03em; color: var(--gold); }
-/* 副標兩行與 REVIVE 同色：金＋米白會讓最長的那一行搶走 GASH 的注意力 */
+/* 副標兩行與 RECALL 同色：金＋米白會讓最長的那一行搶走 GASH 的注意力 */
 .wm-sub { font-weight: 500; font-size: var(--wm-s); letter-spacing: .2em;
   padding-left: .2em; color: var(--gold2); }
 .wordmark.large { --wm-badge: 104px; --wm-gap: 22px; --wm-g: 76px; --wm-s: 23px; --wm-lg: 6px; }
