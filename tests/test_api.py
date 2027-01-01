@@ -672,3 +672,84 @@ def test_ten_matches_in_a_row_do_not_all_use_the_same_deck():
         chars.add(spec["character"])
     assert len(seen) == 10, "十局抽到了重複的牌組"
     assert len(chars) > 1, "十局都是同一個角色"
+
+
+# ---- 牌組碼（`battle-api`〈牌組碼的編與解〉）----
+
+def _stock_spec(name="brago"):
+    got = client.get(f"/api/deck/{name}").json()
+    return {k: got[k] for k in ("name", "character", "skills", "pages")}
+
+
+def test_a_deck_can_be_turned_into_a_code_and_back():
+    spec = _stock_spec()
+    code = client.post("/api/deck-code", json=spec).json()["code"]
+    back = client.post("/api/deck-code/decode", json={"code": code}).json()["deck"]
+    assert back["pages"] == spec["pages"]
+    assert back["character"] == spec["character"]
+    assert back["skills"] == spec["skills"]
+
+
+def test_the_server_does_not_name_the_decoded_deck():
+    """伺服器不產生任何一種語言的文字（`battle-api`〈理由不含任何一種語言的散文〉）。
+
+    名字也一樣——碼裡本來就沒有它，解出來就該是空的，由呈現層命名。
+    """
+    code = client.post("/api/deck-code", json=_stock_spec()).json()["code"]
+    assert client.post("/api/deck-code/decode",
+                       json={"code": code}).json()["deck"]["name"] == ""
+
+
+def test_a_decoded_deck_can_start_a_match_as_is():
+    """解出來的規格與 `deck_spec` 的輸入形式相同——不需要任何額外轉換。"""
+    code = client.post("/api/deck-code", json=_stock_spec()).json()["code"]
+    deck = client.post("/api/deck-code/decode", json={"code": code}).json()["deck"]
+    r = client.post("/api/new", json={"deck_spec": deck, "opponent_deck": "gash"})
+    assert r.status_code == 200, r.text
+    assert r.json()["snapshot"]["you"]["hp"] > 0
+
+
+def test_encoding_an_illegal_deck_is_refused_with_every_reason():
+    spec = _stock_spec()
+    spec["pages"] = [spec["pages"][0]] * 12
+    r = client.post("/api/deck-code", json=spec)
+    assert r.status_code == 400
+    codes = [e["code"] for e in r.json()["detail"]["errors"]]
+    assert "deck_duplicate_card" in codes, codes
+
+
+@pytest.mark.parametrize("code,expected", [
+    ("ABCD", "deck_code_bad_length"),
+    ("!" * 38, "deck_code_bad_characters"),
+])
+def test_a_code_that_cannot_be_read_is_refused_by_class(code, expected):
+    r = client.post("/api/deck-code/decode", json={"code": code})
+    assert r.status_code == 400
+    assert r.json()["detail"]["errors"][0]["code"] == expected
+
+
+def test_a_mistyped_code_is_refused_rather_than_decoded():
+    """抄錯一個字元時要說「這碼不對」，不要交出一副碰巧解得出來的牌。"""
+    code = client.post("/api/deck-code", json=_stock_spec()).json()["code"]
+    flat = code.replace("-", "")
+    at = 5
+    other = "1" if flat[at] != "1" else "2"
+    r = client.post("/api/deck-code/decode", json={"code": flat[:at] + other + flat[at + 1:]})
+    assert r.status_code == 400
+    assert r.json()["detail"]["errors"][0]["code"] == "deck_code_check_failed"
+
+
+def test_a_random_deck_can_be_handed_over_as_a_code():
+    """這個功能的起點：隨機組一副、打完、把那副交出去。"""
+    spec = client.post("/api/new", json={"random_deck": {"kind": "build"}}
+                       ).json()["your_deck"]
+    code = client.post("/api/deck-code", json=spec).json()["code"]
+    back = client.post("/api/deck-code/decode", json={"code": code}).json()["deck"]
+    assert back["pages"] == spec["pages"]
+    assert back["character"] == spec["character"]
+
+
+def test_an_absurdly_long_code_is_refused_before_it_is_parsed():
+    """貼進來的是不受信任的資料。"""
+    r = client.post("/api/deck-code/decode", json={"code": "A" * 5000})
+    assert r.status_code == 422

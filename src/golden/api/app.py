@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from ..engine.cards import GOLDEN_ATK_BONUS, GOLDEN_HP_BONUS
 from ..engine.deck import (CANDIDATES_PER_ROUND, CONSECUTIVE_BONUS, DECK_PAGES, MAX_ROUNDS,
@@ -26,6 +26,8 @@ from ..engine.deck import (CANDIDATES_PER_ROUND, CONSECUTIVE_BONUS, DECK_PAGES, 
                           required_index_for, validate_deck)
 from ..engine.characters import CharacterDataError
 from ..engine.deckgen import generate_deck
+from ..engine.deckcode import (DeckCodeError, decode_deck, encode_deck,
+                               issues_of)
 from ..engine.engine import IllegalCommand, legal_picks, new_game, submit_pick
 from ..engine.issues import RuleError, issue
 from ..engine.state import GAME_OVER, HEART_PER_ROUND, Game
@@ -361,6 +363,42 @@ def api_validate_deck(spec: DeckSpec):
     errs = validate_deck(deck)
     return {"ok": not errs, "errors": [x.as_dict() for x in errs],
             "hp": deck.base_hp if not errs else None}
+
+
+class DeckCodeIn(BaseModel):
+    """解碼的輸入。貼進來的是不受信任的資料，長度先擋在這裡，省得拿超長字串去跑正規化。"""
+    code: str = Field(max_length=256)
+
+
+@app.post("/api/deck-code")
+def api_deck_code(spec: DeckSpec):
+    """把一副牌組編成短碼。不合法就不發碼——發出去的碼必須解得回一副能打的牌。"""
+    try:
+        deck = _build_spec(spec)
+    except (DeckError, CharacterDataError, KeyError) as e:
+        raise HTTPException(status_code=400, detail={"errors": [_why(e)]})
+    try:
+        return {"code": encode_deck(deck)}
+    except DeckCodeError as e:
+        raise HTTPException(status_code=400,
+                            detail={"errors": [i.as_dict() for i in issues_of(e)]})
+
+
+@app.post("/api/deck-code/decode")
+def api_deck_code_decode(body: DeckCodeIn):
+    """把短碼解回一副牌組規格，形式與 `DeckSpec` 相同——解出來就能直接拿去開局或存下。
+
+    `name` 是空字串：伺服器不產生任何一種語言的文字，要叫什麼由呈現層決定
+    （與 `_spec_view` 同一個理由）。
+    """
+    try:
+        deck = decode_deck(body.code)
+    except (DeckCodeError, DeckError, CharacterDataError, KeyError) as e:
+        errors = (issues_of(e) if isinstance(e, DeckCodeError) else None)
+        raise HTTPException(
+            status_code=400,
+            detail={"errors": [i.as_dict() for i in errors] if errors else [_why(e)]})
+    return {"deck": _spec_view(deck)}
 
 
 @app.post("/api/new")
