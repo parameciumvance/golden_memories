@@ -31,7 +31,7 @@ CJK = re.compile(r"[\u4e00-\u9fff\u3040-\u30ff]")
 
 # 會被呈現給玩家當成理由的例外：`issues.RuleError` 的子類。新增一個就加進來——
 # 漏加的代價是它可以偷渡句子，所以下面另有一條測試確認這份清單沒有漏掉任何子類。
-PLAYER_FACING = {"DeckError", "IllegalCommand", "RuleError"}
+PLAYER_FACING = {"DeckError", "DeckCodeError", "IllegalCommand", "RuleError"}
 
 
 def _raised_strings(path: Path) -> list[tuple[int, str, str]]:
@@ -107,6 +107,7 @@ def test_the_player_facing_list_covers_every_ruleerror_subclass():
     所以反過來確認一次：引擎裡每一個 `RuleError` 的子類都在清單裡。
     """
     import golden.engine.deck  # noqa: F401  （載入以註冊子類）
+    import golden.engine.deckcode  # noqa: F401
     import golden.engine.engine  # noqa: F401
     from golden.engine.issues import RuleError
 

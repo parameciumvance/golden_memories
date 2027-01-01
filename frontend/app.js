@@ -25,8 +25,14 @@ const api = (path, opts) => fetch(path, { cache: "no-cache", ...opts }).then(asy
   return data;
 });
 
-/* 例外要給人看時一律經這裡：有結構化理由就按當前語言成句，沒有就退回原訊息。 */
-const errText = (e) => (e && e.issue ? reasonText(e.issue) : (e && e.message) || "");
+/* 例外要給人看時一律經這裡：有結構化理由就按當前語言成句，沒有就退回原訊息。
+
+   理由有兩種形狀：單一條（`{code, values}`，大多數端點）與一串（`{errors: [...]}`，
+   牌組驗證與牌組碼——一副牌可能同時犯好幾條，只說第一條等於叫玩家一條一條試）。 */
+const errText = (e) => {
+  if (!e || !e.issue) return (e && e.message) || "";
+  return Array.isArray(e.issue.errors) ? reasonsText(e.issue.errors) : reasonText(e.issue);
+};
 
 const PLAYER = 0, OPP = 1;
 
@@ -2396,6 +2402,69 @@ function saveMyDeck() {
   syncSaveDeckBtn();
 }
 
+/* ---- 牌組碼 ----
+
+   編解碼只在引擎（design 決策 6）：前端若自己寫一份 JS 版，兩份實作會各自漂移，
+   而短碼一旦漂移，**先前發出去的碼就解不回同一副牌**——那種 bug 不會在測試裡出現，
+   只會出現在別人貼給你的碼上。所以這裡只負責問伺服器，不負責算。 */
+
+const deckCodeOf = (spec) => api("/api/deck-code", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    name: spec.name || "", character: spec.character,
+    skills: spec.skills || [], pages: spec.pages || [],
+  }),
+}).then((d) => d.code);
+
+const deckOfCode = (code) => api("/api/deck-code/decode", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ code }),
+}).then((d) => d.deck);
+
+/* 複製到剪貼簿。`navigator.clipboard` 在非 https 與舊瀏覽器上不存在，而這支程式
+   在區網以 http 跑的情形是常態——所以不可用時要退回「把文字選起來讓人自己按」，
+   不能只是沉默地失敗。回傳 true＝真的複製進去了。 */
+async function copyText(text, field) {
+  if (field) {
+    field.value = text;
+    field.classList.remove("hidden");
+    field.focus();
+    field.select();
+  }
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (e) { /* 使用者拒絕授權或瀏覽器擋下——照樣退回手動複製 */ }
+  return false;
+}
+
+/* 結算畫面：把這一局的牌組交出去。不要求先存起來——規格已經在手上。 */
+async function copyMyDeckCode() {
+  const msg = $("deck-code-msg");
+  if (!myDeckThisMatch) return;
+  msg.className = "hint";
+  msg.textContent = I18n.t("result.codeWorking");
+  try {
+    const code = await deckCodeOf(myDeckThisMatch);
+    const copied = await copyText(code, $("deck-code-out"));
+    msg.textContent = copied ? I18n.t("result.codeCopied") : I18n.t("result.codeManual");
+  } catch (e) {
+    msg.className = "hint bad";
+    msg.textContent = I18n.t("result.codeFailed", { why: errText(e) });
+  }
+}
+
+function syncDeckCodeBtn() {
+  const btn = $("deck-code-btn");
+  btn.classList.toggle("hidden", !myDeckThisMatch || inTutorial());
+  $("deck-code-out").classList.add("hidden");
+  $("deck-code-msg").textContent = "";
+}
+
 function charName(id) {
   const ch = charOf(id);
   return ch ? tx(ch.name, ch.name_ja) : id;
@@ -2443,6 +2512,7 @@ function showResult(snap) {
   if (online && onTable) setStaticKey($("leavetable-btn"), "online.leaveTable");
   else if (online) setStaticKey($("leavetable-btn"), "common.back");
   syncSaveDeckBtn();
+  syncDeckCodeBtn();
   $("result").classList.remove("hidden");
 }
 
@@ -2552,6 +2622,7 @@ function openBuilder(spec, from) {
   $("start").classList.add("hidden");
   $("decks").classList.add("hidden");
   $("builder").classList.remove("hidden");
+  closePasteCode();
   renderBuilder();
   runValidate();
 }
@@ -2830,6 +2901,64 @@ function renderPicker() {
   $("picker-why").textContent = shown ? "" : I18n.t("picker.noMatch");
 }
 
+/* 編輯器的牌組碼。複製走 draftSpec()，貼上則整個換掉 draft。
+
+   貼錯不得弄壞既有的牌組（deck-code〈貼錯不會弄壞既有的牌組〉）：解碼成功之前
+   一個字都不動 draft，失敗就只是在訊息列說一句。 */
+async function copyDraftCode() {
+  const msg = $("bd-code-msg");
+  msg.className = "bd-msg";
+  msg.textContent = I18n.t("common.checking");
+  try {
+    const code = await deckCodeOf(draftSpec());
+    const copied = await copyText(code, $("bd-code-in"));
+    $("bd-codebar").classList.remove("hidden");
+    msg.className = "bd-msg ok";
+    msg.textContent = copied ? I18n.t("builder.codeCopied") : I18n.t("builder.codeManual");
+  } catch (e) {
+    msg.className = "bd-msg bad";
+    msg.textContent = I18n.t("builder.codeFailed", { why: errText(e) });
+  }
+}
+
+function openPasteCode() {
+  $("bd-codebar").classList.remove("hidden");
+  $("bd-code-in").value = "";
+  $("bd-code-in").focus();
+  $("bd-code-msg").textContent = "";
+}
+
+function closePasteCode() {
+  $("bd-codebar").classList.add("hidden");
+  $("bd-code-msg").textContent = "";
+}
+
+async function applyPastedCode() {
+  const msg = $("bd-code-msg");
+  const code = $("bd-code-in").value.trim();
+  if (!code) return;
+  msg.className = "bd-msg";
+  msg.textContent = I18n.t("common.checking");
+  let spec;
+  try {
+    spec = await deckOfCode(code);
+  } catch (e) {
+    msg.className = "bd-msg bad";
+    msg.textContent = I18n.t("builder.codeFailed", { why: errText(e) });
+    return;
+  }
+  // 解開了才動 draft。名字留著——碼裡沒有名字，而玩家正在編的這副有名字，
+  // 把它清成空白等於替玩家做了他沒要求的事。
+  draft.character = spec.character;
+  draft.skills = spec.skills || [];
+  draft.pages = (spec.pages || []).map((p) => [p[0], p[1]]);
+  closePasteCode();
+  renderBuilder();
+  runValidate();
+  $("bd-code-msg").className = "bd-msg ok";
+  $("bd-code-msg").textContent = I18n.t("builder.codeApplied");
+}
+
 function draftSpec() {
   return {
     name: $("bd-name").value.trim() || I18n.t("builder.untitled"),
@@ -2850,6 +2979,7 @@ function runValidate() {
     msg.textContent = I18n.t("builder.unfilled", { n: empty });
     $("bd-hp").textContent = "";
     $("bd-save").disabled = true;
+    $("bd-code").disabled = true;
     return;
   }
   msg.className = "bd-msg";
@@ -2866,11 +2996,15 @@ function runValidate() {
         msg.textContent = I18n.t("builder.legal");
         $("bd-hp").textContent = I18n.t("common.hp", { hp: r.hp });
         $("bd-save").disabled = false;
+        // 碼編得出來的條件就是牌組合法——伺服器編碼前會再驗一次，所以這裡
+        // 照著同一個答案開關，不另外判斷（deck-code〈編不出碼時不留死入口〉）
+        $("bd-code").disabled = false;
       } else {
         msg.className = "bd-msg bad";
         msg.textContent = reasonsText(r.errors);
         $("bd-hp").textContent = "";
         $("bd-save").disabled = true;
+        $("bd-code").disabled = true;
       }
     } catch (e) {
       msg.className = "bd-msg bad";
@@ -2882,7 +3016,44 @@ function runValidate() {
 function openDeckIo() {
   $("io-text").value = JSON.stringify(Object.values(customDecks()), null, 2);
   $("io-msg").textContent = "";
+  $("io-code").value = "";
+  $("io-code-msg").textContent = "";
   $("deckio").classList.remove("hidden");
+}
+
+/* 單副短碼帶進來：解得開就存成一副新的自訂牌組。
+
+   這裡比下面的整批匯入嚴格（deck-management〈匯出與匯入〉）：短碼是定長編碼，
+   表達不了沒填完的牌組，所以沒有「半成品要搬家」那種需要照顧的情境，解不開就是
+   解不開。嚴格的是伺服器——這裡只是把它的理由照當前語言說出來。 */
+async function importDeckCode() {
+  const msg = $("io-code-msg");
+  const code = $("io-code").value.trim();
+  if (!code) return;
+  msg.className = "hint";
+  msg.textContent = I18n.t("common.checking");
+  let spec;
+  try {
+    spec = await deckOfCode(code);
+  } catch (e) {
+    msg.className = "hint bad";
+    msg.textContent = I18n.t("deckio.codeFailed", { why: errText(e) });
+    return;
+  }
+  // 碼裡沒有名字（design 決策 2），由這裡命名——與「打完存起來」同一條路
+  const saved = {
+    id: newDeckId(),
+    name: I18n.t("deck.savedName", { ch: charName(spec.character) }),
+    character: spec.character,
+    skills: spec.skills || [],
+    pages: spec.pages || [],
+  };
+  putDeck(saved);
+  fillDeckSelects();
+  $("io-text").value = JSON.stringify(Object.values(customDecks()), null, 2);
+  $("io-code").value = "";
+  msg.className = "hint ok";
+  msg.textContent = I18n.t("deckio.codeAdded", { name: saved.name });
 }
 
 /* 匯入：外來資料，逐副處理、逐副回報。
@@ -4159,6 +4330,11 @@ $("skip-btn").onclick = () => { state.skip = true; syncDisplay({ instant: true }
   });
 })();
 $("save-deck-btn").onclick = saveMyDeck;
+$("deck-code-btn").onclick = copyMyDeckCode;
+$("bd-code").onclick = copyDraftCode;
+$("bd-paste").onclick = openPasteCode;
+$("bd-code-apply").onclick = applyPastedCode;
+$("bd-code-cancel").onclick = closePasteCode;
 $("again-btn").onclick = () => {
   $("result").classList.add("hidden");
   $("battle").classList.add("hidden");
@@ -4302,6 +4478,7 @@ $("bd-save").onclick = () => {
 };
 $("io-close").onclick = () => $("deckio").classList.add("hidden");
 $("io-import").onclick = importDecks;
+$("io-code-add").onclick = importDeckCode;
 $("picker-close").onclick = () => $("picker").classList.add("hidden");
 $("picker").onclick = (e) => { if (e.target === $("picker")) $("picker").classList.add("hidden"); };
 $("picker-q").oninput = renderPicker;

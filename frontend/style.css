@@ -1359,3 +1359,38 @@ button.brand:hover { filter: brightness(1.15); }
 .dmg-rows .dmg-row-result.dmg-after { color: var(--gold); }
 /* 自訂數值：和規則說明用同一個記號，兩處說的是同一件事 */
 .dmg-house { color: #8a7a55; font-size: .85em; }
+
+/* ---------- 牌組碼 ---------- */
+
+/* 碼是 38 個字元加 9 個分隔符，等寬字體才看得出哪個位置抄錯了。
+   `user-select: all` 讓單擊就整段選起來——剪貼簿不可用時（非 https、舊瀏覽器）
+   那是唯一的退路，不能讓人用拖曳的去框 47 個字元。
+
+   用 textarea 兩行而不是 input 一行：47 個字元在 360px 的手機上要 ~423px，一行放
+   不下就會把開頭捲走。捲走不影響複製（選取涵蓋全部），但「唸得出來、抄得下來」就做
+   不到了，而那正是短碼存在的理由。以 `-` 分組後換行剛好落在組與組之間。 */
+.codebox {
+  width: 100%; box-sizing: border-box;
+  background: #0d0a06; color: var(--ink); border: 1px solid var(--gold2);
+  border-radius: 8px; padding: 8px 10px;
+  font-family: ui-monospace, monospace; font-size: 13px; letter-spacing: .06em;
+  text-align: center; user-select: all;
+  resize: none; overflow-wrap: anywhere; line-height: 1.45;
+}
+.codebox:focus { outline: none; border-color: var(--gold); }
+
+/* 結算畫面的碼：按鈕按下去才出現，所以平時不佔高度（量過的結算版面不因此改變）。 */
+#deck-code-out { margin: 8px 0 0; }
+#deck-code-msg { margin: 4px 0 0; }
+
+/* 編輯器的貼碼列。輸入框吃掉剩餘寬度，兩顆按鈕不縮。 */
+.bd-codebar { display: flex; gap: 8px; align-items: center; margin: 8px 2px 0; }
+.bd-codebar .codebox { flex: 1 1 auto; min-width: 0; }
+.bd-codebar button { flex: 0 0 auto; padding: 8px 12px; font-size: 14px; }
+
+/* 匯出／匯入裡的單副短碼列。窄螢幕上換行，免得按鈕被擠扁。 */
+.io-coderow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.io-coderow .codebox { flex: 1 1 220px; min-width: 0; }
+.io-coderow button { flex: 0 0 auto; }
+.hint.ok { color: #86d08a; }
+.hint.bad { color: #e2a090; }
