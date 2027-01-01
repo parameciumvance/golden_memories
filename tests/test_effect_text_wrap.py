@@ -112,14 +112,29 @@ SWEEP = """
 
 # 量兩種視窗：寬螢幕（場上 230px／候選 132px）與窄視窗（190px／110px）。
 # 一種不夠——中文在寬螢幕下一張都沒被截斷，只量那一種的話「有沒有標記」等於沒驗到。
-WINDOWS = {"wide": (1440, 1000, "zh-TW"), "narrow": (611, 1500, "ja")}
+# 兩種視窗，各自連同「場上那張卡應該有多寬」一起寫出來。寬度是這支測試的題目本身：
+# narrow 要的是窄卡那一檔（120px），折行最緊，也最容易截斷。
+#
+# narrow 沿用 611px——同一個視窗、同一個 190px 卡寬，量的還是原來那件事。
+# 變的是那裡的候選：`fit-battle-on-phone` 之後，620px 以下的候選是只有插圖的縮圖，
+# 沒有名稱列、效果框與卡號列（`battle-ui`〈窄螢幕的候選以縮圖呈現〉明寫卡面相關要求
+# 不適用於縮圖）。所以 narrow 只掃場上那張卡，不掃候選——那裡沒有卡面可量，
+# 不是測試壞了。掃哪些位置寫在 WHERE 裡，由視窗寬度決定。
+#
+# 寬度一起斷言：這支測試的題目就是「那個寬度下的折行」，量錯寬度等於沒測。
+# （611px 的場上卡是 190px，不是 120px——`.field { --cw: 120px }` 之外還有一條
+# `@media (max-width: 620px)` 在管它。下次再有人動 `--cw`，會紅在這裡。）
+WINDOWS = {"wide": (1440, 1000, "zh-TW", 230), "narrow": (611, 1500, "ja", 190)}
+
+_FIELD = ("field", "#you-page .cardrow .card[data-number]")
+_CAND = ("cand", ".cand .cardrow .card[data-number]")
 
 
 @pytest.fixture(scope="module")
 def swept() -> dict:
-    """在真版面裡掃過卡池：兩種視窗 × 場上一張、候選一張。"""
+    """在真版面裡掃過卡池：場上一張、候選一張（窄視窗的候選是縮圖，沒有卡面可掃）。"""
 
-    async def one(w, h, lang):
+    async def one(w, h, lang, want_cw):
         out = {}
         async with shot.open_app(w, h, lang=lang, seed=7) as c:
             await c.js("document.getElementById('start-btn').click(); 0")
@@ -131,21 +146,27 @@ def swept() -> dict:
                          " === I18n.t('battle.pickPrompt')"
                          " && document.querySelectorAll('#you-page .card').length === 2",
                          "第二回合的選牌畫面", tries=300)
-            for where, sel in (("field", "#you-page .cardrow .card[data-number]"),
-                               ("cand", ".cand .cardrow .card[data-number]")):
+            phone = await c.js('matchMedia("(max-width: 620px)").matches')
+            for where, sel in ([_FIELD] if phone else [_FIELD, _CAND]):
                 raw = await c.js(f"({SWEEP})({json.dumps(sel)})")
                 assert raw, f"版面上找不到{where}的卡（{sel}）"
                 out[where] = json.loads(raw)
+            got_cw = int(out["field"][0]["cardW"])
+            assert got_cw == want_cw, (
+                f"{w}x{h} 的卡寬是 {got_cw}px，不是這一檔要測的 {want_cw}px"
+                "——版面改過了，這支測試現在測的不是它要測的那個寬度")
             # 任務 2.3：被截斷的那張卡，詳情裡要看得到全文。
             # 「被截斷」含三種：整格溢出、條件句溢出、「做什麼」被夾在兩行上。
-            cut = next((r["n"] for r in out["cand"]
+            # 窄視窗沒掃候選，就拿場上那張——詳情要驗的是「全文到得了」，不挑位置。
+            from_where = "cand" if "cand" in out else "field"
+            cut = next((r["n"] for r in out[from_where]
                         if r["condCut"] or r["effCut"] or r["doWant"] > r["doGot"] + 1), None)
-            assert cut, f"{lang} {w}px 的候選卡一張被截斷的都沒有，詳情那條測試會無事可驗"
+            assert cut, f"{lang} {w}px 的{from_where}卡一張被截斷的都沒有，詳情那條測試會無事可驗"
             await c.js(f"showCardDetail(CARDS[{json.dumps(cut)}]); 0")
             out["detail"] = {
                 "number": cut,
                 "shown": await c.js("document.getElementById('detail-eff').textContent"),
-                "want": next(r["full"] for r in out["cand"] if r["n"] == cut),
+                "want": next(r["full"] for r in out[from_where] if r["n"] == cut),
             }
         return out
 
@@ -162,9 +183,14 @@ def _rows(swept, where):
     """兩種視窗的同一個位置攤平成一串，每一列自帶寬度，訊息裡報得出來。"""
     out = []
     for win, got in swept.items():
-        for r in got[where]:
+        for r in got.get(where, ()):       # 窄視窗的候選是縮圖，沒有這一份
             out.append(dict(r, win=win))
     return out
+
+
+def _wins(swept, where):
+    """掃過這個位置的視窗。窄視窗的候選是縮圖，沒有卡面可掃，不該被當成「量到 0 張」。"""
+    return [win for win, got in swept.items() if where in got]
 
 
 async def _until(c, expr: str, what: str, tries: int = 80):
@@ -259,7 +285,7 @@ def test_a_plain_card_still_flows(swept):
     """
     for where in ("field", "cand"):
         rows = _rows(swept, where)
-        for win in WINDOWS:
+        for win in _wins(swept, where):
             plain = [r for r in rows if not r["set"] and r["win"] == win]
             assert len(plain) == 157, (
                 f"{win} 的 {where} 量到 {len(plain)} 張非 SET 卡，卡池有 157 張")
@@ -282,6 +308,8 @@ def test_the_text_never_changes_the_card_height(swept):
     """
     for win, got in swept.items():
         for where in ("field", "cand"):
+            if where not in got:           # 窄視窗的候選是縮圖
+                continue
             for key in ("cardH", "effH"):
                 seen = {round(r[key], 1) for r in got[where]}
                 assert len(seen) == 1, (

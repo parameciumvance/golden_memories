@@ -9,7 +9,8 @@
   },
   "nav": {
     "home": "スタート画面へ",
-    "language": "言語"
+    "language": "言語",
+    "menu": "メニュー"
   },
   "start": {
     "title": "Gash Golden Memories Revive ロゴ",
@@ -192,6 +193,8 @@
     "finalRound": "最終ラウンド",
     "holdToConfirm": "メイン画面の見開きを長押しで決定（Enter でも可）",
     "holdBadge": "長押しで\n決定",
+    "logOpen": "ログ",
+    "logTitle": "バトルログ",
     "holdRelease": "離すと取り消し",
     "skip": "演出をスキップ »",
     "leaveConfirm": "このバトルをやめますか？",
@@ -292,12 +295,12 @@
     "R": "右"
   },
   "deck": {
-    "option": "{name}（{ch}・{pages}見開き · HP{hp}）",
-    "optionNoChar": "{name}（{pages}見開き · HP{hp}）",
+    "option": "{name}（{ch}・HP{hp}）",
+    "optionNoChar": "{name}（HP{hp}）",
     "presetName": "{ch}の記憶",
     "skillLine": "{name}：{text}",
-    "custom": "{name}（カスタム · {ch}・{pages}見開き）",
-    "customHp": "{name}（カスタム · {ch}・{pages}見開き · HP{hp}）",
+    "custom": "{name}（カスタム · {ch}）",
+    "customHp": "{name}（カスタム · {ch}・HP{hp}）",
     "customIllegal": "{name}（カスタム · {ch}・{pages}見開き · ルール違反）"
   },
   "card": {
@@ -373,6 +376,7 @@
   "log": {
     "round": "── ラウンド {round}（{who}が先攻）",
     "reveal": "両者オープン",
+    "revealSide": "{who}　{a}・{b} を開く",
     "effect": "{source}\u3000効果発動",
     "skill": "{who}のキャラクタースキル「{label}」が発動",
     "setRegistered": "{source}\u3000SETに登録",

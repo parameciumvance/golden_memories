@@ -9,7 +9,8 @@
   },
   "nav": {
     "home": "Back to start",
-    "language": "Language"
+    "language": "Language",
+    "menu": "Menu"
   },
   "start": {
     "title": "Gash Golden Memories Revive logo",
@@ -192,6 +193,8 @@
     "finalRound": "Final round",
     "holdToConfirm": "Hold the page on the board to confirm — or press Enter",
     "holdBadge": "Hold to\nconfirm",
+    "logOpen": "Log",
+    "logTitle": "Battle log",
     "holdRelease": "Let go to cancel",
     "skip": "Skip animation »",
     "leaveConfirm": "Leave this battle?",
@@ -292,12 +295,12 @@
     "R": "right"
   },
   "deck": {
-    "option": "{name} ({ch} · {pages} pages · HP{hp})",
-    "optionNoChar": "{name} ({pages} pages · HP{hp})",
+    "option": "{name} ({ch} · HP{hp})",
+    "optionNoChar": "{name} (HP{hp})",
     "presetName": "{ch}'s Memories",
     "skillLine": "{name}: {text}",
-    "custom": "{name} (custom · {ch} · {pages} pages)",
-    "customHp": "{name} (custom · {ch} · {pages} pages · HP{hp})",
+    "custom": "{name} (custom · {ch})",
+    "customHp": "{name} (custom · {ch} · HP{hp})",
     "customIllegal": "{name} (custom · {ch} · {pages} pages · illegal)"
   },
   "card": {
@@ -370,6 +373,7 @@
   "log": {
     "round": "── Round {round} ({who} first)",
     "reveal": "Both sides reveal",
+    "revealSide": "{who} \u2014 opened {a} \u00b7 {b}",
     "effect": "{source} — effect activates",
     "skill": "{who}: character ability “{label}” activates",
     "setRegistered": "{source} — registered as SET",

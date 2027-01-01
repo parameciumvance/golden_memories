@@ -857,6 +857,14 @@ _BADGE = """
            && parseFloat(getComputedStyle(b).borderRadius) >= bb.width / 2 - 1,
     // 文字有沒有被圓切掉：撐破盒子就是切了
     fits: b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1,
+    // 鈕上的字排成幾行。文案裡寫了一個換行，所以答案只能是 2。
+    // 這要單獨問，`fits` 答不了：折行不是溢出，一行放不下就再折一次，盒子永遠沒撐破。
+    lines: (() => {
+      const r = document.createRange();
+      r.selectNodeContents(b);
+      const tops = new Set([...r.getClientRects()].map((x) => Math.round(x.top)));
+      return tops.size;
+    })(),
     // 要問的是「有沒有蓋到合計攻擊力的數字」。#atk-you 的外框連八芒星一起量，
     // 星芒下面那根尖角本來就該被鈕蓋住一點，照外框算會冤枉半顆鈕。
     overNum: +(num.bottom - bb.top).toFixed(1),
@@ -893,6 +901,7 @@ def test_the_preview_puts_a_hold_button_on_the_seam():
     assert got["overNum"] <= 0, f"壓到合計攻擊力的數字上了：重疊 {got['overNum']}px"
     assert 0.30 <= got["diaOverCardW"] <= 0.40, f"直徑不像原作的三分之一卡寬：{got['diaOverCardW']}"
     assert got["fits"], "字被圓切掉了"
+    assert got["lines"] == 2, f"鈕上的字沒排成兩行，排了 {got['lines']} 行"
 
 
 def test_the_hold_button_does_not_swallow_the_press():
@@ -979,6 +988,9 @@ def test_the_hold_button_speaks_the_language_in_front_of_you():
         assert seen["text"].strip(), f"{lang}：鈕上沒有字"
         assert "\n" in seen["text"], f"{lang}：鈕上的字沒有斷成兩行——{seen['text']!r}"
         assert seen["fits"], f"{lang}：字被圓切掉了（{seen['text']!r}）"
+        # 日文那四個全形字曾經在每個尺寸上都被折成「長押し／で／決定」三行，而 `fits` 過關，
+        # 因為折行不算溢出。字級要照最長的一行訂，不是照字數最少的那個語言。
+        assert seen["lines"] == 2, f"{lang}：鈕上的字排了 {seen['lines']} 行（{seen['text']!r}）"
     texts = [v["text"] for v in got.values()]
     assert len(set(texts)) == 3, f"三種語言寫的是同一句：{texts}"
 
@@ -1008,6 +1020,7 @@ def test_the_hold_button_shows_on_an_ordinary_laptop_window():
     assert not got["cramped"] and got["opacity"] == 1, "一般筆電視窗上把鈕收起來了"
     assert got["dia"] >= 30, f"縮得看不懂了：直徑只剩 {got['dia']}px"
     assert got["round"] and got["fits"], "縮過之後不是圓的，或字被切掉了"
+    assert got["lines"] == 2, f"鈕上的字排了 {got['lines']} 行"
     assert abs(got["dxFromSeam"]) <= 1, f"沒落在兩卡交界：橫向差 {got['dxFromSeam']}px"
     assert -8 <= got["overBanner"] <= 0, f"下緣沒停在名稱列上：差 {got['overBanner']}px"
     # 數字那一行的行框下緣還含一截行距，看得見的字沒有那麼低；越過這一截才算蓋到字。

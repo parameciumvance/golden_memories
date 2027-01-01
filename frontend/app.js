@@ -284,6 +284,9 @@ function fillDeckSelects() {
       const o = document.createElement("option");
       o.value = d.id;
       const ch = d.character ? tx(d.character.name, d.character.name_ja) : "";
+      /* pages 只有「不合法」那個樣板用得到——合法的牌組一定是 12 對頁
+         （DECK_PAGES = 候選數 + 最大回合數 − 1，頁數不符的牌組 API 直接擋掉），
+         每副都印同一個數字等於沒說。不合法時它反而說明了為什麼不合法，所以留著。 */
       const vals = { name: presetDeckName(d), ch, pages: d.pages, hp: d.hp };
       o.textContent = ch ? I18n.t("deck.option", vals) : I18n.t("deck.optionNoChar", vals);
       if (d.skills?.length) o.title = d.skills.map((sk) => I18n.t("deck.skillLine", {
@@ -435,9 +438,18 @@ function deckBody(value) {
 
 // ---------- 卡片 / 頁面渲染 ----------
 
-function cardEl(c, { mini = false } = {}) {
+/* thumb＝縮圖：只畫插圖，不畫名稱列、效果框與卡號列（battle-ui〈窄螢幕的候選以縮圖呈現〉）。
+ *
+ * 為什麼不是把整張卡等比縮小：卡片內部是「名稱列／效果四行／卡號列高度固定，插圖吸收
+ * 剩餘」，卡愈小插圖佔比愈低——72px 寬的卡只剩約 10px 高的插圖，一條縫而已。
+ * 原作的縮圖就是插圖本身（量過教學2 那一排：插圖視窗 60x48 = 1:0.8），而 .art.hasimg
+ * 已經把卡圖裁成同一個比例，所以縮圖不需要另一套裁切。
+ *
+ * 讀效果靠預覽：點一下就把那一組完整畫到主畫面上。右鍵的卡片詳情也還在。 */
+function cardEl(c, { mini = false, thumb = false } = {}) {
   const el = document.createElement("div");
-  el.className = `card ${c ? c.rarity : "c"} ${c ? c.color : ""}` + (mini ? " mini" : "");
+  el.className = `card ${c ? c.rarity : "c"} ${c ? c.color : ""}`
+    + (mini ? " mini" : "") + (thumb ? " thumb" : "");
   if (!c) { el.innerHTML = `<div class="eff">${esc(I18n.t("card.none"))}</div>`; return el; }
   el.dataset.number = c.number;
   el.title = I18n.t("card.rightClickHint");
@@ -462,6 +474,9 @@ function cardEl(c, { mini = false } = {}) {
     });
   }
   el.appendChild(art);
+  /* 縮圖到此為止。卡圖印的攻擊力那塊補丁掛在 .artwrap 裡，一併繼承——所以縮圖上
+     不會冒出單張的攻擊力，只有該組的合計，與原作一致。 */
+  if (thumb) { atkBadge.remove(); return el; }   // 縮圖上不畫單張攻擊力，只有該組的合計
   const banner = document.createElement("div");
   banner.className = "banner";
   banner.textContent = tx(c.name, c.name_ja, c.number);
@@ -723,6 +738,9 @@ function barHtml(side, b, idx) {
         title="${esc(b.sets[idx]
           ? (idx === PLAYER ? I18n.t("battle.setHeldYours") : I18n.t("battle.setHeldOpp"))
           : I18n.t("battle.setEmpty"))}">SET</button>
+      ${idx === PLAYER ? `<button type="button" class="logbtn" id="log-btn"
+        title="${esc(I18n.t("battle.logTitle"))}"
+        aria-label="${esc(I18n.t("battle.logOpen"))}">≡</button>` : ""}
     </div>`;
 }
 
@@ -837,6 +855,7 @@ document.addEventListener("click", (e) => {
   if (btn) { showSkillPop(btn); return; }
   const slot = e.target.closest?.(".setslot");
   if (slot) { showSetDetail(+slot.dataset.setowner); return; }
+  if (e.target.closest?.(".logbtn")) { openLog(); return; }
   if (!e.target.closest?.("#skillpop")) hideSkillPop();
 });
 
@@ -859,6 +878,24 @@ function showSetDetail(owner) {
   if (!card) { say(I18n.t("battle.setSource", { source: set.source })); return; }
   showCardDetail(card, I18n.t("battle.setNote", { round: set.registered_round }));
 }
+/* 對戰記錄的面板。寬螢幕上記錄常駐在側欄裡，這兩個函式只動外殼的 open——
+   外殼在寬螢幕是 display: contents，加不加 open 都不產生盒子，所以同一段程式兩邊通用，
+   不必問「現在是不是手機」。開關不碰對局狀態，也不讓演出前進或倒退
+   （battle-ui〈結算回饋〉：日誌非常駐時入口要固定可達）。 */
+function openLog() { $("logwrap").classList.add("open"); $("log-close").focus(); }
+function closeLog() { $("logwrap").classList.remove("open"); }
+
+/* 直式手機的頂列選單（規則／語言／版本）。寬螢幕上那三樣本來就攤在頂列，
+   menuopen 在那邊沒有對應的樣式，加了也不會變，所以同一段程式兩邊通用。 */
+function closeMenu() {
+  $("topbar").classList.remove("menuopen");
+  $("menu-btn").setAttribute("aria-expanded", "false");
+}
+function toggleMenu() {
+  const on = $("topbar").classList.toggle("menuopen");
+  $("menu-btn").setAttribute("aria-expanded", on ? "true" : "false");
+}
+
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideSkillPop(); });
 window.addEventListener("resize", () => placeSkillPop(currentPopButton()));
 
@@ -1093,6 +1130,14 @@ function slotted(cands) {
   return state.slotted;
 }
 
+/* 直式手機那一檔。斷點與 style.css 的 `@media (max-width: 620px)` 同一個值——
+   候選要畫成縮圖還是完整卡面，JS 與 CSS 必須同時改口，不然會出現「有效果文的節點
+   被縮圖的樣式壓成一條縫」。改口的時機也要接住：轉螢幕、改視窗大小都會跨過它。 */
+const PHONE = window.matchMedia("(max-width: 620px)");
+PHONE.addEventListener("change", () => {
+  if (state.snapshot && !state.playing) renderHand(state.snapshot);
+});
+
 function renderHand(snap) {
   const hand = $("hand");
   hand.classList.remove("busy");
@@ -1125,7 +1170,7 @@ function renderHand(snap) {
     atk.className = "atk-total cand-atk";
     atk.appendChild(atkBurst(p ? p.atk : 0));
     c.appendChild(atk);
-    c.appendChild(pageInner(p, { mini: true }));
+    c.appendChild(pageInner(p, { mini: true, thumb: PHONE.matches }));
     // 引導期間只有被指定的那一組可選（battle-ui〈玩家操作選牌〉的教學例外）。
     // 其餘不是拿掉而是暗下來並說明理由——選項無故失效比沒有選項更難理解。
     const want = tutPickFor(snap.round);
@@ -1393,6 +1438,14 @@ async function step(ev) {
       renderPageSlot(sideOf(second) + "-page",
         pageFromNumbers(ev.pages[second], ev.atks[second], ev.consecutives?.[second]), { flip: true });
       logLine("log.reveal");
+      /* 開牌那行要說得出開的是哪幾張。原本只寫「雙方開牌」，於是回頭想查對手開了什麼，
+         紀錄裡只有效果有發動的那幾張查得到——沒發動的那張連名字都沒出現過。
+         直式手機的選牌態只把對手那一頁畫成插圖（battle-ui〈對頁保留至下次選牌〉），
+         名稱與效果文就是靠這兩行在紀錄裡留下來的。 */
+      for (const who of ev.order) {
+        const [a, b] = ev.pages[who];
+        logLine("log.revealSide", { who: ofSide(who), a: ofCard(a), b: ofCard(b) });
+      }
       await d(460);
       break;
     }
@@ -1592,9 +1645,25 @@ function flashCard(actor, number) {
   if (el) pulse(el, "flash");
 }
 
+/* 直式手機的版面分兩態（battle-ui〈直式手機的版面隨對局階段切換〉，照原作）：
+ *
+ *   選牌態（演出以外）  候選列在；對手那一側只畫插圖，不佔一個完整卡面的高度
+ *   結算態（演出進行中）候選列收起；雙方的見開き都展成完整卡面
+ *
+ * 原作就是這樣容納的——選牌中（190906 skill+／教學2）對手那一側只是一張插圖，
+ * 結算中（教學3）候選列整條不見。兩態各自只有「一個完整卡面 ＋ 一塊小東西」，
+ * 所以卡面做得大；三塊同時常駐就只能每塊都縮。
+ *
+ * 版面本身全寫在 CSS 裡，這裡只掛一個類別。寬螢幕沒有這一段：那裡高度夠，維持常駐。
+ */
+function setPhase() {
+  $("battle").classList.toggle("settling", !!state.playing);
+}
+
 async function playEvents(events) {
   const mid = state.matchId;
   state.playing = true;
+  setPhase();
   state.skip = false;
   $("skip-btn").classList.remove("invisible");
   for (const ev of events) {
@@ -1608,6 +1677,7 @@ async function playEvents(events) {
   hideToast();
   $("skip-btn").classList.add("invisible");
   state.playing = false;
+  setPhase();
 }
 
 // ---------- 動作 ----------
@@ -4010,6 +4080,7 @@ function goHome() {
   $("coach").classList.add("hidden");
   state.matchId = null;
   state.playing = false;
+  setPhase();
   state.skip = false;
   hideCardDetail();
   hideToast();
@@ -4092,6 +4163,13 @@ function copyPreset(deckId) {
 $("card-detail").onclick = (e) => { if (e.target === $("card-detail")) hideCardDetail(); };
 $("dmg-close").onclick = hideDamageDetail;
 $("dmg-detail").onclick = (e) => { if (e.target === $("dmg-detail")) hideDamageDetail(); };
+$("menu-btn").onclick = toggleMenu;
+/* 點選單以外的任何地方就收起來。選單是浮在版面上的，忘了關會擋住右上角那一塊。 */
+document.addEventListener("click", (e) => {
+  if (!e.target.closest?.("#topright") && !e.target.closest?.("#menu-btn")) closeMenu();
+});
+$("log-close").onclick = closeLog;
+$("logwrap").onclick = (e) => { if (e.target === $("logwrap")) closeLog(); };
 $("rules-btn").onclick = openRules;
 $("rules-top").onclick = openRules;
 $("rules-close").onclick = closeRules;
@@ -4102,6 +4180,8 @@ document.addEventListener("keydown", (e) => {
     hideCardDetail();
     hideDamageDetail();
     closeRules();
+    closeLog();
+    closeMenu();
     $("picker").classList.add("hidden");
     $("deckio").classList.add("hidden");
     cancelPreview();      // 預覽中按 Esc＝我再想想，場上的頁留著
