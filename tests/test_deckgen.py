@@ -10,7 +10,9 @@ import pytest
 from golden.engine.characters import SIDES, character_db
 from golden.engine.deck import (DECK_PAGES, native_pairs, page_is_buildable, pair_owner,
                                 required_index_for, validate_deck)
-from golden.engine.deckgen import MIN_EXCLUSIVE, MIN_GENERIC, generate_deck
+from golden.engine.deckgen import (MIN_EXCLUSIVE, MIN_GENERIC, _page_gain, _page_gate,
+                                   _unaffordable, generate_deck)
+from golden.engine.deck import draw_round_of, list_decks, load_deck
 
 CHARACTERS = sorted(character_db())
 
@@ -214,3 +216,76 @@ def test_the_policy_never_squeezes_generic_pairs_out():
         deck = generate_deck(seed)
         generic = sum(1 for p in deck.pages if pair_owner(p) is None)
         assert generic >= MIN_GENERIC, (seed, generic)
+
+
+# ---- 心之力：每一頁抽到的那個回合都付得起自己的門檻 ----
+
+def test_the_five_stock_decks_can_afford_every_page_they_draw():
+    """這條規則的來源。不是我發明的組牌原則，是原作五副牌組都成立的事實。
+
+    `validate_deck` 不管這件事，組牌介面也只警告不阻止——但原作的牌組一格例外都沒有。
+    這條先釘住來源；下一條才要求隨機組出來的牌跟上。
+    """
+    for name in list_decks():
+        deck = load_deck(name)
+        assert _unaffordable(deck.pages) == [], (name, _unaffordable(deck.pages))
+
+
+def test_generated_decks_can_afford_every_page_they_draw():
+    """組出來的牌不會出現組牌介面要警告的頁。
+
+    這是本專案自己犯過的錯：最早的版本自由槽純亂洗、選通用組時也不看心之力，
+    量過 500 副裡有 446 副帶警告（平均 1.81 個）。
+    """
+    for seed in range(1000):
+        deck = generate_deck(seed)
+        assert _unaffordable(deck.pages) == [], (seed, deck.character.id,
+                                                 _unaffordable(deck.pages))
+
+
+@pytest.mark.parametrize("character", CHARACTERS)
+def test_every_character_can_afford_its_own_signature_card(character):
+    """逐角色釘死。五位角色都有「釘住的回合付不起自己門檻」的招牌卡：
+
+        ウォンレイ 01-037L R6 門檻 7    キャンチョメ 01-055L R6 門檻 7
+        ブラゴ    01-019L R6 門檻 7    ティオ     01-073L R6 門檻 7
+        ガッシュ   01-001L R7 門檻 10（缺 3，最吃緊的一位）
+
+    而 ウォンレイ 與 キャンチョメ 的九組專用加起來帶 0 點加成——差額只能靠通用組補。
+    整體通過不代表每位都通過：ガッシュ 單獨量過是最容易失手的。
+    """
+    for seed in range(400):
+        deck = generate_deck(seed, character=character)
+        assert _unaffordable(deck.pages) == [], (seed, _unaffordable(deck.pages))
+
+
+def test_a_page_that_cannot_be_paid_for_is_reported():
+    """`_unaffordable` 真的會抓——否則上面三條可能只是永遠回傳空的。"""
+    deck = generate_deck(0)
+    pages = list(deck.pages)
+    at = max(range(DECK_PAGES), key=lambda i: _page_gate(pages[i]))
+    assert _page_gate(pages[at]) > 1, "卡池裡應該有門檻高於第一回合的頁"
+    # 第 1 回合手上只有 1 點，又沒有「更早的回合」可以給加成——門檻最高的那頁放這裡
+    # 一定付不起。
+    pages[0], pages[at] = pages[at], pages[0]
+    assert 0 in _unaffordable(pages)
+
+
+def test_heart_gain_is_placed_before_the_page_that_needs_it():
+    """加成排在更早的回合才算數，所以組出來的牌會把帶加成的頁往前放。
+
+    不要求「一定有加成頁」：門檻湊得巧時不需要也過得去。只要求有的時候排在前面。
+    """
+    seen = False
+    for seed in range(300):
+        deck = generate_deck(seed)
+        rounds = [draw_round_of(i) for i in range(DECK_PAGES)]
+        need = [i for i, p in enumerate(deck.pages) if _page_gate(p) > rounds[i]]
+        if not need:
+            continue
+        seen = True
+        earliest = min(need)
+        boost = sum(_page_gain(p) for i, p in enumerate(deck.pages)
+                    if rounds[i] < rounds[earliest])
+        assert boost >= _page_gate(deck.pages[earliest]) - rounds[earliest], seed
+    assert seen, "300 副裡一副都沒有需要加成的頁，這條測試沒測到東西"
