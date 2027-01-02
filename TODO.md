@@ -490,13 +490,57 @@ DSL、補行為測試——現行 20 張就是這樣做出來的。603 張是 30
 - 自訂牌組只能當玩家側；對手側仍是伺服器上的預設牌組（AI 要用自訂牌組得另外設計）。
 - 編輯器沒有排序或篩選以外的輔助（例如「這副牌的攻擊力曲線」）。這些都不是規則問題。
 
-## 4. 部署（刻意擱置）
+## 4. 部署（已上線 2026-12-27）
 
-- **這是 `add-battle-mvp` 唯一沒做完就歸檔的一項**（原任務 9.3，2026-12-23 歸檔時使用者指示「先結掉」）：設 git remote、合併 `add-battle-mvp → dev → main`、推首個 `v*` tag 觸發 CI、Cloudflare Tunnel + VPS 一次性設置。
-- 需求本身沒有跟著進 archive：`deployment` capability 已合併進 `openspec/specs/deployment/spec.md`（4 條需求／5 個情境），容器化、單行程、版本回報、卡圖 volume、推 tag 自動更新都在裡面。歸檔掉的只是那個打勾框，
-  原任務敘述留在 `openspec/changes/archive/2026-12-23-add-battle-mvp/tasks.md`。
-- 使用者決定**先本機測試滿意再發佈**；在那之前不推送／不合併／不打 tag。
-- CI/CD、Dockerfile、compose 都已就緒並驗證過（commit `4e92344`）。
+- 網址 <https://golden-memories.zatchholic.com>，首個版本 `v0.1.0`，隨即以 `v0.1.1` 實測過自動更新。
+  「先本機測試滿意再發佈」這個約束於 2026-12-27 由使用者解除（「引擎已經打磨一輪，不用擱置部署了」）。
+- 與原本 README 的描述**不同的一個決定**：跑在姊妹案同一台 VPS，更新交給**姊妹案既有的那個 watchtower**，
+  本專案的 `docker-compose.yml` 裡沒有 watchtower。它以 `WATCHTOWER_LABEL_ENABLE=true` 認人，所以 `app` 與
+  `cloudflared` 的 `com.centurylinklabs.watchtower.enable=true` label 不能拿掉。同機跑第二個 watchtower 會互搶。
+  部署到一台還沒有 watchtower 的機器時，照 `../gash_card_battle/docker-compose.yml` 補一份。
+- `cloudflared` 則是各專案一份（`app:8000` 的名稱解析發生在各自的 compose 網路裡），通道與姊妹案各自獨立。
+- 發布流程：推 `v*` tag → Deploy（先 `workflow_call` 跑完整測試才建置）→ GHCR `:tag` + `:latest` + GitHub Release
+  → watchtower 每 300 秒 poll → 自動換版。實測從 tag 建置完到線上版本變更約 279 秒，全程不必登入 VPS。
+- 卡圖不在映像檔裡，灌在 named volume `card-assets`，已驗證撐得過 watchtower 的容器重建。
+
+### 上線後的兩個缺口
+
+**一、CI 的測試閘比字面上窄**（仍待處理）
+
+CI 沒有 Chrome，瀏覽器測試整批被 skip，「測試通過才建置」守住的只是其中一部分。
+原本這裡記的是 v0.1.x 量到的「本機 637 / CI 580 passed、58 skipped」，早就過時——
+現在本機是 `1011 passed / 1 skipped`，碰到瀏覽器路徑的有 **21 個測試檔**（三條版面
+不變式、教學對局流程、三語介面，加上後來的手機版面、線上介面、圖示與星芒形狀），
+缺口只會更大。CI 那一側的確切數字沒量過，要補這一條時順手量一次。
+裝一份 headless Chrome 進 CI 是一次性的事，守的是後面每一次發版。
+
+**二、對局存在單行程記憶體**（2027-01-02 評估，**刻意不做**）
+
+*問題*：對局狀態只活在行程記憶體的兩張表裡——`api/app.py` 的 `_matches`（單人對 NPC）
+與 `api/rooms.py` 的 `_rooms`（連線房間與座位）。行程一重啟兩張都空。而重啟的時機
+**不是自己選的**：watchtower 每 300 秒 poll GHCR，拉到新映像就重建 `app` 容器，
+推完 tag 約 279 秒後自動換版，正在打的人就斷在那裡；OOM 與 VPS 重開機同理。
+`cloudflared` 重啟不影響。
+
+玩家看到的不是當掉：`_get()` 回 404 `match_not_found`，三語都有譯文。但 `app.py`
+**沒有任何 lifespan／shutdown hook**，所以沒人在關機前說一聲，訊息是事後才出現的，
+而且語氣像「你這局不存在」而不是「伺服器剛換版」。連線對戰多掉一層：房號隨 `_rooms`
+一起消失，兩個人得重開一間、重念一次房號。
+
+*為什麼不做*：沒有帳號、沒有戰績、沒有排行，一局打完本來就不留下任何東西。TTL
+（`GOLDEN_MATCH_TTL_SECONDS`，預設 1 小時，自最後存取起算）已經把對局定義成短命的，
+重啟掉光只是把「1 小時後會消失」提前。損失上限是一局要重來。
+
+*評估過的四條路*（日後翻案時不必重想）：
+
+| 解法 | 代價 | 判斷 |
+| --- | --- | --- |
+| 挑時間換版 | 失去自動更新；watchtower 與姊妹案共用，改排程會連帶影響對方 | 不划算 |
+| 關機前說一句（lifespan shutdown） | 低；**不保住任何對局**，只是把訊息換成說得通的話 | **唯一順手時值得做的** |
+| 序列化 `Game` 存行程外（SQLite／Redis） | 還要連兩條 `random.Random` 的 `getstate()` 一起存；**它想解的正是換版，而換版最可能讓存檔格式失效**——存得下讀不回比沒存更糟 | 先不碰 |
+| 存操作序列、重啟後重播 | 比上一條乾淨：引擎保證「同 deck+seed+相同操作序列 → 完全相同的結果」（`engine/engine.py` 開頭），只需存純資料。但規則一改重播就不是同一局，而換版常常就是在改規則 → 要一併存引擎版本，對不上就放棄重播 | 真要做就做這條 |
+
+要到「有人真的在意打到一半被中斷」那天才值得動三、四。
 
 ---
 
@@ -506,10 +550,11 @@ DSL、補行為測試——現行 20 張就是這樣做出來的。603 張是 30
 - 線上 PvP、帳號／戰績（design 已載明日後路徑）。
 
 ## NOTE
-- 朋友對戰
-- SET圖示細節
-- 翻譯
-- 規則.教學
+- 隨機/生成牌組
+- SET圖示細節. 卡片詳情才可反白
+- 匯入匯出
+- 手機SET LOG位置
+- 標題
 
 ---
 
