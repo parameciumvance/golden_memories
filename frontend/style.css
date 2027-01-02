@@ -1410,8 +1410,15 @@ button.brand:hover { filter: brightness(1.15); }
 .on-pane.off { visibility: hidden; pointer-events: none; }
 
 .tablelist { display: flex; flex-direction: column; gap: 8px; }
+/* 第一欄（桌號）為什麼是 minmax 而不是寫死的 56px：日文的「1 番テーブル」要 78px，
+   56px 會把它折成兩行——而那一列是固定高度，折了也不溢出、不撐高，所以沒有任何斷言
+   會發現（日文就這樣折了兩年，見 ci-first-run-findings）。
+   下限留 56px 是為了讓中文與英文維持原樣：它們只要 43px，靠下限撐回現在的寬度，
+   版面一個像素都不變。多出來的寬度由 .twho 吸收（它有 686px，且會 ellipsis）。
+   不用 auto：auto 會讓中英那一欄縮到 43px，整個列表往左收，那是沒有人要求的改動。 */
 .tablerow {
-  display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 12px;
+  display: grid; grid-template-columns: minmax(56px, max-content) 1fr auto;
+  align-items: center; gap: 12px;
   background: #17150f; border: 1px solid #3a3122; border-radius: 8px; padding: 10px 14px;
 }
 .tablerow .tnum { color: #a08a5a; font-size: 13px; }
