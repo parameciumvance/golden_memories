@@ -9,6 +9,16 @@
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
+  <!-- 合計攻擊力那兩道閃電的漸層。色取自 `教學3.jpg`：閃電本體的 RGB 中位數是
+       #FCE20C（1799 個取樣點），是高飽和的亮黃，不是介面他處那種偏橘的金。
+       只能有一份：每個星芒各自帶一份 <defs> 會在同一頁
+       出現好幾個同名 id（場上兩組＋候選三組）。這裡定義一次，全部 fill: url() 指過來。 -->
+  <svg class="svgdefs" aria-hidden="true" focusable="false"><defs>
+    <linearGradient id="burstgrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff8a6" /><stop offset="0.5" stop-color="#fce20c" />
+      <stop offset="1" stop-color="#e09a06" />
+    </linearGradient>
+  </defs></svg>
   <header id="topbar">
     <button type="button" class="brand" id="brand" data-t-title="nav.home"
             data-t-aria="app.title">
