@@ -5,18 +5,19 @@
     "html": "en"
   },
   "app": {
-    "title": "Gash Golden Memories Revive logo"
+    "title": "Gash Golden Memories Recall logo"
   },
   "nav": {
     "home": "Back to start",
-    "language": "Language"
+    "language": "Language",
+    "menu": "Menu"
   },
   "start": {
-    "title": "Gash Golden Memories Revive logo",
+    "title": "Gash Golden Memories Recall logo",
     "disclaimerFan": "Unofficial fan remake, not affiliated with or authorized by the original author or BANDAI. Free to play, with no commercial activity.",
     "disclaimerRights": "All rights to the original work Konjiki no Gash Bell!! and the cards belong to Makoto Raiku, BANDAI, and their respective rights holders.",
     "lead": "Golden memories well up once more — another spellbook deck-building battle",
-    "begin": "Start battle",
+    "begin": "NPC match",
     "online": "Online match",
     "onlineWith": "Online match ({n} online)",
     "decks": "Decks",
@@ -73,6 +74,14 @@
     "skillUnimplementedNoReason": "this ability cannot be equipped yet",
     "pageNth": "Page {n}",
     "drawnInRound": "drawn in round {round}",
+    "copyCode": "Copy this deck's code",
+    "pasteCode": "Paste a code",
+    "codePlaceholder": "Paste a deck code here",
+    "codeApply": "Replace this deck",
+    "codeCopied": "Deck code copied",
+    "codeManual": "Here is the deck code; copy it yourself (it is selected for you)",
+    "codeApplied": "Replaced with the deck from that code",
+    "codeFailed": "That deck code cannot be used: {why}",
     "clearCard": "Clear this card",
     "leftSlot": "Left page (L)",
     "rightSlot": "Right page (R)",
@@ -102,6 +111,11 @@
     "noMatch": "No cards match — clear “Only cards that fit” to see them all, with the reason each was blocked."
   },
   "deckio": {
+    "codeLead": "Have a single deck code? Paste it here to save it as a new deck.",
+    "codePlaceholder": "Paste a deck code here",
+    "codeAdd": "Add it",
+    "codeAdded": "Saved as \u201c{name}\u201d",
+    "codeFailed": "That deck code cannot be used: {why}",
     "title": "Export / import decks",
     "lead": "Custom decks live only in this browser. To take one to another device, copy the text below, paste it there and press Import.",
     "import": "Import",
@@ -162,12 +176,20 @@
     "leaveTable": "Leave the table",
     "waitingChoice": "Waiting for your opponent to decide…",
     "opponentLeftTable": "Your opponent left the table.",
+    "serverRestarted": "The server was updated, so this match wasn't kept. Reconnect in a moment.",
     "roomClosed": "The room is closed.",
     "leaveConfirm": "Leaving now counts as forfeiting; you lose this match.",
     "newRound": "A new match has started."
   },
   "result": {
     "again": "Play again",
+    "copyCode": "Copy deck code",
+    "codeWorking": "Building\u2026",
+    "codeCopied": "Deck code copied \u2014 hand it to a friend as is",
+    "codeManual": "Here is the deck code; copy it yourself (it is selected for you)",
+    "codeFailed": "Could not build a deck code: {why}",
+    "saveDeck": "Save this deck",
+    "deckSaved": "Saved",
     "draw": "Draw",
     "win": "You win!",
     "lose": "You lose…",
@@ -189,6 +211,12 @@
   "battle": {
     "roundHead": "Round {round}",
     "roundOf": "of {max}",
+    "finalRound": "Final round",
+    "holdToConfirm": "Hold the page on the board to confirm — or press Enter",
+    "holdBadge": "Hold to\nconfirm",
+    "logOpen": "Log",
+    "logTitle": "Battle log",
+    "holdRelease": "Let go to cancel",
     "skip": "Skip animation »",
     "leaveConfirm": "Leave this battle?",
     "sideYou": "You",
@@ -213,6 +241,7 @@
     "setNote": "SET registered in round {round} · fires at the end of the round its condition holds",
     "pickPrompt": "Choose this round's page — or press 1-3",
     "matchOver": "Battle over",
+    "serverRestarted": "The server was updated, so this match wasn't kept. Start a new one.",
     "oppThinking": "The opponent is choosing…"
   },
   "side": {
@@ -221,6 +250,21 @@
   },
   "reason": {
     "deck_wrong_page_count": "A deck must have exactly {expected} pages; this one has {actual}",
+    "deck_code_bad_length": "A deck code is {expected} characters; this one has {length}",
+    "deck_code_bad_characters": "The deck code contains characters that do not belong: {characters}",
+    "deck_code_bad_padding": "The deck code does not end correctly — the last character may be mistyped",
+    "deck_code_check_failed": "The deck code's check digits do not match; a character was probably mistyped or dropped",
+    "deck_code_unknown_version": "This deck code's version ({version}) is not recognised; version {supported} is the latest supported",
+    "deck_code_unknown_character": "The deck code points at a character that does not exist ({character})",
+    "deck_code_unknown_skill": "The deck code points at a {side} ability that does not exist (number {index})",
+    "deck_code_skill_not_implemented": "The ability \"{skill}\" the deck code points at is not implemented yet",
+    "deck_code_skill_not_on_character": "The ability \"{skill}\" does not belong to {character}'s {side} side",
+    "deck_code_missing_skill": "The {side} side carries no ability, so no deck code can be made",
+    "deck_code_card_not_found": "The deck code points at a card that does not exist (number {index})",
+    "deck_code_card_not_encodable": "{card} cannot be put into a deck code",
+    "deck_code_deck_invalid": "The deck this code decodes to is not legal",
+    "deck_code_value_out_of_range": "A value overflowed while building the deck code ({value} does not fit in {bits} bits)",
+    "deck_duplicate_card": "{number} appears {count} times in this deck (page {pages}); each card may be used only once",
     "skill_not_on_character": "“{skill}” is not one of {character}’s abilities",
     "skill_unimplemented": "“{skill}” is not implemented yet ({why})",
     "skill_side_missing": "The {side} side needs one ability; it has none",
@@ -249,6 +293,7 @@
     "page_not_a_candidate": "Page {page} is not among this round’s candidates",
     "deck_not_found": "No such deck: {deck}",
     "deck_load_failed": "Could not load that deck",
+    "no_deck_to_pick_from": "No deck to draw from: {offered} offered, none of them legal",
     "deck_illegal": "That deck is not legal",
     "card_art_missing": "Card art is not installed",
     "custom_deck_missing": "That custom deck cannot be found",
@@ -288,12 +333,18 @@
     "R": "right"
   },
   "deck": {
-    "option": "{name} ({ch} · {pages} pages · HP{hp})",
-    "optionNoChar": "{name} ({pages} pages · HP{hp})",
+    "option": "{name} ({ch} · HP{hp})",
+    "optionNoChar": "{name} (HP{hp})",
     "presetName": "{ch}'s Memories",
+    "savedName": "{ch}'s Memories (saved)",
+    "randomPick": "Random: an existing deck",
+    "randomBuild": "Random: built on the spot",
+    "randomPickWhy": "Draws one of your existing decks each match, custom decks included",
+    "randomBuildWhy": "Builds a fresh legal deck each match; the character is random too",
+    "undecided": "Decided when the match starts",
     "skillLine": "{name}: {text}",
-    "custom": "{name} (custom · {ch} · {pages} pages)",
-    "customHp": "{name} (custom · {ch} · {pages} pages · HP{hp})",
+    "custom": "{name} (custom · {ch})",
+    "customHp": "{name} (custom · {ch} · HP{hp})",
     "customIllegal": "{name} (custom · {ch} · {pages} pages · illegal)"
   },
   "card": {
@@ -345,9 +396,28 @@
       ["SET", "set"]
     ]
   },
+  "dmg": {
+    "title": "{who}'s attack",
+    "total": "{n} damage",
+    "result": "Damage dealt",
+    "open": "How this was calculated",
+    "openOf": "See how the {n} damage was calculated",
+    "cardAtk": "Printed attack",
+    "golden": "Golden bonus",
+    "consecutive": "Consecutive bonus",
+    "pageMod": "Page bonus",
+    "effect": "Effect",
+    "crit": "Critical",
+    "shield": "Opponent's shield",
+    "cap": "Damage cap",
+    "clamp0": "Not below 0",
+    "evaded": "Evaded",
+    "houseRule": "(our own value)"
+  },
   "log": {
     "round": "── Round {round} ({who} first)",
     "reveal": "Both sides reveal",
+    "revealSide": "{who} \u2014 opened {a} \u00b7 {b}",
     "effect": "{source} — effect activates",
     "skill": "{who}: character ability “{label}” activates",
     "setRegistered": "{source} — registered as SET",
@@ -359,6 +429,8 @@
     "crit": "{who}: critical hit! Attack raised to {atk}",
     "attack": "{who}: attack {atk} → {damage} damage",
     "attackShield": "{who}: attack {atk} ({shield} blocked by shield) → {damage} damage",
+    "atkChange": "{src}\u3000{who}: attack {before} → {after}",
+    "atkChangeAnon": "{who}: attack {before} → {after}",
     "directDamage": "{who}: {value} direct damage",
     "directImmune": "{who}: immune to {value} direct damage",
     "heal": "{who}: healed {value}",

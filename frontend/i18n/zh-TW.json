@@ -5,18 +5,19 @@
     "html": "zh-Hant"
   },
   "app": {
-    "title": "Gash Golden Memories Revive 標誌"
+    "title": "Gash Golden Memories Recall 標誌"
   },
   "nav": {
     "home": "回開始畫面",
-    "language": "語言"
+    "language": "語言",
+    "menu": "選單"
   },
   "start": {
-    "title": "Gash Golden Memories Revive 標誌",
+    "title": "Gash Golden Memories Recall 標誌",
     "disclaimerFan": "非官方粉絲復刻專案，與原作者及 BANDAI 無關，亦未經授權；免費且不涉商業行為。",
     "disclaimerRights": "原作《金色のガッシュベル!!》及卡片相關權利屬於雷句誠、BANDAI 及各權利人。",
     "lead": "金色的回憶再次湧出，另一個魔書構築對戰遊戲",
-    "begin": "開始對戰",
+    "begin": "NPC 對戰",
     "online": "連線對戰",
     "onlineWith": "連線對戰（{n} 人在線）",
     "decks": "牌組管理",
@@ -73,6 +74,14 @@
     "skillUnimplementedNoReason": "這個能力目前掛不上去",
     "pageNth": "第 {n} 對頁",
     "drawnInRound": "第 {round} 回合抽到",
+    "copyCode": "複製這副的碼",
+    "pasteCode": "貼上碼",
+    "codePlaceholder": "把牌組碼貼在這裡",
+    "codeApply": "取代這副",
+    "codeCopied": "牌組碼已複製",
+    "codeManual": "這是牌組碼，請自行複製（已為你選起來）",
+    "codeApplied": "已換成牌組碼裡的那副",
+    "codeFailed": "牌組碼不能用：{why}",
     "clearCard": "清空這張",
     "leftSlot": "左頁（L）",
     "rightSlot": "右頁（R）",
@@ -102,6 +111,11 @@
     "noMatch": "沒有符合的卡——把「只看放得進去的」取消就能看到全部與被擋下的理由。"
   },
   "deckio": {
+    "codeLead": "有單副牌組碼？貼在這裡，存成一副新的自訂牌組。",
+    "codePlaceholder": "把牌組碼貼在這裡",
+    "codeAdd": "加進來",
+    "codeAdded": "已存成「{name}」",
+    "codeFailed": "牌組碼不能用：{why}",
     "title": "匯出／匯入牌組",
     "lead": "自訂牌組只存在這台瀏覽器裡。要帶去別的裝置，把下面這段文字複製走，在那邊貼回來按「匯入」。",
     "import": "匯入",
@@ -162,12 +176,20 @@
     "leaveTable": "離開牌桌",
     "waitingChoice": "等對手決定…",
     "opponentLeftTable": "對手離開了牌桌。",
+    "serverRestarted": "伺服器更新了，這一局沒有保留。稍後重新連線即可。",
     "roomClosed": "房間已經關了。",
     "leaveConfirm": "現在離開算棄權，這一局就輸了。",
     "newRound": "新的一局開始了。"
   },
   "result": {
     "again": "再來一局",
+    "copyCode": "複製牌組碼",
+    "codeWorking": "產生中…",
+    "codeCopied": "牌組碼已複製，貼給朋友就能用",
+    "codeManual": "這是牌組碼，請自行複製（已為你選起來）",
+    "codeFailed": "產生牌組碼失敗：{why}",
+    "saveDeck": "存成我的牌組",
+    "deckSaved": "已存起來",
     "draw": "平手",
     "win": "勝利！",
     "lose": "敗北…",
@@ -189,6 +211,12 @@
   "battle": {
     "roundHead": "第 {round} 回合",
     "roundOf": "／共 {max}",
+    "finalRound": "最終回合",
+    "holdToConfirm": "按住主畫面上的頁面確定（或按 Enter）",
+    "holdBadge": "長按\n確定",
+    "logOpen": "記錄",
+    "logTitle": "對戰記錄",
+    "holdRelease": "鬆開就取消",
     "skip": "跳過演出 »",
     "leaveConfirm": "離開這局對戰？",
     "sideYou": "你",
@@ -213,6 +241,7 @@
     "setNote": "第 {round} 回合登錄的 SET　·　條件成立的回合結束時發動",
     "pickPrompt": "選擇本回合的頁面（也可按 1〜3）",
     "matchOver": "本局結束",
+    "serverRestarted": "伺服器更新了，這一局沒有保留。重新開一局即可。",
     "oppThinking": "對手出牌中…"
   },
   "side": {
@@ -221,6 +250,21 @@
   },
   "reason": {
     "deck_wrong_page_count": "牌組須固定 {expected} 對頁，目前 {actual} 頁",
+    "deck_code_bad_length": "牌組碼應為 {expected} 個字元，這個有 {length} 個",
+    "deck_code_bad_characters": "牌組碼裡有不該出現的字元：{characters}",
+    "deck_code_bad_padding": "牌組碼的結尾不對，可能是最後一個字元抄錯了",
+    "deck_code_check_failed": "牌組碼的檢查碼對不上，多半是抄漏或抄錯了一個字元",
+    "deck_code_unknown_version": "這個牌組碼的版本（{version}）本程式不認得，目前支援到第 {supported} 版",
+    "deck_code_unknown_character": "牌組碼指到的角色不存在（{character}）",
+    "deck_code_unknown_skill": "牌組碼指到的{side}側能力不存在（第 {index} 個）",
+    "deck_code_skill_not_implemented": "牌組碼指到的能力「{skill}」尚未實作",
+    "deck_code_skill_not_on_character": "能力「{skill}」不屬於 {character} 的{side}側",
+    "deck_code_missing_skill": "{side}側沒有掛能力，編不出牌組碼",
+    "deck_code_card_not_found": "牌組碼指到的卡不存在（第 {index} 張）",
+    "deck_code_card_not_encodable": "{card} 編不進牌組碼",
+    "deck_code_deck_invalid": "這個牌組碼解出來的牌組不合法",
+    "deck_code_value_out_of_range": "牌組碼編碼時數值超出範圍（{value} 放不進 {bits} 位元）",
+    "deck_duplicate_card": "{number} 在這副牌組裡出現了 {count} 次（第 {pages} 對頁）；同一張卡只能用一次",
     "skill_not_on_character": "能力「{skill}」不屬於 {character}",
     "skill_unimplemented": "能力「{skill}」尚未實作（{why}），不可掛上牌組",
     "skill_side_missing": "{side}側必須掛 1 個能力，目前沒有",
@@ -249,6 +293,7 @@
     "page_not_a_candidate": "第 {page} 頁不在這回合的候選裡",
     "deck_not_found": "找不到牌組 {deck}",
     "deck_load_failed": "牌組載入失敗",
+    "no_deck_to_pick_from": "沒有可以抽的牌組：送來 {offered} 副，沒有一副是合法的",
     "deck_illegal": "牌組不合法",
     "card_art_missing": "卡圖未安裝",
     "custom_deck_missing": "找不到這副自訂牌組",
@@ -288,12 +333,18 @@
     "R": "右"
   },
   "deck": {
-    "option": "{name}（{ch}・{pages}頁 · HP{hp}）",
-    "optionNoChar": "{name}（{pages}頁 · HP{hp}）",
+    "option": "{name}（{ch}・HP{hp}）",
+    "optionNoChar": "{name}（HP{hp}）",
     "presetName": "{ch}的記憶",
+    "savedName": "{ch}的記憶（存下來的）",
+    "randomPick": "隨機挑一副",
+    "randomBuild": "隨機組一副",
+    "randomPickWhy": "每一局從現有的牌組裡抽一副，含你的自訂牌組",
+    "randomBuildWhy": "每一局當場組一副新的，角色也隨機",
+    "undecided": "開局後才知道",
     "skillLine": "{name}：{text}",
-    "custom": "{name}（自訂 · {ch}・{pages}頁）",
-    "customHp": "{name}（自訂 · {ch}・{pages}頁 · HP{hp}）",
+    "custom": "{name}（自訂 · {ch}）",
+    "customHp": "{name}（自訂 · {ch}・HP{hp}）",
     "customIllegal": "{name}（自訂 · {ch}・{pages}頁 · 不合法）"
   },
   "card": {
@@ -346,9 +397,28 @@
       ["SET", "set"]
     ]
   },
+  "dmg": {
+    "title": "{who} 的攻擊",
+    "total": "傷害 {n}",
+    "result": "實際傷害",
+    "open": "計算過程",
+    "openOf": "查看傷害 {n} 的計算過程",
+    "cardAtk": "卡面攻擊力",
+    "golden": "金色化",
+    "consecutive": "連號加成",
+    "pageMod": "對頁加成",
+    "effect": "效果",
+    "crit": "會心",
+    "shield": "對手的盾",
+    "cap": "傷害上限",
+    "clamp0": "不低於 0",
+    "evaded": "被迴避",
+    "houseRule": "（本專案自訂）"
+  },
   "log": {
     "round": "── 第 {round} 回合（{who}先攻）",
     "reveal": "雙方開牌",
+    "revealSide": "{who}　開出 {a}・{b}",
     "effect": "{source}\u3000效果發動",
     "skill": "{who}的角色能力「{label}」發動",
     "setRegistered": "{source}\u3000登錄 SET",
@@ -360,6 +430,8 @@
     "crit": "{who} 會心！攻擊力放大為 {atk}",
     "attack": "{who} 攻擊 {atk} → 傷害 {damage}",
     "attackShield": "{who} 攻擊 {atk}（盾擋 {shield}） → 傷害 {damage}",
+    "atkChange": "{src}\u3000{who} 的攻擊力 {before} → {after}",
+    "atkChangeAnon": "{who} 的攻擊力 {before} → {after}",
     "directDamage": "{who} 受到直接傷害 {value}",
     "directImmune": "{who} 免疫直接傷害 {value}",
     "heal": "{who} 回復 {value}",

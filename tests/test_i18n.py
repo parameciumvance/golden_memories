@@ -232,7 +232,8 @@ def _emitted_codes() -> set[str]:
     """
     import re
     pat = re.compile(
-        r'\b(?:issue|DeckError|IllegalCommand|TableError|localIssue|issueError|badIssue)'
+        r'\b(?:issue|DeckError|DeckCodeError|IllegalCommand|TableError|localIssue'
+        r'|issueError|badIssue)'
         r'\(\s*"([a-z0-9_]+)"')
     codes: set[str] = set()
     for f in [*(ROOT / "src/golden").rglob("*.py"),

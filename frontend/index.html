@@ -4,15 +4,25 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <!-- 名稱是專有名詞，三語相同，所以不經文本目錄；app.title 退成字標的文字替代 -->
-  <title>Gash Golden Memories Revive</title>
+  <title>Gash Golden Memories Recall</title>
   <link rel="icon" href="/badge.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
+  <!-- 合計攻擊力那兩道閃電的漸層。色取自 `教學3.jpg`：閃電本體的 RGB 中位數是
+       #FCE20C（1799 個取樣點），是高飽和的亮黃，不是介面他處那種偏橘的金。
+       只能有一份：每個星芒各自帶一份 <defs> 會在同一頁
+       出現好幾個同名 id（場上兩組＋候選三組）。這裡定義一次，全部 fill: url() 指過來。 -->
+  <svg class="svgdefs" aria-hidden="true" focusable="false"><defs>
+    <linearGradient id="burstgrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff8a6" /><stop offset="0.5" stop-color="#fce20c" />
+      <stop offset="1" stop-color="#e09a06" />
+    </linearGradient>
+  </defs></svg>
   <header id="topbar">
     <button type="button" class="brand" id="brand" data-t-title="nav.home"
             data-t-aria="app.title">
-      <span class="wordmark small"><img class="wm-badge" src="/badge.svg" alt="" /><span class="wm-text"><span class="wm-gash">GASH</span><span class="wm-sub">GOLDEN MEMORIES</span><span class="wm-sub">REVIVE</span></span></span>
+      <span class="wordmark small"><img class="wm-badge" src="/badge.svg" alt="" /><span class="wm-text"><span class="wm-gash">GASH</span><span class="wm-sub">GOLDEN MEMORIES</span><span class="wm-sub">RECALL</span></span></span>
     </button>
     <!-- 對戰進行中點標題會丟掉整局，所以先問一次；不用 confirm()，全專案沒有原生彈窗 -->
     <span class="brand-confirm hidden" id="brand-confirm">
@@ -20,7 +30,13 @@
       <button type="button" class="danger" id="brand-yes" data-t="common.leave"></button>
       <button type="button" class="ghost" id="brand-no" data-t="common.cancel"></button>
     </span>
-    <span class="topright">
+    <!-- 直式手機上頂列只剩字標與這顆鈕，規則／語言／版本收進它開出來的選單。
+         字標留在原處不收：〈回到開始畫面的固定入口〉指名它在固定位置。
+         語言也沒有被藏起來——〈語言切換入口〉要的是「任何畫面都到得了、不必離開當前
+         畫面」，選單展開在原地，對局不中斷。 -->
+    <button type="button" class="menubtn" id="menu-btn" data-t-aria="nav.menu"
+            aria-expanded="false" aria-controls="topright">☰</button>
+    <span class="topright" id="topright">
       <!-- 規則入口。跟語言切換同一組而不是貼在字標旁：頂列是 space-between，
            貼在字標旁會被擠到正中央（.brand-confirm 的註解已經記過這個坑）。
            尺寸沿用 .langpick .lang——頂列是固定高度區域，長高會讓寬螢幕重新開始滾動。 -->
@@ -34,7 +50,7 @@
 
   <!-- 開始畫面 -->
   <section id="start" class="screen">
-    <h1 class="wordmark large" role="img" data-t-aria="start.title"><img class="wm-badge" src="/badge.svg" alt="" /><span class="wm-text"><span class="wm-gash">GASH</span><span class="wm-sub">GOLDEN MEMORIES</span><span class="wm-sub">REVIVE</span></span></h1>
+    <h1 class="wordmark large" role="img" data-t-aria="start.title"><img class="wm-badge" src="/badge.svg" alt="" /><span class="wm-text"><span class="wm-gash">GASH</span><span class="wm-sub">GOLDEN MEMORIES</span><span class="wm-sub">RECALL</span></span></h1>
     <p class="sub" data-t="start.lead"></p>
     <div class="deckpick">
       <!-- 頭像在下拉旁邊：選牌組其實是在選角色（角色決定 HP 與兩個能力），
@@ -60,15 +76,21 @@
            人數掛在按鈕上，讓人在點進去之前就知道現在有沒有人——所以這顆不用 data-t
            （那條路只寫得出一句不會變的話），字由 app.js 的 renderOnlineBtn 維護。 -->
       <button id="online-btn" class="primary"></button>
+    </div>
+    <!-- 第二列：打之前的準備與學習。七顆平鋪一列時日文排不下（937px > 884px），
+         而且主次不分——分兩列同時解決這兩件事，而且三語都是同一個形狀。
+         折行與否不再隨語言字長碰運氣，所以開始畫面的高度是定的
+         （battle-ui〈畫面佈局穩定〉）。 -->
+    <div class="startbtns startbtns-more">
       <!-- 這顆的字隨選中的牌組換（自訂／預設），所以初值就寫成預設牌組那一句，
            免得載入時先閃一下第三種說法；之後由 syncEditBtn 維護 -->
       <button id="edit-btn" class="ghost" data-t="start.editAsBase"></button>
       <button id="new-deck-btn" class="ghost" data-t="start.newDeck"></button>
       <button id="decks-btn" class="ghost" data-t="start.decks"></button>
-      <!-- 規則本來在這一列也有一顆，連線對戰進來之後拿掉了：七顆在日文與英文下排不進
-           一列，而這一列折行就是開始畫面長高（battle-ui〈畫面佈局穩定〉）。拿掉的是
-           重複的那一個——頂列的規則入口四個畫面都在，一個入口就到得了。 -->
+      <!-- 教學與規則並排：兩者都是「我還不會，先學一下」的入口，而牌組那幾顆
+           都是「我已經會了，來調整」。 -->
       <button id="tutorial-btn" class="ghost" data-t="start.tutorial"></button>
+      <button id="rules-btn" class="ghost" data-t="start.rules"></button>
     </div>
     <p class="hint" id="start-hint"></p>
     <!-- 出處與免責。原本只有標題裡那兩個字（「復刻」）在說這件事，標題換成字標之後
@@ -168,10 +190,23 @@
       <span class="bd-hp" id="bd-hp"></span>
       <span class="bd-actions">
         <button id="bd-save" class="primary" data-t="builder.save"></button>
+        <!-- 牌組碼：複製這副交給別人，或貼上別人的碼取代這副
+             （deck-code〈介面上拿得到也貼得進去〉）。複製在這副編不出碼時停用——
+             不留按了沒反應的死入口。 -->
+        <button id="bd-code" class="ghost" data-t="builder.copyCode"></button>
+        <button id="bd-paste" class="ghost" data-t="builder.pasteCode"></button>
         <!-- 複製／匯出入／刪除都是跨牌組的動作，已搬到牌組管理畫面；編輯器只編一副 -->
         <button id="bd-back" class="ghost" data-t="builder.back"></button>
       </span>
     </div>
+    <!-- 貼碼列：按下「貼上碼」才出現，免得佔掉編輯器本來就緊的那一列 -->
+    <div class="bd-codebar hidden" id="bd-codebar">
+      <textarea id="bd-code-in" class="codebox" rows="2" spellcheck="false"
+                autocomplete="off" data-t-ph="builder.codePlaceholder"></textarea>
+      <button id="bd-code-apply" class="primary" data-t="builder.codeApply"></button>
+      <button id="bd-code-cancel" class="ghost" data-t="common.cancel"></button>
+    </div>
+    <p class="bd-msg" id="bd-code-msg"></p>
     <!-- 能力挑選：每個選項直接把效果文寫出來。用 <select> 時效果只在 option 的 title 裡，
          等於盲選——而每側至多三個能力，攤開來放得下。 -->
     <div class="bd-skills" id="bd-skills"></div>
@@ -197,6 +232,15 @@
   <div id="deckio" class="overlay hidden">
     <div class="result-box io-box">
       <h2 data-t="deckio.title"></h2>
+      <!-- 單副短碼。與下面的整批 JSON 並存：一個解「把這一副交給別人」，一個解
+           「換裝置別丟失」（deck-management〈整批與單副在同一個地方〉）。 -->
+      <p class="sub" data-t="deckio.codeLead"></p>
+      <div class="io-coderow">
+        <textarea id="io-code" class="codebox" rows="2" spellcheck="false"
+                  autocomplete="off" data-t-ph="deckio.codePlaceholder"></textarea>
+        <button id="io-code-add" class="primary" data-t="deckio.codeAdd"></button>
+      </div>
+      <p class="hint" id="io-code-msg"></p>
       <p class="sub" data-t="deckio.lead"></p>
       <textarea id="io-text" rows="8" spellcheck="false"></textarea>
       <p class="hint" id="io-msg"></p>
@@ -212,9 +256,15 @@
     </div>
 
     <div class="field">
+      <!-- 回合數、跳過，以及開對戰記錄的入口。記錄的入口放這裡而不是某一方的資訊列：
+           資訊列呈現的是「該方」的對局狀態，而記錄屬於雙方，放進其中一方會讓兩列的
+           構成不對稱，也會跟該列既有的狀態元件混淆（battle-ui〈日誌入口不佔任一方的
+           資訊列〉）。這一列在直式手機上是絕對定位的浮層，多一個元件不佔版面高度。 -->
       <div class="fieldaux">
         <div class="roundinfo" id="roundinfo"></div>
         <button id="skip-btn" class="skip invisible" data-t="battle.skip"></button>
+        <button type="button" class="logbtn" id="log-btn"
+                data-t-title="battle.logTitle" data-t-aria="battle.logOpen">≡</button>
       </div>
       <!-- 合計攻擊力疊在各自見開き兩卡交界的頂端（原作的位置，見教學2／教學3）。
            絕對定位：它的大小不影響 .pages 的高度，固定版面因此不被動到。 -->
@@ -224,6 +274,8 @@
         <div class="atk-total opp" id="atk-opp"></div>
         <div class="atk-total you" id="atk-you"></div>
         <div class="toast" id="toast"></div>
+        <!-- 回合開場字幕。空的：文字由 app.js 依當前語言填，HTML 裡不留任何語言的散文。 -->
+        <div class="roundbanner" id="round-banner"></div>
       </div>
     </div>
 
@@ -233,7 +285,20 @@
 
     <div class="sidebar">
       <div class="hand" id="hand"></div>
-      <div class="log" id="log"></div>
+      <!-- 對戰記錄。寬螢幕上 #logwrap 只是個透明的外殼，記錄照舊常駐在側欄裡；
+           直式手機上它變成遮罩式面板（battle-ui〈結算回饋〉：日誌不必常駐，
+           但入口要固定可達且辨識得出來），入口是場上那一列（.fieldaux）的 ≡——
+           不在任一方的資訊列裡，理由見該列的註解。
+           外殼不用 .hidden 控制開合：那個 class 在寬螢幕上會把常駐的記錄一起藏掉。 -->
+      <div id="logwrap">
+        <div class="logbox">
+          <div class="loghead">
+            <h2 id="log-title" data-t="battle.logTitle"></h2>
+            <button type="button" class="rules-close" id="log-close">✕</button>
+          </div>
+          <div class="log" id="log"></div>
+        </div>
+      </div>
     </div>
 
     <!-- 連線狀態。固定定位的浮層，不佔版面的格子——對戰畫面各區域是固定高度的
@@ -275,6 +340,21 @@
     </div>
   </div>
 
+  <!-- 傷害的計算過程。從對戰紀錄的傷害值點進來。
+       與卡片詳情是同一種面板（遮罩、關閉鈕、Esc、點遮罩關閉），但不是同一個版面：
+       一個是逐項的推導，一個是一張卡，為了共用而把其中一個塞進另一個只會兩邊都難讀
+       （battle-ui〈傷害值可展開查看計算過程〉）。 -->
+  <div id="dmg-detail" class="overlay hidden">
+    <div class="detail-box dmg-box">
+      <div class="dmg-head">
+        <div class="dmg-title" id="dmg-title"></div>
+        <div class="dmg-total" id="dmg-total"></div>
+      </div>
+      <div class="dmg-rows" id="dmg-rows"></div>
+      <button class="detail-close" id="dmg-close">✕</button>
+    </div>
+  </div>
+
   <!-- 規則說明。第四個 .overlay（picker、deckio、card-detail 之後）；蓋在當前畫面上，
        對戰進行中也能開——開關都不碰對局，關掉就回到原樣。
        內容來自 i18n/rules.<lang>.json，首次開啟才抓（見 design 的「規則文延後載入」）。 -->
@@ -297,6 +377,17 @@
       <h2 id="result-title"></h2>
       <p id="result-sub"></p>
       <button id="again-btn" class="primary" data-t="result.again"></button>
+      <!-- 打完把這一局自己用的牌組存成自訂牌組。隨機組一副時，這是唯一拿得回它的
+           機會（random-deck〈打完之後留得下來〉）；其他來源也給，理由見 app.js。 -->
+      <button type="button" id="save-deck-btn" class="ghost hidden"
+              data-t="result.saveDeck"></button>
+      <!-- 把這一局的牌組交給別人（deck-code〈介面上拿得到也貼得進去〉）。不要求先存
+           起來——規格已經在手上。碼的輸入框按下去才出現，免得動到量過的結算版面。 -->
+      <button type="button" id="deck-code-btn" class="ghost hidden"
+              data-t="result.copyCode"></button>
+      <textarea id="deck-code-out" class="codebox hidden" rows="2" readonly
+                spellcheck="false" autocomplete="off"></textarea>
+      <p class="hint" id="deck-code-msg"></p>
       <!-- 教學結束時改用這兩顆（文字來自 i18n/tutorial/，故不用 data-t） -->
       <button type="button" id="tut-again" class="primary hidden"></button>
       <button type="button" id="tut-home" class="ghost hidden"></button>

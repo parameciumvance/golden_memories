@@ -390,7 +390,11 @@ def test_skipping_the_playback_does_not_skip_the_coaching():
         async with shot.open_app(lang="zh-TW", seed=7) as c:
             await _start_tutorial(c)
             await _advance(c, 4)                      # 講完 briefing，按下指定的那一組
+            # 兩步選牌：點候選＝預覽，Enter＝確定。確定之後才有演出可跳。
             await c.js('document.querySelector("#hand .cand.tut-pick").click(); 0')
+            await asyncio.sleep(0.25)
+            await c.js('document.getElementById("you-page").dispatchEvent('
+                       'new KeyboardEvent("keydown", {key: "Enter", bubbles: true})); 0')
             await asyncio.sleep(0.25)
             await c.js('document.getElementById("skip-btn").click(); 0')   # 立刻跳過演出
             end = asyncio.get_event_loop().time() + 20
@@ -491,6 +495,11 @@ DRIVE = """(async () => {
       $$("coach-next").click();
     } else if (state.playing) {
       await wait(140); continue;
+    } else if (state.preview) {
+      // 選牌是兩步（polish-battle-staging）：點一下只是預覽，還要確定才送得出去。
+      // 驅動腳本走鍵盤那條路——按住要等 --hold-ms，鍵盤的 Enter 一次就到。
+      $$("you-page").dispatchEvent(new KeyboardEvent("keydown",
+        {key: "Enter", bubbles: true}));
     } else {
       const c = document.querySelector("#hand .cand.tut-pick")
             || document.querySelector("#hand .cand:not(.tut-locked)");
@@ -536,18 +545,26 @@ def test_the_tutorial_plays_to_the_end_and_offers_a_replay():
 @pytest.mark.slow
 @browser
 def test_the_tutorial_button_does_not_break_the_start_screen():
-    """開始畫面多一顆按鈕 SHALL NOT 破壞版面（`battle-ui`〈畫面佈局穩定〉）。
+    """開始畫面的按鈕 SHALL 分成主次兩列且形狀不隨語言變（`battle-ui`〈畫面佈局穩定〉）。
 
-    那一列的按鈕字長隨語言變，多一顆就可能折行——而開始畫面是每種語言都會
-    看到的第一個畫面。窄視窗一併量：折行可以，溢出不行。
+    按鈕的字長隨語言變，全部平鋪一列時日文就排不下了——折行與否碰運氣，
+    開始畫面的高度也跟著碰運氣。改成刻意的兩列：第一列是「現在就開打」
+    （單人、連線），第二列是打之前的準備與學習（牌組三顆、教學、規則）。
+    三語都該是同一個形狀。窄視窗一併量：那裡折行可以，溢出不行。
+
+    教學與規則相鄰也一併釘住：它們是同一組「我還不會，先學一下」的入口，
+    曾經為了讓七顆擠進一列而把規則那顆拿掉過。
     """
-    look = ("(() => JSON.stringify({"
-            " rows: new Set([...document.querySelectorAll('#start .startbtns button')]"
-            ".map(e => Math.round(e.getBoundingClientRect().top))).size,"
-            " count: document.querySelectorAll('#start .startbtns button').length,"
-            " overflow: Math.round(document.querySelector('#start .startbtns').scrollWidth"
-            " - document.querySelector('#start .startbtns').clientWidth),"
-            " label: document.getElementById('tutorial-btn').textContent }))()")
+    look = ("(() => { const rows = [...document.querySelectorAll('#start .startbtns')];"
+            " const ids = r => [...r.querySelectorAll('button')].map(b => b.id);"
+            " return JSON.stringify({"
+            " rows: rows.map(r => ({"
+            "   ids: ids(r),"
+            "   lines: new Set([...r.querySelectorAll('button')]"
+            "     .map(b => Math.round(b.getBoundingClientRect().top))).size,"
+            "   overflow: Math.round(r.scrollWidth - r.clientWidth) })),"
+            " label: document.getElementById('tutorial-btn').textContent,"
+            " rulesLabel: document.getElementById('rules-btn').textContent }); })()")
 
     async def run():
         out = {}
@@ -559,8 +576,19 @@ def test_the_tutorial_button_does_not_break_the_start_screen():
         return out
     got = _run(run)
     for (lang, size), m in got.items():
-        assert m["count"] == 6, f"{lang}/{size} 的按鈕數變成 {m['count']}"
-        assert m["label"].strip(), f"{lang}/{size} 的教學按鈕沒有字"
-        assert m["overflow"] <= 0, f"{lang}/{size} 的按鈕列溢出了 {m['overflow']}px"
-        if size == "wide":
-            assert m["rows"] == 1, f"{lang} 在寬視窗下把按鈕列折成了 {m['rows']} 列"
+        where = f"{lang}/{size}"
+        assert len(m["rows"]) == 2, f"{where} 的開始畫面有 {len(m['rows'])} 列按鈕，不是兩列"
+        first, second = m["rows"]
+        assert first["ids"] == ["start-btn", "online-btn"], \
+            f"{where} 的第一列不是「開打」那兩顆：{first['ids']}"
+        assert second["ids"] == ["edit-btn", "new-deck-btn", "decks-btn",
+                                 "tutorial-btn", "rules-btn"], \
+            f"{where} 的第二列不對：{second['ids']}"
+        assert second["ids"][-2:] == ["tutorial-btn", "rules-btn"], \
+            f"{where} 的教學與規則不再相鄰：{second['ids']}"
+        assert m["label"].strip(), f"{where} 的教學按鈕沒有字"
+        assert m["rulesLabel"].strip(), f"{where} 的規則按鈕沒有字"
+        for i, r in enumerate(m["rows"], 1):
+            assert r["overflow"] <= 0, f"{where} 第 {i} 列溢出了 {r['overflow']}px"
+            if size == "wide":
+                assert r["lines"] == 1, f"{lang} 在寬視窗下把第 {i} 列折成了 {r['lines']} 行"

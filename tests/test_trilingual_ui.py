@@ -102,6 +102,7 @@ async def _play(c, rounds: int) -> list[dict]:
         obs["picked"] = slot
         seen.append(obs)
         await c.js(f"document.querySelector('#hand .cand[data-slot=\"{slot}\"]').click(); 0")
+        await shot.confirm_pick(c)       # 點候選只是預覽，要再確定一次才打得出去
         await _until(c, "state.playing ? (state.skip = true) : false", "演出開始")
         await _until(c, "!state.playing", "演出結束")
         await _until(c,
@@ -137,10 +138,18 @@ def _measure(before_load: str = "") -> dict[str, dict[str, int]]:
 # 安裝——三份目錄是 loadMeta() 一次全載的，等 app.js 跑完再包 fetch 就太遲了
 # （第一版就是這樣，補丁從來沒生效，而測試「通過」了）。
 #
-# 玩家名刻意是「You 」重複而不是「You」重複：中間要有空格才斷得了行，資訊列才會被撐高。
-# 2026-12-25 數值圖示上線前，這裡是不帶空格的——那時撐高資訊列的其實是旁邊那顆「Shield 0」
-# 藥丸被擠到換行，玩家名自己從頭到尾只是橫向溢出。盾改成圖示加數字之後就擠不出第二行了，
-# 這條變異於是什麼都量不到。改成會斷行的字串，量的才是這條測試自以為在量的東西。
+# 這段變異被改過兩次，兩次都是因為「它原本撐的那一塊被補強了」：
+#
+# * 2026-12-25 數值圖示上線前，玩家名是不帶空格的「You」重複——那時撐高資訊列的其實
+#   是旁邊那顆「Shield 0」藥丸被擠到換行，玩家名自己從頭到尾只是橫向溢出。盾改成
+#   圖示加數字之後就擠不出第二行了，於是改成帶空格、斷得了行的字串。
+# * 2027-01-01 玩家名補上 `white-space: nowrap` 與刪節號（記錄鈕搬走之後名字留下來，
+#   日文在 360px 會在名字內部折行，整列被撐高 17px）。補完之後資訊列再也推不高——
+#   那是好事，但這條變異就又什麼都量不到了。
+#
+# 所以現在同時撐頂列的規則入口：`#topbar` 沒有固定高度，按鈕文字夠長就會折行把它撐開，
+# 而頂列正是 REGIONS 裡的一員。哪天它也被補強，這條會再紅一次——紅的時候要做的事
+# 和前兩次一樣：換一個真的還推得動的地方，而不是把這條刪掉。
 OVERLONG = """
 (() => {
   const real = window.fetch;
@@ -150,6 +159,7 @@ OVERLONG = """
     if (!url.includes("en.json")) return r;
     const d = await r.clone().json();
     d.battle.sideYou = "You ".repeat(45);
+    d.start.rules = "Rules ".repeat(30);
     d.log.attack = "x".repeat(300) + " {who} {atk} {damage}";
     return new Response(JSON.stringify(d), { headers: r.headers });
   };

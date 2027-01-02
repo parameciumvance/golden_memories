@@ -97,8 +97,55 @@ async def _pair(a, b):
 
 
 async def _pick_first(c):
+    """選第一組並送出。
+
+    選牌是兩步（polish-battle-staging〈玩家操作選牌〉）：點候選＝預覽，在主畫面上
+    按住或按 Enter＝確定。這裡走鍵盤那條——按住要等 `--hold-ms`，Enter 一次就到，
+    而連線對戰要驗的是送出之後的事，不是手勢本身。
+    """
     await c.js('(() => { const el = document.querySelector("#hand .cand");'
                ' el.click(); return 1; })()')
+    await asyncio.sleep(0.2)
+    await c.js('(() => { document.getElementById("you-page").dispatchEvent('
+               'new KeyboardEvent("keydown", {key: "Enter", bubbles: true})); return 1; })()')
+
+
+def test_the_opponents_pick_does_not_wipe_my_preview():
+    """對手出牌推過來的快照 SHALL NOT 清掉我正在預覽的那一組。
+
+    選牌兩步之後，預覽是玩家「已經做了一半」的操作。對手一出牌，伺服器就推一份
+    新快照過來，介面照例重建候選列——順手把預覽清掉的話，玩家會發現自己正看著、
+    甚至正按著的那一組突然不見了，而他什麼也沒做。實作時就是這樣撞出來的。
+    """
+    async def run():
+        async with shot.open_app(1100, 820, lang="zh-TW") as a:
+            async with shot.another_tab(1100, 820, lang="zh-TW") as b:
+                await _pair(a, b)
+                # B 先預覽（不送出）
+                await b.js('(() => { document.querySelector("#hand .cand").click();'
+                           ' return 1; })()')
+                await asyncio.sleep(0.3)
+                before = json.loads(await b.js(
+                    'JSON.stringify({preview: !!state.preview,'
+                    ' idx: state.preview && state.preview.index})'))
+                # A 出牌：B 會收到一份新快照
+                await _pick_first(a)
+                await _until(b, "state.snapshot && state.snapshot.awaiting_opponent === false"
+                                " || true", "B 收到推送")
+                await asyncio.sleep(1.0)
+                after = json.loads(await b.js(
+                    'JSON.stringify({preview: !!state.preview,'
+                    ' idx: state.preview && state.preview.index,'
+                    ' slot: document.getElementById("you-page").className,'
+                    ' shown: document.getElementById("you-page").children.length > 0})'))
+                return before, after
+    before, after = _run(run)
+    assert before["preview"], "前提不成立：B 沒有進入預覽"
+    assert after["preview"], "對手一出牌，我的預覽就被清掉了"
+    assert after["idx"] == before["idx"], \
+        f"預覽被換成了別組：{before['idx']} → {after['idx']}"
+    assert after["shown"] and "previewing" in after["slot"], \
+        f"主畫面上的預覽不見了：{after['slot']}"
 
 
 def test_two_tabs_can_start_a_match_by_room_code():
@@ -479,6 +526,8 @@ def test_an_unplayable_deck_stops_before_any_request_goes_out():
               };
               return 1; })()''')
             await _click(a, "on-create")
+            await _until(a, 'document.querySelectorAll("#table-list .tablerow button").length > 0',
+                         "可加入的牌桌")
             await a.js('document.querySelector("#table-list .tablerow button").click(); 0')
             await asyncio.sleep(1.0)
             return {
@@ -504,6 +553,10 @@ def test_the_waiting_screen_can_be_copied_from_and_backed_out_of():
             await _click(a, "online-btn")
             await _until(a, f'({SHOWN})("online")', "連線大廳")
             # 先走牌桌那條路：取消之後那張桌子 SHALL 立刻回到空桌
+            # 牌桌列是進大廳之後才向伺服器問來的，畫面切過去的那一刻還是空的——
+            # 等它長出來再點，否則 querySelector 回 null，整條測試死在 .click() 上。
+            await _until(a, 'document.querySelectorAll("#table-list .tablerow button").length > 0',
+                         "可加入的牌桌")
             await a.js('document.querySelector("#table-list .tablerow button").click(); 0')
             await _until(a, f'({SHOWN})("waiting")', "等待畫面")
             seated = await a.js('Online.tables().then(r => r.tables[0].status)')
@@ -672,15 +725,35 @@ def test_the_lobby_keeps_the_same_shape_in_all_three_languages():
 
     兩個分頁等高是刻意的（`.on-pane` 的 min-height）：切換分頁不該讓底下的按鈕跳動。
     暱稱欄位同樣受限——它是使用者輸入，而輸入框的寬度不該隨內容走（design 決策 8）。
+
+    **折行要直接數行，不要從高度推**（ci-first-run-findings）。這條原本斷言「三語的牌桌區
+    高度差 ≤ 8px」，註解寫著要擋的是「某個語言多折了一行」——兩頭都不對：
+
+    * 抓不到。`.tablerow` 是固定高度的 grid，文字在格子裡折行不會把容器撐高，所以日文的
+      「1 番テーブル」折成兩行折了兩年，這條一直是綠的。
+    * 會誤報。中日文字型與拉丁字型的行高本來就不同，CI 裝 Noto CJK、開發機借微軟正黑體，
+      光是行高就差 25～30px，吃掉整個預算——那是換字型就會變的數字，不該拿來當判準。
+
+    所以改成數行盒（見 probe）。行數因折行而變、不因行高而變，沒有「差一點」的餘地。
+    順便釘住桌號那一欄的寬度：五列要等寬，否則列表看起來是歪的。
     """
-    probe = ("(() => JSON.stringify({"
-             " tables: Math.round(document.getElementById('on-tables')"
-             ".getBoundingClientRect().height),"
+    # 行數怎麼數：把元素的內容選成一個 Range，取它的 client rects，再以不同的 top 去重
+    # ——一個 top 就是一個行盒。折行會讓它變，行高不會。
+    probe = ("(() => { const lines = (e) => { const r = document.createRange();"
+             " r.selectNodeContents(e);"
+             " return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size; };"
+             " const texts = [...document.querySelectorAll('#on-tables *')].filter("
+             "e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()));"
+             " return JSON.stringify({"
              " rows: document.querySelectorAll('#table-list .tablerow').length,"
              " rowOverflow: Math.max(0, ...[...document.querySelectorAll('#table-list .tablerow')]"
              ".map(e => e.scrollWidth - e.clientWidth)),"
              " screenOverflow: Math.round(document.getElementById('online').scrollWidth"
-             " - document.getElementById('online').clientWidth) }))()")
+             " - document.getElementById('online').clientWidth),"
+             " wrapped: texts.filter(e => lines(e) > 1).map("
+             "e => [e.className || e.tagName, lines(e), e.textContent.trim().slice(0, 24)]),"
+             " numW: [...document.querySelectorAll('#table-list .tablerow .tnum')]"
+             ".map(e => Math.round(e.getBoundingClientRect().width)) }); })()")
 
     async def run():
         out = {}
@@ -706,8 +779,9 @@ def test_the_lobby_keeps_the_same_shape_in_all_three_languages():
         assert m["screenOverflow"] <= 0, f"{lang} 的連線大廳溢出了 {m['screenOverflow']}px"
         assert m["back"] == m["backAfterTab"], (
             f"{lang} 切換分頁時底下的按鈕跳了 {m['backAfterTab'] - m['back']}px")
-    # 高度容許幾個像素的差：拉丁字與中日文的行高本來就不同，而牌桌不是對戰畫面那種
-    # 固定高度區域。這裡要擋的是「某個語言多折了一行」——那是幾十個像素，不是 5 個。
-    heights = {lang: m["tables"] for lang, m in got.items()}
-    spread = max(heights.values()) - min(heights.values())
-    assert spread <= 8, f"三語的牌桌區高度差太多（多半是折行了）：{heights}"
+        assert not m["wrapped"], (
+            f"{lang} 的連線大廳有東西折行了：{m['wrapped']}"
+            "（桌號折成兩行時，那一列看起來像兩筆資料；"
+            "欄寬要隨最長的桌號走，見 .tablerow 的 grid-template-columns）")
+        assert len(set(m["numW"])) == 1, (
+            f"{lang} 的五個桌號不等寬：{m['numW']}——列表會看起來是歪的")

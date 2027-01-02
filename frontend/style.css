@@ -12,6 +12,18 @@
   --c: #9a9a9a;
   --panel: #1d150d;
   --cw: 116px;  /* 卡寬預設值；.field（對戰場）／.handrow（候選列）各自覆寫 */
+  /* 卡框粗細。box-sizing 是 border-box，所以卡框一粗，卡內可用的寬高就跟著少——
+     凡是「從卡寬推導卡內尺寸」的算式（卡圖裁切點、合計攻擊力星芒的縱向位置）
+     都得扣掉它。那些算式一律引用這個變數，不要再寫死數字：先前五處寫死 2px 的
+     地方散在三個區塊、其中一處還在 media query 裡，改粗細時很難找齊。 */
+  --cbw: 3px;
+  /* 選牌第二步要按住多久。只定義在這裡，JS 讀這個值（見 app.js 的 holdMs）——
+     進度條是 CSS transition 跑的，兩邊各寫一份時間，條跑完的那一刻與真正送出的
+     那一刻就會對不上。 */
+  --hold-ms: 600ms;
+  /* 卡框的金：實卡是有反光的金箔，單一色讀起來是黃框而非金框，所以給它明暗。
+     明暗的走向與 .primary 按鈕同一套語彙（亮在上、暗在下），不是另發明一套。 */
+  --cframe: linear-gradient(160deg,#f6dc8a 0%,#e8b84b 16%,#8f6a1e 40%,#f1cf6e 56%,#9c7424 76%,#e8b84b 100%);
   /* 五個數值圖示的顏色，取自卡面量測（量法與驗算見 docs/icons-ja.md）。
      一組值、一處定義：效果文裡的圖示與資訊列上的是同一個 SVG、同一個顏色，
      否則同一個數值在同一個畫面上會有兩種長相。 */
@@ -21,6 +33,8 @@
   --i-atk: #E8BA3E;
   --i-shield: #1BC34C;
   --i-set: #E2B158;
+  --i-set-light: #F8C34A;
+  --i-set-shade: #82500B;
   /* 數值的增減在卡面上是上色的：+N 綠、-N 紅（量到 #4DE03B／#D2151A，
      87 張與 27 張取中位數）。其餘數字是白的，見 docs/icons-ja.md。 */
   --n-up: #4DE03B;
@@ -36,6 +50,21 @@ body {
   color: var(--ink);
   font-family: "Noto Sans TC", "Segoe UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* 文字選取預設關閉（battle-ui〈文字選取只開在逐字閱讀的地方〉）。
+ *
+ * 長按在這個介面裡是手勢：候選卡長按開卡片詳情、見開き中縫按住 600ms 等於確定。
+ * 行動瀏覽器長按可選取的文字時會跳出選取把手與放大鏡，手勢就被吃掉。先前是出事一處
+ * 補一處（app.js 的 #you-page 那段 preventDefault），那種做法要在每個新元件上重做一次，
+ * 漏掉不會有任何徵兆。
+ *
+ * -webkit-touch-callout 只是補強（iOS 的長按選單），主力是 user-select。
+ *
+ * 白名單的判準是「這裡的文字是拿來讀的，還是拿來按的」：散文與原文屬前者。 */
+body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#card-detail, #dmg-detail, .rules-body, .log, input, textarea, [contenteditable] {
+  user-select: text; -webkit-user-select: text; -webkit-touch-callout: default;
 }
 #topbar {
   display: flex; justify-content: space-between; align-items: center;
@@ -56,7 +85,7 @@ body {
 /* 三行沿同一條中線置中；字距會在字尾多出一段空白，以等量左內距平衡，墨色才對齊中線 */
 .wm-text { display: flex; flex-direction: column; align-items: center; gap: var(--wm-lg); }
 .wm-gash { font-weight: 700; font-size: var(--wm-g); letter-spacing: .03em; color: var(--gold); }
-/* 副標兩行與 REVIVE 同色：金＋米白會讓最長的那一行搶走 GASH 的注意力 */
+/* 副標兩行與 RECALL 同色：金＋米白會讓最長的那一行搶走 GASH 的注意力 */
 .wm-sub { font-weight: 500; font-size: var(--wm-s); letter-spacing: .2em;
   padding-left: .2em; color: var(--gold2); }
 .wordmark.large { --wm-badge: 104px; --wm-gap: 22px; --wm-g: 76px; --wm-s: 23px; --wm-lg: 6px; }
@@ -70,6 +99,12 @@ body {
 /* 語言切換與版本號同一組，靠右。#topbar 是 space-between，
    包成一個才不會讓第三個子元素把版本號推到中間去。 */
 .topright { display: flex; align-items: center; gap: 12px; }
+/* 收合選單的鈕，只在直式手機出現（見窄螢幕那一區）。寬螢幕上頂列一行就放得下，
+   多一層選單只是把到得了的東西藏起來。 */
+.menubtn { display: none; font: inherit; font-size: 16px; line-height: 1;
+  padding: 3px 9px; background: none; color: var(--gold2);
+  border: 1px solid #3a2f1c; border-radius: 6px; cursor: pointer; }
+.menubtn:hover, .menubtn:focus { color: var(--gold); border-color: var(--gold); outline: none; }
 .langpick { display: inline-flex; gap: 4px; }
 /* 頂列上的按鈕。尺寸與 .langpick .lang 一致（量過的 18px），因為頂列是固定高度區域。 */
 .topbtn {
@@ -106,17 +141,37 @@ body {
 .sub { color: #c9b98f; }
 .deckpick { display: flex; gap: 20px; justify-content: center; margin: 24px 0; flex-wrap: wrap; }
 .deckpick label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #d9c79a; }
-/* 下拉的寬度是由最長的那個選項撐出來的，所以它隨語言變：繁中 322px 並排得下，
-   日文 442、英文 460 就擠不下 884px 的容器，兩個下拉折成上下兩列、開始畫面高 80px。
-   釘一個上限讓三種語言都並排（420×2＋20 ＝ 860 ≤ 884）；選項被截斷不要緊，
-   拉開下拉就看得到全文，而牌組名的前半（角色）本來就是辨識用的那一半。 */
-/* 頭像佔掉 80px，下拉的上限要跟著讓：74（兩個頭像）＋8（間距）＋340 ＝ 422，
-   兩欄加中間的 20 是 864，仍在 884 之內，三種語言都還並排得下。 */
-.deckpick select { max-width: 340px; text-overflow: ellipsis; }
+/* 兩個下拉**一樣寬**，而且是釘死的 340px，不是由內容撐出來的。
+
+   原本是「撐到內容寬、上限 340」。撐出來的寬度有兩個麻煩：
+   * 左右不一樣長。自己那邊的選項帶著「（角色・HPnnn）」的尾巴，撐到上限 340；對手
+     那邊最長的只是「隨機組一副」，停在 270。並排看就是兩個不等長的框
+     （使用者 2027-01-02 回報）。
+   * 折不折行隨語言變。繁中撐到 322（每欄 404、兩欄 828），日文與英文則撞到上限 340
+     （每欄 422、兩欄 864）——同一個容器寬度下，繁中不折、日文折。
+
+   釘死之後兩邊一樣長，而且三種語言的版面完全相同（battle-ui〈畫面佈局穩定〉）。
+   340 這個值沿用原本的上限：74（兩個頭像）＋8（間距）＋340 ＝ 422，兩欄加中間的 20
+   是 864，仍在 884 的容器之內，三種語言都並排得下。
+   選項被截斷不要緊，拉開下拉就看得到全文，而牌組名的前半（角色）本來就是辨識用的那一半。 */
+.deckpick select { width: 340px; text-overflow: ellipsis; }
 .deckface { display: flex; align-items: center; gap: 8px; }
 /* 這裡的頭像不是按鈕：不放大、不換游標，只是認人用的。 */
 .deckface .avatar { cursor: default; }
 .deckface .avatar:hover { border-color: #4a3a1a; transform: none; }
+/* 窄螢幕上牌組那一列要照螢幕寬收。
+   為什麼它原本不收：`<select>` 的內在最小寬度是「最長的那個選項」（繁中量到 322px），
+   而 flex 項目的自動最小尺寸就釘在內在最小寬度上——`min-width: 180px` 是地板不是天花板，
+   擋不住它。於是整列固定在 74（兩個頭像）＋8＋322 ＝ 404px，比 398px 以下的螢幕還寬，
+   左邊那顆頭像被切掉、整頁多一條橫向捲軸。
+   `min-width: 0` 解開那個自動最小尺寸，截斷交給既有的 `text-overflow: ellipsis`；
+   拉開下拉仍看得到全文，而牌組名的前半（角色）本來就是辨識用的那一半。
+   只在窄螢幕解開：寬螢幕上那 180px 地板仍在，下拉不會縮成一條。 */
+@media (max-width: 620px) {
+  .deckpick { width: 100%; }
+  .deckpick label, .deckpick label > span, .deckface { min-width: 0; max-width: 100%; }
+  .deckface select { min-width: 0; flex: 1 1 auto; }
+}
 select {
   background: var(--panel); color: var(--ink); border: 1px solid var(--gold2);
   padding: 8px 10px; border-radius: 8px; min-width: 180px; font-size: 15px;
@@ -138,7 +193,14 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .side.you .playerbar { flex-direction: column-reverse; }
 .hprow { display: flex; align-items: center; gap: 8px; }
 .inforow { display: flex; align-items: center; gap: 10px; min-height: 34px; }
-.pname { font-weight: 700; color: #c9b98f; font-size: 13px; }
+/* 不換行：這一列是固定高度的（min-height: 34px），而 .pname 是列上唯一會因為被
+   擠窄就在內部折成兩行的東西——日文的「あなた」在 360px 寬下正好踩到，整列被撐到
+   51px（battle-ui〈畫面佈局穩定〉）。
+   放不下就截斷加刪節號，而不是橫向溢出把旁邊的 SET 格推出畫面：連線對戰時這裡是
+   對手自己打的暱稱，最長 16 字（index.html 的 maxlength），日文 16 字就超過整列寬。
+   三語的預設名（你／あなた／You）在 320px 下都還拿得到全寬，不會被截到。 */
+.pname { font-weight: 700; color: #c9b98f; font-size: 13px; white-space: nowrap;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* HP 的心。原本是個 ♥ 字元——長相由平台的字型決定、顏色也控制不了，
    所以換成與效果文同一個 SVG（add-stat-icons 決策 1、2） */
 .hpheart { display: inline-flex; line-height: 1; }
@@ -168,6 +230,12 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .avatar .initial { position: absolute; inset: 0; display: grid; place-items: center;
   font-size: 15px; font-weight: 800; color: #d9c79a; }
 .avatar:not(.noart) .initial { display: none; }
+/* 牌組來源是隨機時的未定狀態（random-deck〈隨機來源在開局前沒有角色與初始 HP〉）。
+   尺寸與真頭像完全相同——在隨機與某一副牌之間切換時，那一列不能跳。
+   虛線說的是「還沒定」，不是「壞了」，所以不用警示色。 */
+.avatar.undecided { border-style: dashed; cursor: default; }
+.avatar.undecided:hover { border-color: #4a3a1a; transform: none; }
+.avatar.undecided .initial { color: #8a7a55; font-weight: 700; }
 
 /* 能力浮層：掛在 body 上絕對定位，資訊列的固定高度不會被撐開 */
 .skillpop { position: absolute; z-index: 60; display: none; width: 290px; max-width: calc(100vw - 16px);
@@ -203,15 +271,43 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 
 /* set格：原作資訊列最外側那個圓形凹槽（教學2 右欄的圖示）。空著是壓暗的鐵灰凹槽，
    保存中才亮起來。原作此處沒有山札剩餘數，畫面上任何地方都沒有。 */
+/* 登錄中的 SET。格子裡放的是**那隻手**，不是「SET」三個字母——這五個數值在效果文與
+   資訊列上一律以圖示呈現，而非數值的名稱文字（battle-ui〈數值以圖示呈現〉），這一格
+   先前是唯一的例外。有沒有登錄靠**亮暗**分：沒有時手是暗的（與凹槽幾乎同色，像空著
+   的槽），登錄了就點亮成金色並讓槽口鑲一圈金邊。
+   不改成「整顆變成金色圓盤」：那會在資訊列上多出一個與數值同樣醒目的色塊，而它既不是
+   數值也不會逐格跳動。名稱仍在 aria-label 與 title 裡，朗讀與滑鼠停留都讀得到。 */
 .setslot { flex: 0 0 auto; margin-left: auto; width: 30px; height: 30px; border-radius: 50%;
-  display: grid; place-items: center; font-size: 10px; font-weight: 800; letter-spacing: -.5px;
+  display: grid; place-items: center;
+  border: 2px solid #3b362c;
+  background: radial-gradient(circle at 38% 32%, #46413a, #22201c);
   box-shadow: inset 0 2px 5px rgba(0,0,0,.85), 0 1px 0 rgba(255,255,255,.07);
-  transition: color .2s, border-color .2s, background .2s; }
-.setslot.empty { color: #5d5444; border: 2px solid #3b362c;
-  background: radial-gradient(circle at 38% 32%, #46413a, #22201c); }
-.setslot.held { color: #1d1304; border: 2px solid var(--gold);
-  background: radial-gradient(circle at 38% 32%, #ffe59a, var(--i-set) 55%, #a9741a);
-  box-shadow: inset 0 1px 2px rgba(255,255,255,.5), 0 0 8px rgba(240,180,60,.55); }
+  transition: border-color .2s, box-shadow .2s; }
+.setslot .sicon { width: 19px; height: 19px; vertical-align: 0;
+  transition: fill .2s, filter .2s; }
+.setslot.empty { --i-set: #6b604b; --i-set-light: var(--i-set); --i-set-shade: #342f27; }
+.setslot.held { border-color: var(--gold);
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.85), 0 0 8px rgba(240,180,60,.55); }
+/* 整隻手只發一次光，避免各層的光暈疊到指縫。 */
+.setslot.held .sicon { filter: drop-shadow(0 0 3px rgba(240,180,60,.75)); }
+/* 開對戰記錄。只在直式手機出現——寬螢幕上記錄本來就常駐在側欄裡，
+   多一顆「打開已經開著的東西」的鈕只會讓人以為那是別的東西。
+
+   它住在 .fieldaux（回合數與跳過鈕那一列），不在任一方的資訊列裡：資訊列呈現的是
+   「該方」的對局狀態，而記錄屬於雙方（battle-ui〈日誌入口不佔任一方的資訊列〉）。
+
+   外觀因此取自同一列的 .skip／.roundinfo——深底、金邊、8px 圓角。刻意不沿用
+   .setslot 的凹槽：先前這顆鈕逐項照抄 .setslot.empty（同樣的 30px 圓、同樣的邊框色
+   與 inset 陰影），於是資訊列上並排兩個長得一模一樣的圓，而其中只有一個是對局狀態。
+   字是一個符號不是字詞，名字留給 aria-label 與 title——三語的字寬差太多。 */
+.logbtn { display: none; flex: 0 0 auto; color: #ffe29a;
+  background: linear-gradient(180deg,#4a3614,#231906) #36270d;
+  border: 1px solid var(--gold2); border-radius: 8px; padding: 4px 10px;
+  font-size: 15px; line-height: 1.25; cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.15);
+  transition: color .2s, border-color .2s; }
+.logbtn:hover, .logbtn:focus { color: var(--gold); border-color: var(--gold); outline: none; }
+.logbtn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* 行內數值圖示。以 em 定尺寸，所以字多大它就多大；
    vertical-align 取 -.17em 是讓圖示的視覺重心落在字的重心上（圖示沒有基線）。
@@ -224,6 +320,8 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .sp-atk { fill: var(--i-atk); }
 .sp-shield { fill: var(--i-shield); }
 .sp-set { fill: var(--i-set); }
+.sp-setLight { fill: var(--i-set-light); }
+.sp-setShade { fill: var(--i-set-shade); }
 /* 效果文裡的增減數字。卡面上連正負號一起上色，後面的 % 不上 */
 .num-up { color: var(--n-up); }
 .num-down { color: var(--n-down); }
@@ -243,16 +341,86 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 /* 回合數：原作是畫面左上角一塊金邊小牌子（教學2 的「R1」） */
 .roundinfo { text-align: center; color: #ffe29a; font-weight: 800; font-size: 13px;
   padding: 5px 10px; border-radius: 8px; line-height: 1.25;
-  background: linear-gradient(180deg,#4a3614,#231906); border: 1px solid var(--gold2);
+  background: linear-gradient(180deg,#4a3614,#231906) #36270d; border: 1px solid var(--gold2);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.15); }
 .roundinfo small { font-size: 11px; font-weight: 600; color: #a08a5a; }
 /* gap 不只是留白：合計攻擊力的星芒就站在兩個對頁之間，gap 太小它會蓋掉上面那張卡的卡號。 */
 .field { --cw: 120px; }   /* 宣告在 .field 而非 .pages：.fieldaux 讓位給星芒時也要用到卡寬 */
 .pages { display: flex; flex-direction: column; align-items: center; gap: 32px;
   position: relative; }
-.page-slot { height: calc(var(--cw) * 1.45 + 8px); display: flex; gap: 6px;
+/* position: relative 是給預覽的進度條定位用的（.page-slot.previewing::after）。
+   不影響合計攻擊力那兩顆：它們是 .pages 的子元素，定位對的是 .pages。 */
+.page-slot { position: relative; height: calc(var(--cw) * 1.45 + 8px); display: flex; gap: 6px;
   justify-content: center; align-items: center; }
 .page { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+/* ---- 選牌第二步：在主畫面上按住那一頁才算確定 ---- */
+/* 預覽中的那一頁。只給一圈柔光，不加實框：旁邊已經有卡框（金）與候選選中框（象牙白），
+   再加第三種框就分不出誰是誰了。touch-action 只設在這一格，不往容器外擴——
+   設在容器上，窄螢幕的對戰畫面就捲不動了。 */
+.page-slot.previewing { outline: none; touch-action: none;
+  filter: drop-shadow(0 0 10px rgba(244,236,216,.35)); }
+/* 進度條，不是進度環：環在 120px 寬的卡上只剩幾個像素的弧，讀不出走到哪了。
+   條壓在那一頁的下緣，寬度就是那一頁的寬度，走完＝送出。 */
+.page-slot.previewing::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px;
+  height: 4px; border-radius: 2px; background: var(--ink);
+  transform: scaleX(0); transform-origin: left center; opacity: 0; }
+.page-slot.previewing.holding::after { opacity: 1; transform: scaleX(1);
+  transition: transform var(--hold-ms) linear, opacity .08s; }
+/* 按住期間光暈再亮一些：手機上進度條壓在指頭底下看不見，這一圈是另一個回饋。 */
+.page-slot.previewing.holding { filter: drop-shadow(0 0 14px rgba(244,236,216,.55)); }
+
+/* 「長按確定」圓鈕，照原作（教學2 的中央截圖）：壓在見開き中縫上、名稱列正上方，
+   深色玻璃面配一圈金屬邊，字是兩行帶藍光的白字。
+
+   尺寸與位置都照那張圖量，換算成卡寬的比例，不寫死像素——原作那張卡寬 207px、
+   鈕直徑 72.5px（0.35×卡寬），鈕心落在卡高的 46%，鈕的下緣剛好停在紅色名稱列上。
+   用比例寫，--cw 從 120 變到 230 時這三件事都還成立。
+
+   pointer-events: none：這顆鈕只是把「要按住」講出來，真正收事件的是整個頁面槽
+   （長按、放開、Enter 全掛在那裡）。鈕自己收的話，手指稍微滑出鈕外就等於放開。 */
+.hold-badge { position: absolute; left: 50%; z-index: 5; pointer-events: none;
+  top: calc(4px + var(--cw) * 1.45 * 0.46);
+  transform: translate(-50%, -50%);
+  /* --hbd 是這顆鈕的直徑，字級與邊框粗細都從它推。預設照原作的比例向卡寬要，
+     但版面擠的時候 app.js 的 place() 會改寫它——字級不跟著一起縮的話，鈕縮了字
+     還是原來那麼大，會從圓裡滿出來（量過：1280x620 的英文就是這樣破的）。 */
+  --hbd: clamp(40px, calc(var(--cw) * 0.35), 92px);
+  width: var(--hbd); aspect-ratio: 1;
+  border: clamp(2px, calc(var(--hbd) * 0.052), 5px) solid transparent; border-radius: 50%;
+  /* 面與邊分兩層畫：padding-box 鋪深色玻璃面，border-box 鋪金屬邊的漸層——
+     與 .card 的金框同一個手法。 */
+  background: radial-gradient(circle at 50% 26%, #4e4e4e 0%, #232323 46%, #090909 100%) padding-box,
+              linear-gradient(170deg, #ededed, #8e8e8e 38%, #46464a 62%, #c4c4c4) border-box;
+  box-shadow: 0 3px 8px rgba(0,0,0,.65);
+  display: grid; place-items: center; text-align: center;
+  /* 斷行只認文案裡的 \n（中日英各斷各的）。用 pre 而不是 pre-line：pre-line 一行放不下
+     會自己再折一次，而那正好把問題藏起來——日文的「長押しで」就這樣被折成「長押し／で」，
+     變成三行，`fits`（scrollWidth 比 clientWidth）永遠是 true，因為那不算溢出。
+     改成 pre 之後放不下就真的溢出，測得到。 */
+  white-space: pre;
+  line-height: 1.12; font-weight: 800; letter-spacing: .02em;
+  font-size: clamp(8px, calc(var(--hbd) * 0.249), 22px);
+  color: #eaf6ff;
+  text-shadow: 0 0 6px rgba(79,195,255,.95), 0 0 2px rgba(79,195,255,.8), 0 1px 1px #000;
+  transition: transform .1s ease-out, box-shadow .1s ease-out; }
+.hold-badge.cramped { opacity: 0; }    /* 擠不下的版面上不畫，見 app.js 的 place() */
+/* 拉丁字母那兩行比中日的長（confirm 七個字母，決定兩個字），同樣字級塞不進這顆圓。
+   圓的大小照原作不動，縮的是字——這顆鈕的尺寸是版面的一部分，字級不是。
+   下限也比中日低：圓縮到 38px 時 8px 的 confirm 就已經滿出來了。 */
+html[lang="en"] .hold-badge { font-size: clamp(7px, calc(var(--hbd) * 0.183), 17px); }
+/* 日文最長的一行是四個全形字（長押しで），0.249 的字級下要 1.0 倍直徑才排得下，
+   而圓裡能用的只有扣掉兩道邊框之後的約 0.92 倍。量過 0.205 剛好，大小尺寸都成立。 */
+html[lang="ja"] .hold-badge { font-size: clamp(7px, calc(var(--hbd) * 0.205), 18px); }
+/* 面上那道高光，位置偏上——原作的鈕看起來是一顆有弧面的玻璃，不是一個平的圓 */
+.hold-badge::before { content: ""; position: absolute; left: 13%; right: 13%; top: 7%; height: 34%;
+  border-radius: 50%; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,0)); }
+/* 按下去就真的凹下去一點：進度條在頁面下緣，手指壓在鈕上時看不到，這是鈕自己的回饋 */
+.page-slot.previewing.holding .hold-badge {
+  transform: translate(-50%, -50%) scale(.93);
+  box-shadow: 0 1px 2px rgba(0,0,0,.7), inset 0 0 12px rgba(0,0,0,.85); }
+.cand.previewing { border-color: var(--ink); box-shadow: 0 0 10px rgba(244,236,216,.3); }
 .cardrow { display: flex; gap: 6px; justify-content: center; }
 /* 本回合合計攻擊力：白色大字配金色星芒，放在該方見開き的正中央。
  * 絕對定位（.pages 已是 position: relative），所以它多大都不會動到固定的版面高度。
@@ -266,26 +434,38 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   transform: translate(-50%, -50%);
   display: flex; align-items: center; line-height: 1; white-space: nowrap; }
 /* 放在「兩塊遮罩合起來那一帶」的正中央：橫向是兩卡交界，直向是遮罩高度的一半。
-   遮罩高 = 卡圖高 × 15.5% = (--cw − 4) × 1.44595 × 0.155 = (--cw − 4) × 0.2241，
-   取一半 0.1121；再加 6px＝卡片在 .page-slot 裡上方的空隙 4px ＋ 卡片上邊框 2px
-   （box-sizing 是 border-box，卡圖是從邊框內側才開始的）。 */
-#atk-opp { top: calc(6px + (var(--cw) - 4px) * 0.1121); }
-#atk-you { top: calc(var(--cw) * 1.45 + 8px + 32px + 6px + (var(--cw) - 4px) * 0.1121); }
+   遮罩高 = 卡圖高 × 15.5% = 卡圖寬 × 1.44595 × 0.155 = 卡圖寬 × 0.2241，取一半 0.1121；
+   卡圖寬＝卡寬扣掉左右兩道卡框，故為 --cw − 2×--cbw。再加「卡片在 .page-slot 裡
+   上方的空隙 4px ＋ 卡片上邊框一道」（box-sizing 是 border-box，卡圖是從邊框內側
+   才開始的）——那道邊框同樣寫成 --cbw，卡框改粗細時這裡才不會留在原地。 */
+#atk-opp { top: calc(4px + var(--cbw) + (var(--cw) - 2 * var(--cbw)) * 0.1121); }
+#atk-you { top: calc(var(--cw) * 1.45 + 8px + 32px + 4px + var(--cbw) + (var(--cw) - 2 * var(--cbw)) * 0.1121); }
 .atk-burst { position: relative; display: grid; place-items: center;
   width: 1.45em; height: 1.45em;
   font-size: clamp(18px, calc(var(--cw) * 0.29), 70px); }   /* 上限夠高，--cw 到 230 都還是等比 */
-/* 原作是放射狀的尖芒，不是暈開的光圈，所以用 clip-path 切 8 芒星而非 radial-gradient */
-.atk-burst::before { content: ""; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(180deg, #fff0b4, #f3b733 52%, #c8820f);
-  clip-path: polygon(50% 0%, 60% 30%, 85% 15%, 70% 40%, 100% 50%, 70% 60%,
-                     85% 85%, 60% 70%, 50% 100%, 40% 70%, 15% 85%, 30% 60%,
-                     0% 50%, 30% 40%, 15% 15%, 40% 30%);
+/* 原作是**兩道鋸齒閃電交叉成 X**，不是暈開的光圈，也不是八芒星。舊版用 clip-path 切的
+   八芒星長芒在上下左右，遠看是一個垂直十字；量 `教學3.jpg` 的尖端，四個全落在對角線上
+   （±38°～±43°）。形狀改由 icons.js 的 burstBolts() 供應——兩道各自一條 path。 */
+.svgdefs { position: absolute; width: 0; height: 0; }
+/* 原作的星芒略比數字寬一圈（量到的外接框 114×97，數字高約其 0.57）。
+   不用 z-index: -1：那會把閃電壓到同一個堆疊脈絡裡的兄弟內容底下——卡片上緣那兩塊
+   遮去舊攻擊力的斜角會蓋掉左上與右上兩道臂。數字本來就排在閃電之後，自然壓在上面。 */
+.atk-burst .burst-bolts { position: absolute; inset: -22%; width: 144%; height: 144%;
+  overflow: visible;
   filter: drop-shadow(0 2px 5px rgba(0,0,0,.8)); }
+/* url() 後面那個色是 fallback，不是裝飾：漸層的 <defs> 若不在文件裡（被換掉、被裁掉的
+   片段），沒有 fallback 的 fill: url() 會被當成 none——閃電整個消失且不報錯。 */
+.atk-burst .burst-bolts path { fill: url(#burstgrad) #fce20c; }
 .atk-num { position: relative; font-size: 1em; font-weight: 900; letter-spacing: -.04em; color: #fff;
   text-shadow: 0 0 3px #a9661a, 2px 2px 0 #6b3c06, -2px 2px 0 #6b3c06,
                2px -2px 0 #6b3c06, -2px -2px 0 #6b3c06; }
-.atk-total.empty .atk-burst::before { display: none; }
+.atk-total.empty .atk-burst .burst-bolts { display: none; }
 .atk-total.empty .atk-num { color: #6a5a3a; text-shadow: none; }
+/* 合計攻擊力被效果改過時上增減色。要兩個 class 才壓得過上面 .atk-num 的 color:#fff
+   ——那條在這個檔案裡比 .num-up／.num-down 晚出現，同權重下後者輸。
+   深棕描邊留著：綠與紅都要從見開き中縫那片卡圖上浮出來。 */
+.atk-num.num-up { color: var(--n-up); }
+.atk-num.num-down { color: var(--n-down); }
 .atk-num.bump { display: inline-block; animation: bump .32s ease-out; }
 .flip-in { animation: flipin .28s ease-out; }
 @keyframes flipin { from { transform: rotateY(90deg) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -295,17 +475,25 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
    卡愈大插圖佔比愈高，而效果永遠保證看得到四行 */
 .card {
   width: var(--cw); height: calc(var(--cw) * 1.45);
-  background: #0d0a06; border-radius: 8px; overflow: hidden;
-  border: 2px solid var(--c); position: relative;
+  border-radius: 8px; overflow: hidden;
+  /* 全卡金框：本作一般對戰中所有卡都是金色化的，卡框理當是金的。
+     雙層背景＝padding-box 鋪卡底、border-box 鋪金箔漸層，這是原本 .card.legend
+     做彩虹框的同一個手法，只是從 legend 專用推廣到全部卡。 */
+  border: var(--cbw) solid transparent;
+  background: linear-gradient(#0d0a06,#0d0a06) padding-box, var(--cframe) border-box;
+  position: relative;
+  --rare: var(--c);                 /* 稀有度色，由下面三條覆寫；用在卡號列的文字上 */
   font-size: clamp(9px, calc(var(--cw) * 0.085), 15px);
   display: flex; flex-direction: column;
 }
-.card.legend { border: 2px solid transparent; background:
-  linear-gradient(#0d0a06,#0d0a06) padding-box,
-  linear-gradient(135deg,#ffd76a,#ff7bd0,#7ad0ff,#9affa0) border-box; }
-.card.sr { border-color: var(--sr); }
-.card.r { border-color: var(--r); }
-.card.c { border-color: var(--c); }
+/* 稀有度對結算零作用，不以卡框編碼：一個頁面是左右兩張卡並排，卡框上的任何彩色線
+   都會在兩卡交界畫出兩條並行的線，把「一個頁面是一張圖」切開——而那裡正是合計
+   攻擊力的星芒壓著的地方。試過 1px／2px／3px：細到不礙事時就看不見，粗到看得見時
+   中縫就壞了，沒有一個厚度兩邊都成立。
+   所以稀有度就留在卡號列上那個字，只是給它自己的顏色。 */
+.card.sr { --rare: var(--sr); }
+.card.r { --rare: var(--r); }
+.card.c { --rare: var(--c); }
 .card .art { flex: 1 1 auto; min-height: 0; background-color: #241a10; overflow: hidden;
   display: flex; align-items: center; justify-content: center; color: #6a5a3a; font-size: 1em; }
 /* 有卡圖時改為上緣對齊：卡圖比插圖區高，露出的是上半截（含攻擊力與頭像），下半截裁掉。
@@ -319,11 +507,14 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
    還高 2% 左右），多出來的高度交給效果框吸收——卡片總高仍由 .card 決定，版面不動。
    小卡上空間本來就不夠，max-height 不會生效，自然就切在更上面，一樣安全。 */
 .card .art.hasimg { align-items: flex-start; position: relative;
-  flex: 0 1 auto; max-height: calc((var(--cw) - 4px) * 0.80); }
+  flex: 0 1 auto; max-height: calc((var(--cw) - 2 * var(--cbw)) * 0.80); }
 
 /* 卡圖與其上的覆蓋層。.artwrap 與卡圖等大，覆蓋層的百分比才是對卡圖算的——
    .art 會把卡圖下半截裁掉，拿它當基準會算錯。 */
-.artwrap { position: relative; width: 100%; flex: 0 0 auto; }
+/* container-type 是為了讓卡圖上那個攻擊力的字級能以 cqw 取自卡圖本身的寬度，
+   見下面的 .artwrap > .atk。inline-size 只封住行向尺寸，.artwrap 本來就是 width:100%，
+   高度仍隨卡圖走。 */
+.artwrap { position: relative; width: 100%; flex: 0 0 auto; container-type: inline-size; }
 .artimg { display: block; width: 100%; }
 /* 蓋掉卡圖印的「金色化前」攻擊力。不補印正確值——原作場上的卡只畫合計攻擊力、
    不畫單張（見 app.js 的 artWithOverlay）。29% 寬、15.5% 高是卡圖對齊後
@@ -355,6 +546,33 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .card .atk { position: absolute; top: 2px; left: 4px; font-weight: 900;
   font-size: clamp(14px, calc(var(--cw) * 0.16), 26px);
   color: #fff; text-shadow: 0 0 4px #000, 1px 1px 0 #000; z-index: 1; }
+/* 逐張檢視的場合（卡片詳情、牌組編輯器、挑卡視窗）卡圖上補印的實際攻擊力。
+   這一格就是遮罩那一格：寬高直接沿用 .atkover 的 29% / 15.5%，不另立一組座標，
+   所以遮罩怎麼量的，這裡就怎麼對齊，兩者不會各自漂走。
+   這一條必須排在 .card .atk 之後——兩者特異性相同，靠順序壓過 top/left。
+
+   裡面照卡面排：一道黃色閃電鋪滿整格，數字壓在它上面、靠卡片**外緣**對齊
+   （卡面就是這樣印的，不是置中；見 icons.js 的 CARD_BOLT）。L/R 版面鏡像，
+   所以閃電在 R 卡那一側左右翻轉、數字換邊貼齊。 */
+.artwrap > .atk { position: absolute; top: 0; left: auto; width: 29%; height: 15.5%;
+  pointer-events: none; z-index: 1; }
+.artwrap > .atk.left  { left: 0; }
+.artwrap > .atk.right { left: auto; right: 0; }
+.artwrap > .atk .atkbolt { position: absolute; inset: 0; width: 100%; height: 100%; }
+.artwrap > .atk.left .atkbolt { transform: scaleX(-1); }
+/* 字級用 cqw（相對卡圖寬度）而不是卡片的 --cw：這一塊也會出現在卡片詳情裡，那裡沒有
+   --cw，整條 font-size 會失效掉回繼承值。26cqw 是照卡面量的——原卡的數字高度約佔
+   卡高 15%（即這一格的全高），兩位數橫跨卡寬的 28%。全卡池最大攻擊力是兩位數（36），
+   所以一個字級吃得下全部；兩位數會略微越過這一格的內緣，卡面本來就是這樣。
+   上緣對齊而非置中（top 46%）：卡面的數字是貼著卡緣印的。
+   描邊用四向 text-shadow 而不是 -webkit-text-stroke：後者把描邊畫在字形內側，
+   900 字重下會把筆畫吃掉一圈。 */
+.artwrap > .atk .atknum { position: absolute; top: 46%; transform: translateY(-50%);
+  font-weight: 900; font-size: 26cqw; line-height: 1; color: #fff;
+  text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000,
+               0 0 5px rgba(0,0,0,.8); }
+.artwrap > .atk.right .atknum { right: 3%; }
+.artwrap > .atk.left  .atknum { left: 3%; }
 /* 效果區固定「四行」高（5em＝line-height 1.25 的四行），插圖吸收剩餘空間。
    先前是效果區吃剩餘空間，小視窗下會被壓到只剩兩行多。
    三行是量過之後加到四行的：190px 的場上卡在三行下仍有 16 張 SET 卡的條件句放不下，
@@ -393,7 +611,24 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - .75em), rgba(0, 0, 0, .15));
           mask-image: linear-gradient(to bottom, #000 calc(100% - .75em), rgba(0, 0, 0, .15));
 }
-.card .meta { flex: 0 0 auto; display: flex; justify-content: space-between; padding: 2px 5px; color: #8a7a55; }
+/* 卡號 ‖ 屬性 ‖ 稀有度。行高釘死、不折行：預設行高下，中日文的屬性（「守護」）行框
+   比拉丁文高 2px，而卡片總高是固定的——那 2px 會被插圖或效果區吸走，於是同一列裡
+   有屬性的卡與沒屬性的卡內部佈局就不一樣了。釘死之後，某語言若真的長到放不下會
+   變成看得見的溢出，而不是靜默的版面漂移（同 .handlabel 的理由）。
+   行高用 em 而非 px：這一列的字級隨 --cw 縮放，寫死 px 會在大卡上把字擠扁。 */
+.card .meta { flex: 0 0 auto; display: flex; justify-content: space-between;
+  padding: 2px 5px; color: #8a7a55; line-height: 1.25em; white-space: nowrap; }
+.card .meta .attr { color: #c9b98f; }
+/* 稀有度：卡框是金的，四種稀有度就靠這個字分辨，所以它要上自己的顏色而不是
+   跟卡號一樣的灰。加粗是為了讓這麼小的字撐得住顏色。 */
+.card .meta .rar { color: var(--rare); font-weight: 700; }
+/* legend 是彩虹，不是單色——文字漸層的標準做法：背景鋪上去，再把背景剪成字形。
+   角度不沿用 --legend（135°）：那是為卡框那一圈細長的框算的，橫過「LEGEND」這種
+   又扁又寬的字會擠成幾條硬邊。這裡沿著字長的方向走。 */
+.card.legend .meta .rar {
+  background: linear-gradient(100deg,#ffd76a,#ff7bd0 38%,#7ad0ff 68%,#9affa0);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
 
 /* 手牌（候選）：高度固定，避免在候選/結算提示間切換時跳動。
    height 不能再寫死——候選卡放大之後一列排不排得下三組要看視窗寬，排不下就換列，
@@ -414,25 +649,38 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   padding: 6px; border: 1px dashed #4a3a1a; border-radius: 10px; cursor: pointer; background: #140f08;
   transition: transform .1s, border-color .1s, box-shadow .1s; }
 /* 該組的合計攻擊力：與場上同一顆星芒（.atk-total 的共通樣式），同樣壓在兩卡交界、
-   遮罩帶的正中央。縱向的起點是 .cand 的 6px 內距＋卡片上邊框 2px＝8px，再加遮罩高的
-   一半 (--cw − 4) × 0.1121——算式與場上同一條，只有「上方空隙」那一項不同。
+   遮罩帶的正中央。縱向的起點是 .cand 的 6px 內距＋卡片上邊框一道（--cbw），再加遮罩高的
+   一半 (--cw − 2×--cbw) × 0.1121——算式與場上同一條，只有「上方空隙」那一項不同。
    常數不照抄 #atk-you：那串是我方那一側的縱向位移，與候選無關（決策 2）。 */
-.cand-atk { top: calc(8px + (var(--cw) - 4px) * 0.1121); }
+.cand-atk { top: calc(6px + var(--cbw) + (var(--cw) - 2 * var(--cbw)) * 0.1121); }
 .cand .cardrow { gap: 4px; }
-.cand:hover, .cand:focus { transform: translateY(-4px); border-color: var(--gold);
+/* 游標所在／已選的那一組用象牙白，不用金色：卡框本身已經是金的，兩層金會黏成一塊，
+   看不出選的是哪一組。白在候選區沒有被當成任何其他狀態用過，對比也最乾淨。 */
+.cand:hover, .cand:focus { transform: translateY(-4px); border-color: var(--ink);
   box-shadow: 0 6px 16px rgba(0,0,0,.5); outline: none; }
 .cand.disabled { opacity: .5; pointer-events: none; }
 /* 演出中：候選卡保留在原位但變暗停用，你選的那組維持高亮 */
 .hand.busy .cand { opacity: .32; pointer-events: none; transform: none; }
-.hand.busy .cand.picked { opacity: 1; border-style: solid; border-color: var(--gold);
-  box-shadow: 0 0 12px rgba(232,184,75,.45); }
+.hand.busy .cand.picked { opacity: 1; border-style: solid; border-color: var(--ink);
+  box-shadow: 0 0 12px rgba(244,236,216,.45); }
 .hand.busy .handlabel { color: #a08a5a; }
 
 /* .card.mini 不再自帶尺寸：候選卡大小由 .handrow 的 --cw 決定。
    四行效果與插圖吸收剩餘空間已是 .card 共通行為，這裡只收緊行高與內距 */
 .card.mini .eff { height: calc(4.8em + 6px); line-height: 1.2; padding: 3px 4px; }
 
-/* log */
+/* 縮圖（直式手機的候選，見 app.js 的 cardEl thumb）：卡只剩插圖那一塊。
+   高度釘死而不是交給內容：卡圖是後到的，height: auto 會讓這一列先塌成 0 再彈開，
+   而〈畫面佈局穩定〉禁止對局中的高度變動。釘的值就是 .art.hasimg 的裁切高度
+   （卡圖寬 x 0.80），加上上下兩道卡框。 */
+.card.thumb { height: calc((var(--cw) - 2 * var(--cbw)) * 0.80 + 2 * var(--cbw)); }
+.card.thumb .art { flex: 1 1 auto; font-size: clamp(8px, calc(var(--cw) * 0.11), 13px);
+  text-align: center; padding: 2px; }
+
+/* log。外面兩層（#logwrap / .logbox）在寬螢幕上不產生盒子，記錄照舊常駐在側欄裡；
+   直式手機上才長成遮罩式面板，見窄螢幕那一區。 */
+#logwrap, .logbox { display: contents; }
+.loghead { display: none; }
 .log { max-width: 560px; margin: 0 auto; height: 150px; overflow-y: auto;
   font-size: 13px; color: #c3b183; background: #0e0b07; border-radius: 8px; padding: 8px 12px; }
 .log div { padding: 1px 0; border-bottom: 1px solid #1c160d; }
@@ -524,7 +772,13 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 /* 卡面圖：卡在左、編號清單在右，說明與它指的部位同一條水平線上。 */
 .rules-fig.fig-cardface { display: grid; grid-template-columns: auto 1fr;
   gap: 8px 24px; align-items: center; }
-.rules-fig.fig-cardface .fig-cards { --cw: 196px; grid-row: 1; }
+/* 這張卡比對頁圖的卡大得多，不是為了好看：卡號列現在要塞三個標號。那一列的字級
+   在 --cw 約 177px 以上就被 clamp 封頂在 15px，所以再加寬只長空間、不長字——
+   英文最長（01-054R + Devotion + R 就要 144px），244px 時三個標號各自落在
+   space-between 留出的空檔裡，兩側還各剩 7px。再小一點，⑥ 就會壓到屬性那個詞上。
+   窄視窗不另外縮：縮了就塞不下，這張圖寧可比別的圖大（下面那條 132px 的通則
+   選擇器比這條弱，吃不到這張卡，不必再寫一次覆蓋）。 */
+.rules-fig.fig-cardface .fig-cards { --cw: 244px; grid-row: 1; }
 .rules-fig.fig-cardface .fig-parts { grid-row: 1; margin: 0; }
 .rules-fig.fig-cardface figcaption { grid-column: 1 / -1; text-align: left; }
 
@@ -536,8 +790,13 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .fig-cardface .card .eff,
 .fig-cardface .card .meta { position: relative; padding-left: 27px; }
 .fig-cardface .fig-mark { top: 4px; left: 4px; }
-.fig-cardface .card .banner > .fig-mark,
-.fig-cardface .card .meta > .fig-mark { top: 50%; transform: translateY(-50%); }
+.fig-cardface .card .banner > .fig-mark { top: 50%; transform: translateY(-50%); }
+/* 卡號列有三格（卡號／屬性／稀有度），各自一個標號——它們在卡面上是分開的三個
+   東西，中間還隔著彼此，併成一條說明就會指著一個不連續的區域。
+   三個標號都擺在各自那一格的左邊：那一列是 space-between，格與格之間本來就留著
+   空檔，最左邊的卡號則靠 .meta 讓出的那塊內距。 */
+.fig-cardface .card .meta > span { position: relative; }
+.fig-cardface .card .meta > span > .fig-mark { top: 50%; left: -24px; transform: translateY(-50%); }
 
 /* 對戰畫面：標號用百分比釘在截圖上，所以容器必須與截圖等大（inline-block + 圖片 block）。 */
 .fig-shot { position: relative; display: block; margin: 0 auto; max-width: 720px; }
@@ -548,6 +807,15 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
      （430px 量到 77px）。名稱在開始畫面的大字標上，頂列這份本來就是重複的；
      姊妹專案對同一個問題也是這樣取捨。 */
   .wordmark.small .wm-text { display: none; }
+  /* 頂列縮成一條：字標＋一顆選單鈕。規則／語言／版本改由選單展開，
+     它們原本在 360px 寬會折成第二列，把頂列從 49px 撐到 77px。 */
+  #topbar { position: relative; padding: 4px 12px; }
+  .menubtn { display: inline-block; }
+  .topright { display: none; position: absolute; right: 8px; top: calc(100% + 4px);
+    z-index: 90; flex-direction: column; align-items: flex-end; gap: 8px;
+    padding: 10px 12px; background: #0e0b07; border: 1px solid var(--gold2);
+    border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.6); }
+  #topbar.menuopen .topright { display: flex; }
   /* 窄視窗：目錄收到內文之上，橫排可捲 */
   .rules-main { flex-direction: column; }
   .rules-toc { flex: 0 0 auto; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden;
@@ -558,7 +826,6 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   .rules-fig .fig-cards { --cw: 132px; }
   /* 卡面圖改成上下排：左右並排時清單只剩不到 200px，每條說明都會折成三四行。 */
   .rules-fig.fig-cardface { grid-template-columns: 1fr; justify-items: center; }
-  .rules-fig.fig-cardface .fig-cards { --cw: 164px; }
   .rules-fig.fig-cardface .fig-parts { grid-row: auto; padding-left: 22px; }
 }
 
@@ -617,6 +884,7 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
      這個目的（決策 7）。 */
   max-width: min(90%, 520px); text-align: center; }
 .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
 .toast.fx { border-color: var(--gold); color: var(--gold); }
 .toast.set { border-color: var(--gold); color: #ffd76a; }
 .toast.lucky { border-color: #7fd3ff; color: #7fd3ff; }
@@ -624,37 +892,199 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 /* 会心／回避：觸發率與倍率是本專案自訂的（data/house-rules.json），所以演出要讓人看得見它發生過 */
 .toast.crit { border-color: #ff4a2a; color: #ffb04a; text-shadow: 0 0 12px rgba(255, 90, 40, .7); }
 
-.skip { display: block; margin: 0; background: transparent; color: #c9b98f;
-  border: 1px solid #4a3a1a; border-radius: 8px; padding: 4px 14px; font-size: 13px; cursor: pointer; }
+/* 回合開場字幕。絕對定位在 .pages 上、pointer-events: none：它不進任何固定高度區域的
+   流排，所以〈畫面佈局穩定〉自動成立，不必為它另外保留空間。
+   比 .toast 高一層：兩者都壓在盤面中央，回合開場時字幕才是要讀的那一個。
+
+   top 不是 50%：盤面的正中央正是我方見開き中縫那顆合計攻擊力星芒所在，字幕壓上去
+   會跟一顆金色的放射星芒疊在一起。往上挪一點，落在上一組見開き的卡號列上——
+   那裡只有小字。 */
+.roundbanner { position: absolute; left: 50%; top: 44%; z-index: 7;
+  transform: translate(-50%, -50%) scale(.86); opacity: 0; pointer-events: none;
+  transition: opacity .18s ease-out, transform .18s ease-out;
+  text-align: center; white-space: nowrap; }
+/* 柔光底，不是有框的方塊：方塊會變成卡框、候選框之外的第三層框。
+   字幕壓著的是見開き的卡圖與中縫那顆星芒，窄螢幕上第二行正好落在星芒上，
+   光靠描邊讀不出來——放射狀的暗底沒有邊界，只是把字底下壓暗一圈。 */
+.roundbanner::before { content: ""; position: absolute; left: 50%; top: 50%;
+  width: 190%; height: 320%; transform: translate(-50%, -50%); z-index: -1;
+  background: radial-gradient(ellipse at center, rgba(8,6,3,.92) 0%,
+              rgba(8,6,3,.78) 42%, rgba(8,6,3,0) 72%); }
+.roundbanner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+/* 字級比 .toast 大得多：這是一塊字幕，不是一則提示。描邊的手法與 .atk-num 同一套。
+   跟著視窗縮：430px 寬的畫面上 44px 會橫跨整個盤面。 */
+.roundbanner .rb-n { font-size: clamp(28px, 5.2vw, 44px); font-weight: 900;
+  letter-spacing: .02em; color: var(--ink);
+  text-shadow: 0 0 10px rgba(0,0,0,.9), 2px 2px 0 #241a0c, -2px 2px 0 #241a0c,
+               2px -2px 0 #241a0c, -2px -2px 0 #241a0c; }
+.roundbanner .rb-final { display: block; margin-top: 2px; font-weight: 800;
+  font-size: clamp(13px, 2.1vw, 18px); letter-spacing: .08em; color: var(--gold);
+  text-shadow: 0 0 8px rgba(0,0,0,.9), 1px 1px 0 #241a0c, -1px 1px 0 #241a0c; }
+
+/* 底板不是裝飾：這一列會與合計攻擊力的閃電相交（直式手機上整顆落在閃電的框內），
+   透明底加細筆畫壓在 #FCE20C 上就讀不出來了。漸層後面那個實色是 fallback——
+   漸層是 background-image，單靠它時 backgroundColor 仍算透明。
+   外觀取自同列的 .roundinfo，見 battle-ui〈同一列的元件長相一致〉。 */
+.skip { display: block; margin: 0; color: #ffe29a;
+  background: linear-gradient(180deg,#4a3614,#231906) #36270d;
+  border: 1px solid var(--gold2); border-radius: 8px; padding: 4px 14px; font-size: 13px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.15); cursor: pointer; }
 .skip:hover { border-color: var(--gold); color: var(--gold); }
+/* 底板的邊框本來就是 --gold2，焦點時只轉到 --gold 差太少看不出來（上底板之前是從
+   #4a3a1a 跳過去的，那個差距自己就夠）。補一圈環，寫法沿用介面他處的焦點環。 */
+.skip:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 .log .rhead { color: var(--gold); border-top: 1px solid #2a2012; margin-top: 4px; padding-top: 4px; font-weight: 700; }
 
 /* 紀錄裡可點開卡片詳情的卡名。按鈕的預設外觀全部壓掉，字級與顏色繼承該行——
    它要讀起來像句子的一部分，而不是一顆按鈕。但焦點環必須留著：紀錄欄是深底，
    那是唯一看得出鍵盤走到哪的東西（決策 4）。 */
-.log .logcard { font: inherit; color: inherit; background: none; border: 0; padding: 0;
+.log .logcard, .dmg-label .logcard { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   max-width: 100%; cursor: pointer; text-decoration: underline dotted currentColor;
   text-underline-offset: 2px; }
-.log .logcard:hover { color: var(--gold); }
-.log .logcard:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; border-radius: 2px; }
+.log .logcard:hover, .dmg-label .logcard:hover { color: var(--gold); }
+.log .logcard:focus-visible, .dmg-label .logcard:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; border-radius: 2px; }
+/* 傷害值的入口與卡名同一個長相：同樣讀起來像句子的一部分，同樣看得出可點、
+   同樣留著焦點環。兩種入口在同一行裡並存，長得不一樣只會讓人以為其中一個不能點。 */
+.log .logdmg { font: inherit; color: inherit; background: none; border: 0; padding: 0;
+  cursor: pointer; text-decoration: underline dotted currentColor;
+  text-underline-offset: 2px; font-variant-numeric: tabular-nums; }
+.log .logdmg:hover { color: var(--gold); }
+.log .logdmg:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; border-radius: 2px; }
+/* 攻擊力被效果改動的那一行 */
+.log .buff { color: #9fd8a0; }
+.log .debuff { color: #e3a08f; }
 
 @media (prefers-reduced-motion: reduce) {
   .flip-in, .stat.bump, .float, .shake, .card.flash { animation: none !important; }
 }
 @media (max-width: 620px) {
-  /* 卡片填滿視窗寬度（原作是直式手機、見開き佔滿整個寬度），上限 190 避免平板上過大 */
-  .field { --cw: min(calc((100vw - 44px) / 2), 190px); }
-  /* 候選卡 110px：效果區加到四行之後，76px 的卡只剩 19px 的插圖（一條縫）。
-     卡片是由 --cw 等比推導的，放大就插圖與字級一起長回來（插圖 30→66px）。
-     代價是一列排不下三組、改成兩組一列，選牌區因此長高——見下方 .hand。 */
-  .pages { gap: 20px; } .handrow { --cw: 110px; }
-  #atk-you { top: calc(var(--cw) * 1.45 + 8px + 20px + 6px + (var(--cw) - 4px) * 0.1121); }
-  .fieldaux { gap: 10px; }
+  /* 卡寬同時看高度與寬度。只看寬度的話小螢幕一定溢出——直式手機的高度是比寬度
+     更緊的那一邊（battle-ui〈直式手機上整場對戰不需捲動〉的退讓順序：見開き最後才縮）。
+
+     高度那一項怎麼來的：整頁高 = 固定開銷 + .field 上內距（--cw × 0.1 + 8）
+     + 兩個頁槽（2 × (--cw × 1.45 + 8)）+ .pages 的 gap 20，整理成「固定開銷 + 28 + 3.0 × --cw」。
+     固定開銷是量出來的（頁首 33、雙方資訊列、候選縮圖那一列…）：430x932 反解得 362、
+     360x740 得 352，差的那 10px 是縮圖列的高度跟著視窗寬度走。取大的那個再加 28
+     得 390，再補 4px——375x667（iPhone SE 那一檔）量到還差 1px，那一檔的固定開銷
+     又略高一點。所以是 (100vh − 394px) / 3。
+
+     下限 90px，比桌機那一檔的 96 再低一點：375x667（iPhone SE／8 那一檔）算出來是 91px，
+     卡在 96 的話整頁會多 11px，變成「為了 1px 出現一條捲軸」。而規範的退讓順序說的是
+     見開き最後才縮，但仍要縮——不是縮到某個值就改用捲動。再往下才真的讀不了，
+     那時 max() 會接住。
+     上限 190px 原樣保留（平板上不要過大），寬度那一項也原樣保留。 */
+  .field {
+    /* 兩態各自反解一次，取小的那個——卡片在階段交界 SHALL NOT 變大小（原作也不變）。
+
+       選牌態：上內距 0.1cw ＋ 對手槽（只有插圖：0.8cw）＋ gap ＋ 我方槽（1.45cw）
+               ＝ 固定開銷 + 2.35 × --cw
+       結算態：上內距 0.1cw ＋ 兩個完整卡面（2.9cw）＝ 固定開銷 + 3.0 × --cw
+
+       兩個固定開銷差的就是候選列（結算態收起）。數字是量出來的，見 tasks 6.4 的對照表。 */
+    --cw: max(90px, min(calc((100vh - 390px) / 2.35),
+                        calc((100vh - 301px) / 3),
+                        calc((100vw - 44px) / 2), 190px));
+    /* 對手頁槽的高度。選牌態只放插圖——對手還沒開牌，沒有卡面可讀，
+       而原作那一塊本來就是一張插圖（之後要換成滿版背景的也是這一塊）。 */
+    --oh: calc(var(--cw) * 1.45 + 8px);
+  }
+  #battle:not(.settling) .field {
+    --oh: calc((var(--cw) - 2 * var(--cbw)) * 0.80 + 2 * var(--cbw) + 8px);
+  }
+  #battle #opp-page { height: var(--oh); }
+  /* 選牌態的對手卡只畫插圖。用 CSS 而不是換一種渲染：階段切換與轉螢幕都不必重畫，
+     而且 DOM 不變，保留下來的那一頁仍在場上（〈對頁保留至下次選牌〉）。 */
+  #battle:not(.settling) #opp-page .card {
+    height: calc((var(--cw) - 2 * var(--cbw)) * 0.80 + 2 * var(--cbw));
+  }
+  #battle:not(.settling) #opp-page .card .banner,
+  #battle:not(.settling) #opp-page .card .eff,
+  #battle:not(.settling) #opp-page .card .meta { display: none; }
+  /* 結算態收起候選列（教學3：結算中整條不見）。用 display 而不是高度 0：
+     它不該還留著 margin，也不該還吃得到鍵盤焦點。 */
+  #battle.settling #hand { display: none; }
+  /* 場上的卡不畫卡號列：原作場上的卡只有插圖、名稱帶與效果框三樣。卡號是翻卡查資料時
+     要的，不是對局中要讀的——卡片詳情裡仍然查得到。
+     效果框的下限由四行（5em + 8px）放寬為三行：那個下限是替寬螢幕訂的，小卡上字級已經
+     卡在 9px 的地板、卡高卻還在隨 --cw 縮，於是它吃掉四成多的卡高，全由插圖讓。
+     原作量到的卡內比例是 插圖 54 ／ 名稱帶 8 ／ 效果框 34 ／ 卡號列 0。 */
+  #battle .field .card .meta { display: none; }
+  #battle .field .card .eff { min-height: calc(3.75em + 8px); }
+  /* 候選是縮圖，一列六張（battle-ui〈窄螢幕的候選以縮圖呈現〉）。
+     一組佔 2×--cw + 18（卡間距 4 ＋ .cand 內距 12 ＋ 邊框 2），三組再加兩個 10px 列距，
+     外加容器左右 44px——與 .field 那一行同一個常數。所以排得下的上限是 (視窗寬 − 118) / 6。
+     上限 96px：再寬就不是手機了，縮圖沒必要跟著長大。 */
+  .pages { gap: 20px; }
+  .handrow { --cw: min(calc((100vw - 118px) / 6), 96px); gap: 10px; flex-wrap: nowrap; }
+  /* 合計攻擊力抬到縮圖的上緣：完整卡面上它壓在遮罩帶中央（那一帶是卡圖的裝飾邊），
+     縮圖沒有那一帶，照原式子會落在插圖中央，把臉蓋掉。原作是數字的中心大約落在
+     縮圖頂邊、只有星芒的下半壓進插圖——量過教學2 那一排，蓋掉約四成。 */
+  .cand-atk { top: calc(6px + var(--cbw)); }
+  /* 我方那顆合計攻擊力的縱向位移＝對手槽的高度 ＋ gap。對手槽在兩態不一樣高，
+     所以這裡讀 --oh 而不是再抄一次算式。 */
+  #atk-you { top: calc(var(--oh) + 20px + 4px + var(--cbw) + (var(--cw) - 2 * var(--cbw)) * 0.1121); }
+  /* 回合數疊到對手頁槽的左上角，照原作（教學2 畫面左上那塊「R1」小牌子）。
+     絕對定位不佔版面高度，而〈畫面佈局穩定〉禁止的是對局中的位移，不是疊放。
+
+     .fieldaux 原本的 margin-bottom 是在替合計攻擊力的星芒讓位——它的上半截會探出
+     .pages 的上緣。改成絕對定位就讓不了了，那段高度改由 .field 的上內距出，
+     算式照抄，星芒的位置因此一格都沒動。 */
+  .field { position: relative; padding-top: calc(var(--cw) * 0.1 + 8px); }
+  .fieldaux { position: absolute; top: 0; left: 0; z-index: 7;
+    justify-content: flex-start; min-height: 0; margin-bottom: 0; gap: 8px; }
+  .roundinfo { font-size: 11px; padding: 3px 7px; }
+  .roundinfo small { font-size: 10px; }
   .deckpick { gap: 10px; }
-  /* 手機候選頁會換成多列，讓選牌區可以長高而非被切掉。
-     384px＝兩列（候選卡 110px）；同樣是為了候選收起時不塌 */
-  .hand { height: auto; min-height: 384px; }
+  /* 候選是縮圖、一列，高度由 --cw 決定（卡高 = 卡寬 × 0.80 + 兩道卡框），
+     min-height 只負責對局結束候選收起時不塌。 */
+  .hand { margin: 8px 0; height: auto; min-height: 0; }
+  /* 選牌提示（含鍵盤捷徑的說明，〈玩家操作選牌〉要求它在畫面上）縮一號：
+     日文那一句最長（このラウンドの見開きを選ぶ（1〜3 キーでも選べます）），
+     13px 下在 360px 寬會折成兩行，把選牌區撐高 20px——而這一行的高度是釘死的，
+     折行本來就該視為壞掉（見 .handlabel 的註解），不是吸收它。
+     量過：11px 時三語在 360px 寬都還是一行。 */
+  .handlabel { font-size: 11px; margin-bottom: 6px; }
+  /* 對戰記錄改成遮罩式面板：不常駐，所以不佔版面高度；開合也不動任何區域
+     （battle-ui〈畫面佈局穩定〉禁止的是對局中的位移，遮罩層浮在上面，不在版面裡）。
+     與卡片詳情、傷害推導同一種互動——同樣的遮罩、同樣按 Esc 或 ✕ 關掉。 */
+  .logbtn { display: block; }
+  /* 我方那一列的名字曾經被藏起來：記錄鈕當時住在這一列，而 360px 寬下這列只剩 298px、
+     內容已占 254px，日文的「あなた」39px 加上那顆 30px 的鈕就擠不下，整列折成兩行、
+     把版面撐高 17px。記錄鈕搬去 .fieldaux 之後那 30px 還回來了，名字因此留著——
+     兩列的構成要一樣（battle-ui〈日誌入口不佔任一方的資訊列〉），少一邊的名字也是不一樣。
+
+     還回來的 30px 仍不夠讓日文在 360px 下完全寬裕，所以 400px 以下把間距由 10 收到 6：
+     六個間距省下 24px，「あなた」拿回它的 39px。收間距比藏名字好，理由同上。
+     三語 × 430／390／360／320 四檔共 12 組量過，資訊列高一律 34px（單行）。 */
+  @media (max-width: 400px) {
+    .inforow { gap: 6px; }
+  }
+  /* 很窄的手機（320px 那一檔）上資訊列再收一次。頭像與 SET 格各讓一點，間距收到 4。 */
+  @media (max-width: 345px) {
+    .inforow { gap: 4px; }
+    .avatars { gap: 4px; }
+    .avatar { width: 28px; height: 28px; }
+    .setslot { width: 26px; height: 26px; }
+    .logbtn { padding: 3px 7px; font-size: 13px; }
+    /* 兩顆數值藥丸的左右內距也讓一點：名字留著之後（見上）這一檔最長的日文排不下，
+       SET 格會被推出右緣。藥丸收緊不影響可讀性，圖示與數字都沒有變小。 */
+    .gem { padding: 2px 5px 2px 3px; }
+    .stat { padding: 2px 5px; }
+  }
+  #logwrap { display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,.72); align-items: center; justify-content: center; padding: 16px; }
+  #logwrap.open { display: flex; }
+  .logbox { display: flex; flex-direction: column; width: 100%; max-width: 560px;
+    max-height: 80vh; background: var(--panel); border: 2px solid var(--gold);
+    border-radius: 14px; overflow: hidden; }
+  .loghead { display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; border-bottom: 1px solid #2a2014; flex: 0 0 auto; }
+  .loghead h2 { margin: 0; font-size: 16px; color: var(--gold); }
+  /* 面板裡的記錄自己撐開並捲動；min-height: 0 是必要的——flex 子項預設不會縮到
+     內容以下，少了它整個面板會被記錄撐破 80vh。 */
+  #logwrap .log { flex: 1 1 auto; height: auto; min-height: 0; max-width: none;
+    margin: 0; border-radius: 0; }
 }
 
 /* ---------- 寬螢幕雙欄：對戰場置左，選牌區＋記錄移到右側欄（免整頁滾動） ---------- */
@@ -712,7 +1142,9 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
      收起時不塌，取 415px——矮視窗下也還有餘裕（415 + 12 + 120 ≤ 視窗高 − 92）。 */
   #battle > .sidebar > .hand { margin: 0; height: auto; min-height: 415px; flex: 0 0 auto; }
   /* flex-basis 必須是 0：用 auto 會讓 log 被累積的訊息撐高，進而撐開 grid 列、把左欄整路往下推 */
-  #battle > .sidebar > .log { margin: 0; flex: 1 1 0; height: auto; min-height: 120px; overflow-y: auto; }
+  /* 後代而非直接子：記錄外面多包了一層 #logwrap/.logbox（手機上那層是面板），
+     那兩層是 display: contents——不產生盒子，但 `>` 看的是 DOM 樹，仍然會斷。 */
+  #battle > .sidebar .log { margin: 0; flex: 1 1 0; height: auto; min-height: 120px; overflow-y: auto; }
 
   /* 候選頁改一列一組：2×132 卡寬 + 間距與內距 18 = 282px，收在 480px 側欄內。
      先前是一列兩組（--cw 106），效果區加到四行後插圖被壓掉 15%；放大到 132 之後
@@ -724,6 +1156,8 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 
 /* ---------- 牌組編輯器 ---------- */
 .startbtns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
+/* 開始畫面的第二列（準備與學習）緊跟著第一列（開打），兩列是一組而不是兩段。 */
+.startbtns.startbtns-more { margin-top: -2px; }
 button.ghost {
   background: var(--panel); color: var(--ink); border: 1px solid var(--gold2);
   padding: 10px 16px; border-radius: 10px; font-weight: 700; cursor: pointer;
@@ -770,11 +1204,15 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
   display: grid; place-items: center; text-align: center; font-size: 12px;
   color: #7d6f52; border: 2px dashed #3b362c; background: #0d0a06;
 }
+/* ✕ 鈕落在那一對卡的**外側**上角：牌組編輯器的卡圖上印著該卡的攻擊力，而 L/R 的
+   版面是鏡像的（L 卡印右上、R 卡印左上，見 .atkover），所以一對卡的兩個數字都在
+   內側；✕ 擺外側就永遠不會壓到數字。左格固定是 L、右格固定是 R（renderSlots）。 */
 .bd-clear {
   position: absolute; top: 2px; right: 2px; z-index: 3;
   background: rgba(0,0,0,.72); color: var(--ink); border: 1px solid #5d5444;
   border-radius: 50%; width: 20px; height: 20px; line-height: 1; cursor: pointer; font-size: 11px;
 }
+.bd-cell:first-child .bd-clear { left: 2px; right: auto; }
 .bd-foot { text-align: center; font-size: 13px; color: #c9b98f; }
 
 /* 選卡面板 */
@@ -972,8 +1410,15 @@ button.brand:hover { filter: brightness(1.15); }
 .on-pane.off { visibility: hidden; pointer-events: none; }
 
 .tablelist { display: flex; flex-direction: column; gap: 8px; }
+/* 第一欄（桌號）為什麼是 minmax 而不是寫死的 56px：日文的「1 番テーブル」要 78px，
+   56px 會把它折成兩行——而那一列是固定高度，折了也不溢出、不撐高，所以沒有任何斷言
+   會發現（日文就這樣折了兩年，見 ci-first-run-findings）。
+   下限留 56px 是為了讓中文與英文維持原樣：它們只要 43px，靠下限撐回現在的寬度，
+   版面一個像素都不變。多出來的寬度由 .twho 吸收（它有 686px，且會 ellipsis）。
+   不用 auto：auto 會讓中英那一欄縮到 43px，整個列表往左收，那是沒有人要求的改動。 */
 .tablerow {
-  display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 12px;
+  display: grid; grid-template-columns: minmax(56px, max-content) 1fr auto;
+  align-items: center; gap: 12px;
   background: #17150f; border: 1px solid #3a3122; border-radius: 8px; padding: 10px 14px;
 }
 .tablerow .tnum { color: #a08a5a; font-size: 13px; }
@@ -987,9 +1432,13 @@ button.brand:hover { filter: brightness(1.15); }
 }
 
 .roomcode { display: flex; gap: 12px; align-items: center; justify-content: center; margin: 18px 0; }
+/* `user-select: all`，理由與牌組碼那一格相同（見〈牌組碼〉）：複製房號時若拿不到剪貼簿
+   權限（非 https、使用者拒絕），copyRoomCode() 的退路是**幫他把房號選起來**，
+   全域關掉選取會讓那條退路失效——房號就完全複製不走了。單擊即整段選起來也省得用拖曳框。 */
 .roomcode code {
   font-size: 34px; letter-spacing: 0.22em; color: #f4e7c4;
   background: #17150f; border: 1px solid #4a3f28; border-radius: 8px; padding: 10px 18px;
+  user-select: all; -webkit-user-select: all;
 }
 
 /* 連線狀態。固定定位，不佔版面的格子——對戰畫面各區域是固定高度的。 */
@@ -1000,3 +1449,61 @@ button.brand:hover { filter: brightness(1.15); }
   padding: 8px 16px; color: #f0dfb0; font-size: 14px; box-shadow: 0 6px 18px #0009;
 }
 .link-btns { display: flex; gap: 8px; }
+
+/* ---------- 傷害的計算過程 ---------- */
+/* 與卡片詳情同一種面板，不同的是內容：一欄標籤、一欄運算、一欄套用後的值。
+   三欄用 grid 而不是表格，因為標籤那一欄要放得下可點的卡名按鈕。 */
+.dmg-box { display: block; max-width: 520px; padding: 18px 20px; }
+/* padding-right 讓出關閉鈕的位置：總傷害靠右，不讓的話兩者會疊在一起 */
+.dmg-head { display: flex; justify-content: space-between; align-items: baseline;
+            gap: 12px; border-bottom: 1px solid var(--gold2); padding-bottom: 8px;
+            padding-right: 28px; }
+.dmg-title { font-weight: 700; }
+.dmg-total { color: var(--gold); font-weight: 700; font-size: 1.15em; white-space: nowrap; }
+.dmg-rows { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 14px;
+            margin-top: 10px; max-height: 50vh; overflow-y: auto; }
+.dmg-rows > * { padding: 3px 0; }
+.dmg-label { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.dmg-op { color: #c9b98f; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dmg-after { text-align: right; font-variant-numeric: tabular-nums; }
+/* 最後一列是結果，和上面的推導之間拉開 */
+.dmg-rows .dmg-row-result { border-top: 1px solid var(--gold2); margin-top: 4px;
+                            padding-top: 6px; font-weight: 700; }
+.dmg-rows .dmg-row-result.dmg-after { color: var(--gold); }
+/* 自訂數值：和規則說明用同一個記號，兩處說的是同一件事 */
+.dmg-house { color: #8a7a55; font-size: .85em; }
+
+/* ---------- 牌組碼 ---------- */
+
+/* 碼是 38 個字元加 9 個分隔符，等寬字體才看得出哪個位置抄錯了。
+   `user-select: all` 讓單擊就整段選起來——剪貼簿不可用時（非 https、舊瀏覽器）
+   那是唯一的退路，不能讓人用拖曳的去框 47 個字元。
+
+   用 textarea 兩行而不是 input 一行：47 個字元在 360px 的手機上要 ~423px，一行放
+   不下就會把開頭捲走。捲走不影響複製（選取涵蓋全部），但「唸得出來、抄得下來」就做
+   不到了，而那正是短碼存在的理由。以 `-` 分組後換行剛好落在組與組之間。 */
+.codebox {
+  width: 100%; box-sizing: border-box;
+  background: #0d0a06; color: var(--ink); border: 1px solid var(--gold2);
+  border-radius: 8px; padding: 8px 10px;
+  font-family: ui-monospace, monospace; font-size: 13px; letter-spacing: .06em;
+  text-align: center; user-select: all;
+  resize: none; overflow-wrap: anywhere; line-height: 1.45;
+}
+.codebox:focus { outline: none; border-color: var(--gold); }
+
+/* 結算畫面的碼：按鈕按下去才出現，所以平時不佔高度（量過的結算版面不因此改變）。 */
+#deck-code-out { margin: 8px 0 0; }
+#deck-code-msg { margin: 4px 0 0; }
+
+/* 編輯器的貼碼列。輸入框吃掉剩餘寬度，兩顆按鈕不縮。 */
+.bd-codebar { display: flex; gap: 8px; align-items: center; margin: 8px 2px 0; }
+.bd-codebar .codebox { flex: 1 1 auto; min-width: 0; }
+.bd-codebar button { flex: 0 0 auto; padding: 8px 12px; font-size: 14px; }
+
+/* 匯出／匯入裡的單副短碼列。窄螢幕上換行，免得按鈕被擠扁。 */
+.io-coderow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.io-coderow .codebox { flex: 1 1 220px; min-width: 0; }
+.io-coderow button { flex: 0 0 auto; }
+.hint.ok { color: #86d08a; }
+.hint.bad { color: #e2a090; }

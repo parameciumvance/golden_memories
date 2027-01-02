@@ -25,8 +25,38 @@ const api = (path, opts) => fetch(path, { cache: "no-cache", ...opts }).then(asy
   return data;
 });
 
-/* 例外要給人看時一律經這裡：有結構化理由就按當前語言成句，沒有就退回原訊息。 */
-const errText = (e) => (e && e.issue ? reasonText(e.issue) : (e && e.message) || "");
+/* 例外要給人看時一律經這裡：有結構化理由就按當前語言成句，沒有就退回原訊息。
+
+   理由有兩種形狀：單一條（`{code, values}`，大多數端點）與一串（`{errors: [...]}`，
+   牌組驗證與牌組碼——一副牌可能同時犯好幾條，只說第一條等於叫玩家一條一條試）。 */
+const errText = (e) => {
+  if (!e || !e.issue) return (e && e.message) || "";
+  return Array.isArray(e.issue.errors) ? reasonsText(e.issue.errors) : reasonText(e.issue);
+};
+
+/* 開局當時伺服器的 boot id（/api/meta）。對局只活在伺服器的行程記憶體裡，行程一換就
+   全數不見——記下它，之後對局查不到時才分得出是「伺服器換過一輪」還是這個 id 本來就
+   不存在。不用版本號：同一版的容器重啟版本字串一模一樣。 */
+let bootAtStart = null;
+
+/* 對局查不到時該說什麼。
+
+   必須**重抓** /api/meta，不能讀啟動時抓的那份 META——重啟之後它還是舊的，拿它比對
+   永遠相等，等於沒做。/api/ 的回應帶 no-store、api() 又用 cache: "no-cache"，重抓拿得到
+   新值。
+
+   抓不到就不猜（伺服器可能正在重啟，那一趟也會失敗）：退回原本的說法。謊稱重啟過與
+   謊稱沒重啟一樣糟。
+
+   只在錯誤路徑上多這一趟，平時不花。 */
+async function matchGoneText(e) {
+  if (!e || !e.issue || e.issue.code !== "match_not_found" || !bootAtStart) return errText(e);
+  try {
+    const fresh = await api("/api/meta");
+    if (fresh.boot_id && fresh.boot_id !== bootAtStart) return I18n.t("battle.serverRestarted");
+  } catch (_) { /* 伺服器可能正在重啟 */ }
+  return errText(e);
+}
 
 const PLAYER = 0, OPP = 1;
 
@@ -79,6 +109,13 @@ const state = {
   slotted: [],                // 依槽位排好的候選（鍵盤 1/2/3 對應視覺位置）
   // 新回合開始到雙方開牌之間，事件帶的 atks 一律不採用，見 updateBoard 的註解
   atkFrozen: true,
+  /* 畫面上的數字目前走到哪。與 state.board 分開的理由：數值是一格一格跳過去的，
+     跳到一半時「盤面是多少」與「畫面寫著多少」本來就不同，而只有前者可以拿來做判斷。
+     名字不叫 shown——state.board.shown 已經是「這一側有沒有開著頁」了。 */
+  display: { atks: [0, 0], hearts: [0, 0], shields: [0, 0] },
+  // 正在預覽、尚未送出的那一組：{index, page, el}。null 表示還沒選。
+  preview: null,
+  tickers: { atks: [null, null], hearts: [null, null], shields: [null, null] },
 };
 
 // ---------- 卡號工具 ----------
@@ -250,6 +287,11 @@ function reasonText(iss) {
   const v = { ...(iss?.values || {}) };
   if (v.side) v.side = I18n.t("side." + v.side);
   if (v.slot) v.slot = I18n.t("slot." + v.slot);
+  /* 清單型的值（如重複卡出現在哪幾對頁）在這裡接成一串。交給 interpolate 的 String()
+     會接成 "1,2"——分隔符是語言的事，而伺服器只給種類與值，不給標點。 */
+  for (const k of Object.keys(v)) {
+    if (Array.isArray(v[k])) v[k] = v[k].join(I18n.t("common.listSep"));
+  }
   let code = iss?.code || "illegal";
   // 卡片未實作但資料沒給原因時，別讓文案長出一對空括號
   if (code === "card_unimplemented" && !v.why) code = "card_unimplemented_no_reason";
@@ -273,10 +315,22 @@ function fillDeckSelects() {
   const keep = { you: $("your-deck").value, ai: $("ai-deck").value };
   for (const [sel, withCustom] of [[$("your-deck"), true], [$("ai-deck"), false]]) {
     sel.innerHTML = "";
+    /* 兩條隨機的路排在最前面。對手那側預設就停在「隨機組一副」——每局換一個對手，
+       是這個選項存在的理由（random-deck〈對手預設就是隨機組的〉）。 */
+    for (const src of RANDOM_SOURCES) {
+      const o = document.createElement("option");
+      o.value = src.value;
+      o.textContent = src.label();
+      o.title = src.why();
+      sel.appendChild(o);
+    }
     for (const d of META.decks) {
       const o = document.createElement("option");
       o.value = d.id;
       const ch = d.character ? tx(d.character.name, d.character.name_ja) : "";
+      /* pages 只有「不合法」那個樣板用得到——合法的牌組一定是 12 對頁
+         （DECK_PAGES = 候選數 + 最大回合數 − 1，頁數不符的牌組 API 直接擋掉），
+         每副都印同一個數字等於沒說。不合法時它反而說明了為什麼不合法，所以留著。 */
       const vals = { name: presetDeckName(d), ch, pages: d.pages, hp: d.hp };
       o.textContent = ch ? I18n.t("deck.option", vals) : I18n.t("deck.optionNoChar", vals);
       if (d.skills?.length) o.title = d.skills.map((sk) => I18n.t("deck.skillLine", {
@@ -305,10 +359,14 @@ function fillDeckSelects() {
       });
     }
   }
-  if (keep.you) $("your-deck").value = keep.you;
-  if (keep.ai) $("ai-deck").value = keep.ai;
-  else if (META.decks.length > 1) $("ai-deck").selectedIndex = 1;
-  if (!$("your-deck").value) $("your-deck").selectedIndex = 0;
+  /* 先清空再塞回去：選單重畫後 value 會自動停在第一個選項（也就是「隨機挑一副」），
+     那是個真值，用 `if (!value)` 判斷不出「剛才選的那副已經不在了」。 */
+  $("your-deck").value = keep.you || "";
+  $("ai-deck").value = keep.ai || "";
+  /* 你這側預設第一副預設牌組：初次進來就被丟進一場不知道自己用什麼的對局，
+     比「每局換一個對手」難接受得多。隨機是選出來的，不是預設給你的。 */
+  if (!$("your-deck").value) $("your-deck").value = META.decks[0]?.id || RANDOM_BUILD;
+  if (!$("ai-deck").value) $("ai-deck").value = RANDOM_BUILD;
   syncEditBtn();
   syncStartBtn();
   syncDeckFaces();
@@ -320,7 +378,27 @@ function fillDeckSelects() {
  * 用的是對戰中那兩個頭像的同一份資料與同一個裁切（avatarStyle）：頭像沒有獨立素材，
  * 是專用卡卡面角落星框裡的那張臉。這裡不給點擊——能力在下拉的 title 裡，
  * 而開始畫面上多一個會跳出浮層的東西只會擋住它自己要做的事。 */
+/* 兩個隨機來源（random-deck〈牌組來源包含兩條隨機的路〉）。它們是**來源**不是某一副牌：
+   停在這裡時，實際用哪一副由伺服器在每一局開始時決定，所以角色與初始 HP 在開局前
+   並不存在。差別只在來源——一個是現成的，一個是當場組的。 */
+const RANDOM_PICK = "random:pick";
+const RANDOM_BUILD = "random:build";
+
+/* 文案寫成字面呼叫而不是 `t(cond ? "a" : "b")`：雙向掃描只認 `t("字面值")`，
+   動態拼出來的鍵會被當成沒人用而報成廢棄文案（見 test_i18n）。 */
+const RANDOM_SOURCES = [
+  { value: RANDOM_PICK,
+    label: () => I18n.t("deck.randomPick"),
+    why: () => I18n.t("deck.randomPickWhy") },
+  { value: RANDOM_BUILD,
+    label: () => I18n.t("deck.randomBuild"),
+    why: () => I18n.t("deck.randomBuildWhy") },
+];
+const randomSource = (value) => RANDOM_SOURCES.find((r) => r.value === value);
+const isRandom = (value) => Boolean(randomSource(value));
+
 function deckCharacter(value) {
+  if (isRandom(value)) return null;       // 還沒決定，不是「查不到」
   if (!value) return null;
   if (value.startsWith("custom:")) {
     const spec = customDecks()[value.slice(7)];
@@ -335,7 +413,19 @@ function syncDeckFaces() {
 }
 
 function renderFaces(selId, boxId) {
-  const ch = deckCharacter($(selId).value);
+  const value = $(selId).value;
+  /* 來源是隨機時，角色與初始 HP 在開局前並不存在（random-deck〈隨機來源在開局前沒有
+     角色與初始 HP〉）。畫兩個「？」而不是留白，也不是先畫一位之後再換掉——顯示一個
+     會被換掉的值，比不顯示更難讀。兩個格子佔的位置與真頭像一樣，所以版面不跳。 */
+  if (isRandom(value)) {
+    const nm = I18n.t("deck.undecided");
+    $(boxId).innerHTML = [0, 1].map(() =>
+      `<span class="avatar noart undecided" role="img"
+        title="${esc(nm)}" aria-label="${esc(nm)}"
+        ><span class="initial">?</span></span>`).join("");
+    return;
+  }
+  const ch = deckCharacter(value);
   const slots = ch ? [[ch.avatar, tx(ch.name, ch.name_ja)],
                       [ch.partner_avatar, tx(ch.partner, ch.partner_ja)]] : [];
   $(boxId).innerHTML = slots.map(([av, nm]) => {
@@ -350,7 +440,11 @@ function renderFaces(selId, boxId) {
 /* 編輯鈕一直都能按：選預設牌組時是「以它為底複製一份來改」（預設牌組本身不動），
    選自訂牌組時才是真的編輯它。按鈕上要寫清楚待會會發生哪一件事。 */
 function syncEditBtn() {
-  const mine = $("your-deck").value.startsWith("custom:");
+  const value = $("your-deck").value;
+  /* 隨機來源沒有哪一副可以當底——它還不是一副牌。停用而不是藏起來：
+     按鈕消失會讓那一列的寬度變動（battle-ui〈畫面佈局穩定〉）。 */
+  $("edit-btn").disabled = isRandom(value);
+  const mine = value.startsWith("custom:");
   $("edit-btn").textContent = mine ? I18n.t("start.editThisDeck") : I18n.t("start.editAsBase");
 }
 
@@ -364,6 +458,11 @@ function syncStartBtn() {
   note.textContent = "";
   note.title = "";
   $("start-btn").disabled = false;
+  if (isRandom(value)) {
+    // 還沒決定用哪一副，沒有合法性可言——真正用上的那副由伺服器驗
+    note.textContent = randomSource(value).why();
+    return;
+  }
   if (!value.startsWith("custom:")) return;    // 預設牌組一定合法，不必等
   note.textContent = I18n.t("common.checking");
   deckStatusOf(value).then((st) => {
@@ -396,7 +495,9 @@ async function startMatch() {
       body: JSON.stringify(matchBody()),
     });
     state.matchId = data.match_id;
+    bootAtStart = META && META.boot_id;
     state.maxHp = [data.snapshot.you.hp, data.snapshot.opponent.hp];
+    rememberMyDeck(data.your_deck);
     clearLog();
     $("start").classList.add("hidden");
     $("battle").classList.remove("hidden");
@@ -411,12 +512,22 @@ async function startMatch() {
 /* 自訂牌組不在伺服器上，所以開局時整副隨請求送過去（deck_spec）。
    引擎照樣會驗一次——規則權威在引擎，編輯器的即時檢查只是回饋。 */
 function matchBody() {
-  return { opponent_deck: $("ai-deck").value, ...deckBody($("your-deck").value) };
+  return { ...opponentBody($("ai-deck").value), ...deckBody($("your-deck").value) };
+}
+
+/* 對手那側的欄位名不一樣（`opponent_deck` / `opponent_random`），但「是哪一種」的
+   判斷只該有一處，所以借 deckBody 判完再改名。對手不吃自訂牌組，只會是這兩種。 */
+function opponentBody(value) {
+  const body = deckBody(value);
+  return body.random_deck ? { opponent_random: body.random_deck }
+                          : { opponent_deck: body.deck };
 }
 
 /* 牌組選單的值 → 請求裡的牌組欄位。單人對局、開房、加入、入座，四個入口共用這一個：
    自訂牌組要整副送過去，預設牌組只要名字，而「哪一種」只該判斷一次。 */
 function deckBody(value) {
+  if (value === RANDOM_BUILD) return { random_deck: { kind: "build" } };
+  if (value === RANDOM_PICK) return { random_deck: randomPickPool() };
   if (!value.startsWith("custom:")) return { deck: value };
   const spec = customDecks()[value.slice(7)];
   if (!spec) throw issueError("custom_deck_missing");
@@ -426,11 +537,42 @@ function deckBody(value) {
   };
 }
 
+/* 「隨機挑一副」的候選。
+
+   為什麼由這裡送而不是伺服器自己找：自訂牌組不存在於伺服器（battle-api〈自訂牌組的
+   驗證與使用〉），它無從得知這個人櫃子裡有什麼。預設牌組以名字給就夠，自訂牌組要
+   整副送過去。
+
+   不合法的自訂牌組先在這裡濾掉——抽到一副開不了局的牌組，等於這個選項壞了。
+   伺服器收到之後仍會再濾一次：規則權威在引擎，這裡只是少送幾副。
+   合法性問的是既有的那份快取，還沒問到答案的一律先送，讓伺服器去判。 */
+function randomPickPool() {
+  const decks = (META?.decks || []).map((d) => d.id);
+  const mine = customDecks();
+  const specs = [];
+  for (const id of Object.keys(mine)) {
+    if (settledDeckStatus["custom:" + id]?.ok === false) continue;
+    const spec = mine[id];
+    specs.push({ name: spec.name, character: spec.character,
+                 skills: spec.skills, pages: spec.pages });
+  }
+  return { kind: "pick", decks, specs };
+}
+
 // ---------- 卡片 / 頁面渲染 ----------
 
-function cardEl(c, { mini = false } = {}) {
+/* thumb＝縮圖：只畫插圖，不畫名稱列、效果框與卡號列（battle-ui〈窄螢幕的候選以縮圖呈現〉）。
+ *
+ * 為什麼不是把整張卡等比縮小：卡片內部是「名稱列／效果四行／卡號列高度固定，插圖吸收
+ * 剩餘」，卡愈小插圖佔比愈低——72px 寬的卡只剩約 10px 高的插圖，一條縫而已。
+ * 原作的縮圖就是插圖本身（量過教學2 那一排：插圖視窗 60x48 = 1:0.8），而 .art.hasimg
+ * 已經把卡圖裁成同一個比例，所以縮圖不需要另一套裁切。
+ *
+ * 讀效果靠預覽：點一下就把那一組完整畫到主畫面上。右鍵的卡片詳情也還在。 */
+function cardEl(c, { mini = false, thumb = false, showAtk = false } = {}) {
   const el = document.createElement("div");
-  el.className = `card ${c ? c.rarity : "c"} ${c ? c.color : ""}` + (mini ? " mini" : "");
+  el.className = `card ${c ? c.rarity : "c"} ${c ? c.color : ""}`
+    + (mini ? " mini" : "") + (thumb ? " thumb" : "");
   if (!c) { el.innerHTML = `<div class="eff">${esc(I18n.t("card.none"))}</div>`; return el; }
   el.dataset.number = c.number;
   el.title = I18n.t("card.rightClickHint");
@@ -448,13 +590,20 @@ function cardEl(c, { mini = false } = {}) {
       art.textContent = "";
       art.classList.add("hasimg");
       art.appendChild(wrap);
+      // 備援數字一律移除：showAtk 時卡圖上那個數字由 artWithOverlay 畫在遮罩裡，
+      // 位置與字級都跟著遮罩走，不是把這一個留在原處。
       atkBadge.remove();
       // 卡圖是後到的，而它一到就換一種插圖區高度（.art.hasimg），效果區跟著改變高度，
       // 於是溢不溢出也跟著變——圖到了要重新量這張卡。
       if (el.isConnected) markClipped(el);
-    });
+      // 縮圖不印單張攻擊力（見下面的 thumb 那一行）——開關與它一起擋，
+      // 不靠「目前沒有呼叫點同時傳兩個」這種巧合。
+    }, { showAtk: showAtk && !thumb });
   }
   el.appendChild(art);
+  /* 縮圖到此為止。卡圖印的攻擊力那塊補丁掛在 .artwrap 裡，一併繼承——所以縮圖上
+     不會冒出單張的攻擊力，只有該組的合計，與原作一致。 */
+  if (thumb) { atkBadge.remove(); return el; }   // 縮圖上不畫單張攻擊力，只有該組的合計
   const banner = document.createElement("div");
   banner.className = "banner";
   banner.textContent = tx(c.name, c.name_ja, c.number);
@@ -470,7 +619,13 @@ function cardEl(c, { mini = false } = {}) {
   el.appendChild(eff);
   const meta = document.createElement("div");
   meta.className = "meta";
-  meta.innerHTML = `<span>${c.number}</span><span>${(c.rarity || "").toUpperCase()}</span>`;
+  // 中間格是屬性。它不是裝飾：22 張卡的效果以「自己開的是某屬性的見開き」為發動條件，
+  // 兩個角色能力也只加成特定屬性的見開き——選牌時三組六張同時在場，這件事得在卡面上
+  // 看得到，不能只有右鍵的卡片詳情查得到。沒有屬性的卡不插這一格，也不留空位。
+  const attr = tx(c.attribute, c.attribute_ja);
+  meta.innerHTML = `<span class="num">${c.number}</span>`
+    + (attr ? `<span class="attr">${esc(attr)}</span>` : "")
+    + `<span class="rar">${(c.rarity || "").toUpperCase()}</span>`;
   el.appendChild(meta);
   return el;
 }
@@ -486,7 +641,7 @@ function cardEl(c, { mini = false } = {}) {
  * 尺寸驗收方式：把遮罩畫進 180 張卡圖做成接觸印樣，看有沒有白字漏在外面。
  * 覆蓋層掛在一層與卡圖等大的 .artwrap 裡，百分比才是對卡圖本身算的——.art 會把卡圖
  * 下半截裁掉，直接拿 .art 當基準會算錯。 */
-function artWithOverlay(c, onReady) {
+function artWithOverlay(c, onReady, { showAtk = false } = {}) {
   const img = new Image();
   img.className = "artimg";
   img.alt = "";
@@ -498,6 +653,21 @@ function artWithOverlay(c, onReady) {
     over.className = "atkover " + (c.number.endsWith("L") ? "right" : "left");
     over.setAttribute("aria-hidden", "true");   // 純遮罩，沒有內容可讀
     wrap.appendChild(over);
+    /* 逐張檢視的場合（卡片詳情、牌組編輯器、挑卡視窗）在遮罩那一格補印這張卡的
+       實際攻擊力——c.atk 是 card_view 給的 effective_atk，已經含金色化的 +1，
+       正是引擎實際用的那個值。場上與候選不走這條：那裡照原作只畫見開き的合計。
+       數字另外掛一個元素、不塞進 .atkover，因為遮罩是 aria-hidden 的純背景。 */
+    if (showAtk) {
+      const num = document.createElement("div");
+      num.className = "atk " + (c.number.endsWith("L") ? "right" : "left");
+      // 閃電先進、數字後進：卡面上數字是壓在閃電上的。
+      num.appendChild(StatIcons.cardBolt());
+      const text = document.createElement("span");
+      text.className = "atknum";
+      text.textContent = c.atk;
+      num.appendChild(text);
+      wrap.appendChild(num);
+    }
     onReady(wrap);
   };
   img.src = c.image;
@@ -603,6 +773,8 @@ function pageInner(page, opts) {
 function atkBurst(val) {
   const burst = document.createElement("span");
   burst.className = "atk-burst";
+  // 閃電先進、數字後進：原作的數字是壓在閃電上的，交叉處正好被數字蓋住。
+  burst.appendChild(StatIcons.burstBolts());
   const num = document.createElement("span");
   num.className = "atk-num";
   num.textContent = String(val);
@@ -610,17 +782,55 @@ function atkBurst(val) {
   return burst;
 }
 
+/* 合計攻擊力著色時拿來比的基準：**兩張卡的攻擊力本身**，連號的 +2 要先扣掉。
+ *
+ * 為什麼扣：那個 +2 是「這一組連號」掙來的，是玩家選牌換來的加成，不是這一頁本來
+ * 的樣子。不扣的話連號頁的基準等於它自己，於是連號永遠不上色——而連號正是選牌時
+ * 最該看得出來的一件事。扣掉之後，連號且沒被動過手腳的那一頁會是綠的。
+ *
+ * 為什麼不改引擎的 round_initial_atk：那是**規則的一部分**，01-177L
+ * 「【攻が初期値より低いとき】攻+15」讀的就是它，含不含 +2 會改變那張卡發不發動
+ * （engine/effects 的 atkDownFromInitial）。所以這裡另算一個只供呈現的值，
+ * 場上與候選走同一條算式——兩邊各寫一份就會各自漂移。 */
+function atkColourBase(atk, consecutive) {
+  const bonus = (META.rule_numbers || {}).consecutiveBonus || 0;
+  return atk - (consecutive ? bonus : 0);
+}
+
+/* 合計比基準高是增加色、低是減少色、一樣就不上色。抽出來是為了讓場上與候選
+ * 共用同一個判斷——顏色語彙沿用卡面效果文那一套（--n-up／--n-down）。 */
+function atkTrendClass(now, base) {
+  if (now > base) return "num-up";
+  if (now < base) return "num-down";
+  return "";
+}
+
+/* 比的是引擎給的目標值，不是跳號途中顯示到哪了：數字從 20 走到 15 的路上會經過
+ * 19、18…，跟著顯示值比的話顏色要到第一格才變紅，看起來像「數字先動、顏色後追」。
+ * 顏色在事件抵達的那一刻就定下來，數字再慢慢走過去。 */
+function atkTrend(idx) {
+  const b = state.board;
+  if (!b || !b.shown[idx] || !b.baseAtks) return "";
+  return atkTrendClass(b.atks[idx], atkColourBase(b.baseAtks[idx], b.consecutives[idx]));
+}
+
 function renderAtkTotal(side) {
   const idx = side === "opp" ? OPP : PLAYER;
   const b = state.board;
   const el = $("atk-" + side);
   const shown = b && b.shown[idx];
-  const val = shown ? String(b.atks[idx]) : "–";
+  // 數字讀顯示值（跳號走到哪就寫到哪），顏色讀目標值（見 atkTrend）。
+  const val = shown ? String(state.display.atks[idx]) : "–";
   const changed = el.dataset.val !== undefined && el.dataset.val !== val && shown;
   el.dataset.val = val;
   el.classList.toggle("empty", !shown);
   el.textContent = "";
-  el.appendChild(atkBurst(val));
+  const burst = atkBurst(val);
+  // 增減色沿用卡面效果文那一套（--n-up／--n-down）：同一件事在同一個畫面上
+  // 有兩種顏色語彙，玩家得各記一套。
+  const trend = atkTrend(idx);
+  if (trend) burst.querySelector(".atk-num").classList.add(trend);
+  el.appendChild(burst);
   if (changed) pulse(el.querySelector(".atk-num"), "bump");
 }
 
@@ -631,7 +841,16 @@ function renderPageSlot(slotId, page, { flip = false } = {}) {
   if (state.board) {
     state.board.shown[idx] = !!page;
     state.board.consecutives[idx] = !!(page && page.consecutive);
-    if (page) state.board.atks[idx] = page.atk;
+    // 剛畫上去的頁還沒有任何效果作用於其上，所以基準就是它自己——不跟著設的話，
+    // 上一回合留下來的基準會拿來跟這一頁比，預覽一畫上去就先上了色。
+    if (page) {
+      state.board.atks[idx] = page.atk;
+      state.board.baseAtks[idx] = page.atk;
+      // 新畫上去的一頁直接顯示它自己的攻擊力，不從上一頁的數字跳上來——
+      // 那不是「這個值變了」，是換了一頁。跳號留給效果造成的增減。
+      stopTick("atks", idx);
+      state.display.atks[idx] = page.atk;
+    }
   }
   renderAtkTotal(side);
   slot.innerHTML = "";
@@ -672,15 +891,18 @@ function barHtml(side, b, idx) {
       ${avatarsHtml(idx)}
       <span class="pname">${esc(name)}</span>
       <span class="gem heart" id="heart-${side}" title="${esc(I18n.t("battle.heart"))}"
-        >${StatIcons.statIconHtml("heart", I18n.t("icon.name.heart"))}${b.hearts[idx]}</span>
-      <span class="stat shield ${b.shields[idx] ? "" : "off"}" id="shield-${side}"
+        >${StatIcons.statIconHtml("heart", I18n.t("icon.name.heart"))}<span class="statnum"
+        >${state.display.hearts[idx]}</span></span>
+      <span class="stat shield ${state.display.shields[idx] ? "" : "off"}" id="shield-${side}"
         title="${esc(I18n.t("battle.shield", { n: b.shields[idx] }))}"
-        >${StatIcons.statIconHtml("shield", I18n.t("icon.name.shield"))}${b.shields[idx]}</span>
+        >${StatIcons.statIconHtml("shield", I18n.t("icon.name.shield"))}<span class="statnum"
+        >${state.display.shields[idx]}</span></span>
       <button type="button" class="setslot ${b.sets[idx] ? "held" : "empty"}" id="set-${side}"
         data-setowner="${idx}"
         title="${esc(b.sets[idx]
           ? (idx === PLAYER ? I18n.t("battle.setHeldYours") : I18n.t("battle.setHeldOpp"))
-          : I18n.t("battle.setEmpty"))}">SET</button>
+          : I18n.t("battle.setEmpty"))}"
+        >${StatIcons.statIconHtml("set", I18n.t("icon.name.set"))}</button>
     </div>`;
 }
 
@@ -795,6 +1017,7 @@ document.addEventListener("click", (e) => {
   if (btn) { showSkillPop(btn); return; }
   const slot = e.target.closest?.(".setslot");
   if (slot) { showSetDetail(+slot.dataset.setowner); return; }
+  if (e.target.closest?.(".logbtn")) { openLog(); return; }
   if (!e.target.closest?.("#skillpop")) hideSkillPop();
 });
 
@@ -817,6 +1040,24 @@ function showSetDetail(owner) {
   if (!card) { say(I18n.t("battle.setSource", { source: set.source })); return; }
   showCardDetail(card, I18n.t("battle.setNote", { round: set.registered_round }));
 }
+/* 對戰記錄的面板。寬螢幕上記錄常駐在側欄裡，這兩個函式只動外殼的 open——
+   外殼在寬螢幕是 display: contents，加不加 open 都不產生盒子，所以同一段程式兩邊通用，
+   不必問「現在是不是手機」。開關不碰對局狀態，也不讓演出前進或倒退
+   （battle-ui〈結算回饋〉：日誌非常駐時入口要固定可達）。 */
+function openLog() { $("logwrap").classList.add("open"); $("log-close").focus(); }
+function closeLog() { $("logwrap").classList.remove("open"); }
+
+/* 直式手機的頂列選單（規則／語言／版本）。寬螢幕上那三樣本來就攤在頂列，
+   menuopen 在那邊沒有對應的樣式，加了也不會變，所以同一段程式兩邊通用。 */
+function closeMenu() {
+  $("topbar").classList.remove("menuopen");
+  $("menu-btn").setAttribute("aria-expanded", "false");
+}
+function toggleMenu() {
+  const on = $("topbar").classList.toggle("menuopen");
+  $("menu-btn").setAttribute("aria-expanded", on ? "true" : "false");
+}
+
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideSkillPop(); });
 window.addEventListener("resize", () => placeSkillPop(currentPopButton()));
 
@@ -831,6 +1072,109 @@ function renderBars() {
 }
 
 /* 把某欄位的變化套到畫面，並在數值變動時給視覺反饋 */
+/* ---------- 數值逐格跳號 ----------
+ *
+ * 合計攻擊力、心之力與盾的變化一格一格走過去：變化的方向與幅度本身就是演出的一部分，
+ * 瞬間換掉只剩下結果。HP 不跳——單次傷害動輒數十點，逐格跳會把一次攻擊拖成好幾秒。
+ *
+ * 三件事決定了這個寫法：
+ * 1. **不阻塞演出。** ticker 自己跑，step() 照原本的節拍 await。寫成 await tick(...)
+ *    會把每一則事件的節拍都拉長。
+ * 2. **同一項不重起。** 下一則事件來時只是換了目標，ticker 每一格都重讀 state.board，
+ *    所以會從當前顯示的值續跳，不會回頭重來，也不會有兩段跳號同時進行。
+ * 3. **總時長有預算。** 每格的間隔由差值分攤，再夾在上下限之間：差 1 格時是一次
+ *    看得見的停頓，差 30 格時也不會跳成好幾秒。
+ */
+const TICK_BUDGET_MS = 300;   // 一次跳號想花掉的總時間
+const TICK_MIN_MS = 10;       // 每格最短：再短就只是糊成一團
+const TICK_MAX_MS = 110;      // 每格最長：差 1~2 格時不要快到看不見
+
+function tickGap(dist) {
+  if (dist <= 0) return TICK_MAX_MS;
+  return Math.min(TICK_MAX_MS, Math.max(TICK_MIN_MS, Math.round(TICK_BUDGET_MS / dist)));
+}
+
+/* 把某一項的某一側畫出來。只改那個數字，不整段重繪資訊列——
+ * renderBars() 要連頭像、SET 格、先攻徽章一起重建，每一格都做一次太貴。 */
+function paintStat(field, idx) {
+  const side = idx === PLAYER ? "you" : "opp";
+  if (field === "atks") {
+    const el = $("atk-" + side);
+    const num = el.querySelector(".atk-num");
+    /* 跳號途中只有數字在變，星芒那一整顆不必每格重建一次——量過：差 20 格時
+       整顆重建會把 300ms 的預算吃成將近 900ms，與 effect_applied 的節拍完全脫節。
+       顏色每次都跟著同步：它讀的是目標值（atkTrend），所以事件一到就該變，
+       不能等跳號走完。 */
+    if (num && state.board && state.board.shown[idx]) {
+      num.textContent = String(state.display.atks[idx]);
+      el.dataset.val = num.textContent;
+      const trend = atkTrend(idx);
+      num.classList.toggle("num-up", trend === "num-up");
+      num.classList.toggle("num-down", trend === "num-down");
+      return;
+    }
+    renderAtkTotal(side);
+    return;
+  }
+  const el = $(`${field === "hearts" ? "heart" : "shield"}-${side}`);
+  const num = el && el.querySelector(".statnum");
+  if (num) num.textContent = String(state.display[field][idx]);
+  // 盾歸零時整顆要暗下來，那是 barHtml 裡的 class，這裡跟著切。
+  if (field === "shields" && el) el.classList.toggle("off", !state.display.shields[idx]);
+}
+
+function stopTick(field, idx) {
+  const t = state.tickers[field];
+  if (t[idx]) { clearTimeout(t[idx]); t[idx] = null; }
+}
+
+/* 把某一項推向 state.board 的值。已經在跑的 ticker 不重起——它下一格自己會讀到新目標。
+ *
+ * 間隔一個目標只算一次，不是每一格都照**剩餘**距離重算：那樣越接近目標每格越慢
+ * （剩 1 格時 tickGap 回的是上限），20 格的總時長會變成預算的三倍左右——量過 860ms。
+ * 目標換了才重新定速，所以「差 1 格的慢速」不會被帶進後面那段差 40 格的跳號裡。 */
+function tickTo(field, idx) {
+  // 先畫一次：顏色與空／滿狀態讀的是目標值，事件一到就該反映，不能等跳號走完。
+  // 數字這一下仍寫當前顯示值，所以看起來就是「顏色先定、數字再走過去」。
+  paintStat(field, idx);
+  if (state.tickers[field][idx]) return;
+  if (!state.board) return;
+  let target = state.board[field][idx];
+  let gap = tickGap(Math.abs(target - state.display[field][idx]));
+  if (target === state.display[field][idx]) return;
+  const stepOnce = () => {
+    state.tickers[field][idx] = null;
+    const now = state.board ? state.board[field][idx] : target;
+    if (now !== target) {            // 目標換了：重新定速，從當前顯示的值續跳
+      target = now;
+      gap = tickGap(Math.abs(target - state.display[field][idx]));
+    }
+    const cur = state.display[field][idx];
+    if (cur === target) { paintStat(field, idx); return; }
+    if (state.skip) { state.display[field][idx] = target; paintStat(field, idx); return; }
+    state.display[field][idx] = cur + Math.sign(target - cur);
+    paintStat(field, idx);
+    state.tickers[field][idx] = setTimeout(stepOnce, gap);
+  };
+  state.tickers[field][idx] = setTimeout(stepOnce, state.skip ? 0 : gap);
+}
+
+/* 讓顯示值追上盤面。instant：不跳號，直接到位（開新局、離開對局、按下跳過）。 */
+function syncDisplay({ instant = false } = {}) {
+  if (!state.board) return;
+  for (const field of ["atks", "hearts", "shields"]) {
+    for (const idx of [PLAYER, OPP]) {
+      if (instant) {
+        stopTick(field, idx);
+        state.display[field][idx] = state.board[field][idx];
+        paintStat(field, idx);
+      } else {
+        tickTo(field, idx);
+      }
+    }
+  }
+}
+
 function pulse(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 
 /* skipAtks：引擎在進下一回合時已把 current_atk 歸零，但場上的對頁要留到玩家下次選牌才換，
@@ -848,8 +1192,12 @@ function updateBoard(ev, { skipAtks = false } = {}) {
   // 恆等式，連線對戰的座位 1 就不是了。
   const mine = state.seat, theirs = 1 - state.seat;
   for (const k of keys) if (ev[k]) b[k] = [ev[k][mine], ev[k][theirs]];
+  // base_atks 與 atks 同進同退（都受 skipAtks 擋）：事件名用底線、board 用駝峰，
+  // 所以沒跟著上面那個同名迴圈走。
+  if (!skipAtks && ev.base_atks) b.baseAtks = [ev.base_atks[mine], ev.base_atks[theirs]];
   renderBars();
-  if (!skipAtks) { renderAtkTotal("opp"); renderAtkTotal("you"); }
+  // 合計攻擊力、心之力、盾一律走跳號（skipAtks 時 b.atks 本來就沒變，ticker 會原地停下）。
+  syncDisplay();
   for (const [side, idx] of [["you", PLAYER], ["opp", OPP]]) {
     if (prev.hearts[idx] !== b.hearts[idx]) pulse($(`heart-${side}`), "bump");
     if (prev.shields[idx] !== b.shields[idx] && b.shields[idx]) pulse($(`shield-${side}`), "bump");
@@ -883,6 +1231,9 @@ function applySnapshot(snap, { resetBoard = false } = {}) {
     hearts: [snap.you.heart, snap.opponent.heart],
     shields: [snap.you.shield, snap.opponent.shield],
     atks: [snap.you.current_atk, snap.opponent.current_atk],
+    // 本回合開牌時的攻擊力。拿它與 atks 比就知道這一頁被效果調高還是調低——
+    // 引擎給的，前端不自己記（battle-api〈事件自帶盤面快照〉）。
+    baseAtks: [snap.you.round_initial_atk, snap.opponent.round_initial_atk],
     sets: [snap.you.has_set, snap.opponent.has_set],
     // 對頁與其合計攻擊力都保留到下次選牌，故沿用上一輪的顯示狀態
     shown: prev ? prev.shown.slice() : [false, false],
@@ -890,6 +1241,9 @@ function applySnapshot(snap, { resetBoard = false } = {}) {
     first: snap.first,
     round: snap.round,
   };
+  // 顯示值先追上盤面再畫——反過來的話，renderBars 會先把上一局的舊數字寫上去。
+  // 新的一局直接到位，不從 0 跳上來。
+  syncDisplay({ instant: resetBoard });
   renderBars();
   // 原作是左上角一塊寫著「R1」的小牌子；這裡照它做成兩行，窄欄位也不會折行折得難看
   $("roundinfo").innerHTML = roundInfoHtml(snap.round, snap.max_rounds);
@@ -903,7 +1257,13 @@ function applySnapshot(snap, { resetBoard = false } = {}) {
     for (const [side, idx, cur] of [["opp", OPP, snap.opponent.current_page],
                                     ["you", PLAYER, snap.you.current_page]]) {
       if (cur) renderPageSlot(side + "-page", cur);
-      else if (prev) { state.board.atks[idx] = prev.atks[idx]; renderAtkTotal(side); }
+      else if (prev) {
+        state.board.atks[idx] = prev.atks[idx];
+        // 基準要跟著一起留：只留 atks 的話，留下來的那個數字會被拿去跟歸零後的
+        // 基準比，於是上一回合打完的頁在場上會莫名其妙變成綠色。
+        state.board.baseAtks[idx] = prev.baseAtks[idx];
+        renderAtkTotal(side);
+      }
     }
   }
   renderHand(snap);
@@ -932,9 +1292,28 @@ function slotted(cands) {
   return state.slotted;
 }
 
+/* 直式手機那一檔。斷點與 style.css 的 `@media (max-width: 620px)` 同一個值——
+   候選要畫成縮圖還是完整卡面，JS 與 CSS 必須同時改口，不然會出現「有效果文的節點
+   被縮圖的樣式壓成一條縫」。改口的時機也要接住：轉螢幕、改視窗大小都會跨過它。 */
+/* 「長按就是系統選單」的裝置。與 PHONE 是兩回事：PHONE 問的是版面寬度（窄到要換
+   一套排版），這個問的是輸入方式——觸控筆電寬得很，長按照樣會叫出選單。 */
+const COARSE = window.matchMedia("(pointer: coarse)");
+const PHONE = window.matchMedia("(max-width: 620px)");
+PHONE.addEventListener("change", () => {
+  if (state.snapshot && !state.playing) renderHand(state.snapshot);
+});
+
 function renderHand(snap) {
   const hand = $("hand");
   hand.classList.remove("busy");
+  /* 重建候選列會換掉每一個 .cand 元素，預覽指著的那一個也在內。
+     只要這一輪還在等我們選牌、而且預覽的那一組還在候選裡，就把預覽接回新的元素上。
+     連線對戰裡對手一出牌就會推一次快照過來，順手清掉預覽的話，玩家會發現自己
+     正看著、甚至正按著的那一組突然不見了——而他什麼也沒做。
+     接得回去的時候**不**收頁面槽的狀態：收了會連按住的倒數一起取消。 */
+  const keepIndex = (state.preview && snap.awaiting_you) ? state.preview.index : null;
+  state.preview = null;
+  if (keepIndex === null) clearPreviewUi();
   hand.innerHTML = "";
   const label = document.createElement("div");
   label.className = "handlabel";
@@ -954,9 +1333,18 @@ function renderHand(snap) {
     // 不另掛「連号+2」——那 +2 早就算進這個數字裡了，徽章只是在解釋數字怎麼來的。
     const atk = document.createElement("div");
     atk.className = "atk-total cand-atk";
-    atk.appendChild(atkBurst(p ? p.atk : 0));
+    const burst = atkBurst(p ? p.atk : 0);
+    /* 候選也上色，與場上同一條算式：合計對上 atkColourBase 算出來的基準。
+       候選還沒被任何效果作用過，所以這裡上色的實際就是「這一組是連號」——
+       那正是選牌當下最該一眼看出來的事。p.atk 是 candidates_view 覆寫過的
+       page_atk_for()，連號的 +2 已經算在裡面了。 */
+    if (p) {
+      const trend = atkTrendClass(p.atk, atkColourBase(p.atk, p.consecutive));
+      if (trend) burst.querySelector(".atk-num").classList.add(trend);
+    }
+    atk.appendChild(burst);
     c.appendChild(atk);
-    c.appendChild(pageInner(p, { mini: true }));
+    c.appendChild(pageInner(p, { mini: true, thumb: PHONE.matches }));
     // 引導期間只有被指定的那一組可選（battle-ui〈玩家操作選牌〉的教學例外）。
     // 其餘不是拿掉而是暗下來並說明理由——選項無故失效比沒有選項更難理解。
     const want = tutPickFor(snap.round);
@@ -973,7 +1361,7 @@ function renderHand(snap) {
     }
     const go = () => {
       if (tutBlocking() || c.classList.contains("tut-locked")) return;
-      pick(cand.index, p, c);
+      preview(cand.index, p, c);        // 點一下只是預覽，送出要在主畫面上按住
     };
     c.onclick = go;
     c.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
@@ -981,6 +1369,12 @@ function renderHand(snap) {
   });
   hand.appendChild(row);
   markClipped(row);
+  if (keepIndex !== null) {
+    const again = (snap.candidates || []).find((c) => c.index === keepIndex);
+    const el = row.querySelector(`.cand[data-slot="${state.slots.indexOf(keepIndex)}"]`);
+    if (again && el && !el.classList.contains("tut-locked")) preview(keepIndex, again.page, el);
+    else clearPreviewUi();          // 那一組已經不在候選裡了（換回合了）
+  }
 }
 
 /* 演出期間不清空選牌區：候選卡留在原地變暗停用、你選的那組高亮，只換標題文字 */
@@ -1005,6 +1399,20 @@ function skillLabel(actor, nameJa) {
   return hit ? tx(hit.name, hit.name_ja) : nameJa;
 }
 
+/* 同上，但不指定是誰的能力。
+ *
+ * 傷害推導裡的「對頁加成」兩邊都可能給：自己的角色能力加自己的攻，對手的角色能力
+ * 也可以扣自己的攻（ブラゴ「異なる強さ」＝「相手の手札・山札の⚡-1」）。照攻擊方
+ * 去找就會在那種情況下找不到，退回日文名——畫面上看起來像「這個能力沒有譯名」，
+ * 其實是找錯了人。 */
+function skillLabelAnySide(nameJa) {
+  for (const view of [state.snapshot?.you, state.snapshot?.opponent]) {
+    const hit = (view?.skills || []).find((sk) => sk.name_ja === nameJa);
+    if (hit) return tx(hit.name, hit.name_ja);
+  }
+  return nameJa;
+}
+
 /* 對戰紀錄存的是事件（文本鍵與具名值），不是成好句的字串。
  *
  * 存字串的話，中途換語言只剩兩條路：把已經寫出來的紀錄丟掉，或留著不翻——
@@ -1025,16 +1433,17 @@ function logLineEl(e) {
   if (e.head) line.classList.add("rhead");
   if (e.cls) line.classList.add(e.cls);
   // 缺模板時 t() 回傳 ⟦key⟧——紀錄少一行、或多一行空白，都比看得見的怪字難查（決策 8）
-  const cards = [];
-  const text = I18n.t(e.key, resolveValues(e.values, cards));
+  const slots = [];
+  const text = I18n.t(e.key, resolveValues(e.values, slots));
   // 哨兵帶序號，所以切開之後是「文字、序號、文字、序號…」交錯；用序號回頭取卡，
   // 同一行有兩個卡片插值、或模板把同一個插值用了兩次，都還是指向對的那張。
   // 模板根本沒用到那個插值時這裡一個切口都沒有，整行就是一段文字，與今天相同。
   const parts = text.split(CARD_SLOT_RE);
   line.appendChild(document.createTextNode(parts[0]));
   for (let i = 1; i < parts.length; i += 2) {
-    const card = cards[Number(parts[i])];
-    if (card) line.appendChild(cardButton(card));
+    const slot = slots[Number(parts[i])];
+    if (slot && slot.$ === "card") line.appendChild(cardButton(slot.card));
+    else if (slot && slot.$ === "damage") line.appendChild(damageButton(slot));
     line.appendChild(document.createTextNode(parts[i + 1]));
   }
   return line;
@@ -1054,6 +1463,19 @@ function cardButton(card) {
   return b;
 }
 
+/* 紀錄裡可點開計算過程的傷害值。與 cardButton 同一個形狀——用 <button>，
+ * 鍵盤可達、焦點環、朗讀時報成按鈕都是免費的。 */
+function damageButton(slot) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "logdmg";
+  b.textContent = String(slot.value);
+  b.title = I18n.t("dmg.open");
+  b.setAttribute("aria-label", I18n.t("dmg.openOf", { n: slot.value }));
+  b.addEventListener("click", () => showDamageDetail(slot));
+  return b;
+}
+
 /* 具名值裡也有要翻的東西（是誰、哪種封鎖、能力叫什麼），所以存的是「指向什麼」
  * 而不是「寫成什麼」。
  *
@@ -1065,6 +1487,9 @@ const ofBlock = (what) => ({ $: "block", what });
 const ofLuck = (lucky) => ({ $: "luck", lucky });
 const ofSkill = (actor, nameJa) => ({ $: "skill", actor, nameJa });
 const ofCard = (number) => ({ $: "card", number });
+/* 傷害值：帶著它自己的推導。推導整份黏在標記上而不是事後去翻事件——紀錄換語言時
+   整段重新成句（renderLog），那時早就離開當初那則事件了。 */
+const ofDamage = (value, breakdown, actor) => ({ $: "damage", value, breakdown, actor });
 
 /* 哨兵：成句之後要在這裡切開，把可點的卡名放進去（決策 2）。
  *
@@ -1090,7 +1515,12 @@ function resolveValues(values, sink) {
       const card = CARDS[v.number];
       if (!card) out[k] = v.number;
       else if (!sink) out[k] = cardName(card);
-      else { out[k] = CARD_SLOT(sink.push(card) - 1); }
+      else { out[k] = CARD_SLOT(sink.push({ $: "card", card }) - 1); }
+    }
+    else if (v.$ === "damage") {
+      // 沒有推導就不留入口：點了沒反應的入口比沒有入口更難理解（與卡池查無該卡同理）
+      if (!sink || !v.breakdown || !v.breakdown.length) out[k] = v.value;
+      else out[k] = CARD_SLOT(sink.push(v) - 1);
     }
     else out[k] = v;
   }
@@ -1120,6 +1550,34 @@ function toast(text, cls) {
 }
 function hideToast() { $("toast").className = "toast"; }
 
+/* 回合開場字幕。
+ *
+ * 跳過時整個不出現：跳過的意思是「動畫我看過了」，而字幕純粹是動畫——回合數同時
+ * 寫在左上角那塊牌子上，資訊不會因此漏掉。
+ *
+ * 最終回合另外標一行。最後一回合的選擇與其他回合不同（之後只剩比較剩餘 HP），
+ * 這件事不該要玩家自己從回合數推算。判定讀快照的 max_rounds，不在前端寫死 10。 */
+function showRoundBanner(round) {
+  if (state.skip) return false;
+  const el = $("round-banner");
+  el.textContent = "";
+  const n = document.createElement("div");
+  n.className = "rb-n";
+  n.textContent = I18n.t("battle.roundHead", { round });
+  el.appendChild(n);
+  const max = state.snapshot && state.snapshot.max_rounds;
+  if (max && round >= max) {
+    const f = document.createElement("div");
+    f.className = "rb-final";
+    f.textContent = I18n.t("battle.finalRound");
+    el.appendChild(f);
+  }
+  el.classList.add("show");
+  return true;
+}
+
+function hideRoundBanner() { $("round-banner").classList.remove("show"); }
+
 /* block 動作的 what → 文本鍵。引擎那邊是 effects._BLOCKS。
    認不得的 what 照原值印出來，不讓它變成一行空白。 */
 const blockText = (what) => (
@@ -1136,7 +1594,13 @@ async function step(ev) {
       state.atkFrozen = true;               // 到 reveal 為止，事件帶的 atks 都是歸零後的值
       updateBoard(ev);                      // 不清場：上一回合的對頁留到玩家選牌時才換掉
       logLine("log.round", { round: ev.round, who: ofSide(ev.first) }, null, true);
-      await d(420);
+      if (showRoundBanner(ev.round)) {
+        await d(760);
+        hideRoundBanner();
+        await d(200);                       // 等它淡完再往下演，別讓字幕壓著開牌
+      } else {
+        await d(420);
+      }
       break;
     case "reveal": {
       state.atkFrozen = false;
@@ -1148,6 +1612,14 @@ async function step(ev) {
       renderPageSlot(sideOf(second) + "-page",
         pageFromNumbers(ev.pages[second], ev.atks[second], ev.consecutives?.[second]), { flip: true });
       logLine("log.reveal");
+      /* 開牌那行要說得出開的是哪幾張。原本只寫「雙方開牌」，於是回頭想查對手開了什麼，
+         紀錄裡只有效果有發動的那幾張查得到——沒發動的那張連名字都沒出現過。
+         直式手機的選牌態只把對手那一頁畫成插圖（battle-ui〈對頁保留至下次選牌〉），
+         名稱與效果文就是靠這兩行在紀錄裡留下來的。 */
+      for (const who of ev.order) {
+        const [a, b] = ev.pages[who];
+        logLine("log.revealSide", { who: ofSide(who), a: ofCard(a), b: ofCard(b) });
+      }
       await d(460);
       break;
     }
@@ -1214,14 +1686,30 @@ async function step(ev) {
       }
       if (ev.damage > 0) { floatOn(sideOf(def), `-${ev.damage}`, ev.crit ? "dmg crit" : "dmg"); hit(sideOf(def)); }
       {
-        const v = { who: ofSide(ev.attacker), atk: ev.atk,
-                    shield: ev.shield, damage: ev.damage };
+        const v = { who: ofSide(ev.attacker), atk: ev.atk, shield: ev.shield,
+                    // 推導整份黏在這裡，紀錄換語言重新成句時才還找得到它
+                    damage: ofDamage(ev.damage, ev.breakdown, ev.attacker) };
         if (ev.shield) logLine("log.attackShield", v, "dmg");
         else logLine("log.attack", v, "dmg");
       }
       await d(560);
       break;
     }
+    case "atk_change":
+      // 補這一則的理由：在此之前，效果改攻擊力時玩家只看到攻擊力條無聲地跳一下。
+      // 傷害的推導不靠這則事件拼（引擎自己記著），所以這裡純粹是演出。
+      updateBoard(ev);
+      {
+        const cls = ev.after >= ev.before ? "buff" : "debuff";
+        const v = { who: ofSide(ev.target), before: ev.before, after: ev.after };
+        // 兩個鍵都得是 logLine 的字面第一參數，缺字查帳才看得到它們
+        if (ev.card) logLine("log.atkChange", { ...v, src: ofCard(ev.card) }, cls);
+        else if (ev.skill) logLine("log.atkChange",
+                                   { ...v, src: ofSkill(ev.target, ev.skill) }, cls);
+        else logLine("log.atkChangeAnon", v, cls);
+      }
+      await d(360);
+      break;
     case "direct_damage":
       updateBoard(ev);
       floatOn(sideOf(ev.target), `-${ev.value}`, "dmg direct");
@@ -1331,9 +1819,25 @@ function flashCard(actor, number) {
   if (el) pulse(el, "flash");
 }
 
+/* 直式手機的版面分兩態（battle-ui〈直式手機的版面隨對局階段切換〉，照原作）：
+ *
+ *   選牌態（演出以外）  候選列在；對手那一側只畫插圖，不佔一個完整卡面的高度
+ *   結算態（演出進行中）候選列收起；雙方的見開き都展成完整卡面
+ *
+ * 原作就是這樣容納的——選牌中（190906 skill+／教學2）對手那一側只是一張插圖，
+ * 結算中（教學3）候選列整條不見。兩態各自只有「一個完整卡面 ＋ 一塊小東西」，
+ * 所以卡面做得大；三塊同時常駐就只能每塊都縮。
+ *
+ * 版面本身全寫在 CSS 裡，這裡只掛一個類別。寬螢幕沒有這一段：那裡高度夠，維持常駐。
+ */
+function setPhase() {
+  $("battle").classList.toggle("settling", !!state.playing);
+}
+
 async function playEvents(events) {
   const mid = state.matchId;
   state.playing = true;
+  setPhase();
   state.skip = false;
   $("skip-btn").classList.remove("invisible");
   for (const ev of events) {
@@ -1347,17 +1851,162 @@ async function playEvents(events) {
   hideToast();
   $("skip-btn").classList.add("invisible");
   state.playing = false;
+  setPhase();
 }
 
 // ---------- 動作 ----------
 
-async function pick(pageIndex, page, pickedEl) {
+/* 選牌是兩步（battle-ui〈玩家操作選牌〉：「對應原作長按選擇的操作」）。
+ *
+ *   點候選／按 1〜3 ─→ 預覽：那一組畫到主畫面，還沒送出，可以改點別組
+ *   在主畫面上按住 ─→ 確定：送出，進結算演出
+ *
+ * 為什麼要兩步：點一下就送出，等於沒有反悔的餘地。預覽把「看清楚」與「決定」
+ * 分開——那一組放大在主畫面上，與對手上一回合的頁並排看，才是原作選牌的樣子。
+ *
+ * 鍵盤不要求按住：「按住」在鍵盤上既無進度可言，也與鍵盤的重複輸入行為衝突。
+ * 焦點落在頁面槽上時 Enter 就是確定，Esc 取消。 */
+
+/* 按住多久才算。只定義在 CSS 的 --hold-ms 一處，JS 讀它——兩邊各寫一份，
+   進度條跑完的那一刻與真正送出的那一刻就會對不上。 */
+function holdMs() {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue("--hold-ms");
+  const n = parseFloat(raw);
+  return Number.isFinite(n) ? (raw.includes("ms") ? n : n * 1000) : 600;
+}
+
+function previewing() { return state.preview && !state.playing; }
+
+function preview(pageIndex, page, el) {
   if (state.playing) return;
-  // 選牌才是換卡的時機：清掉上一回合留在場上的對手頁，自己的頁換成剛選的這組
+  state.preview = { index: pageIndex, page, el };
+  // 預覽才是換卡的時機：清掉上一回合留在場上的對手頁（它與正在預覽的這一頁
+  // 不屬於同一回合，並排會讀成一次對戰），自己的頁換成正在看的這組。
   renderPageSlot("opp-page", null);
   renderPageSlot("you-page", page
     ? pageFromNumbers([page.left.number, page.right.number], page.atk, page.consecutive)
     : null);
+  for (const c of $("hand").querySelectorAll(".cand")) c.classList.toggle("previewing", c === el);
+  const slot = $("you-page");
+  slot.classList.add("previewing");
+  slot.tabIndex = 0;
+  holdBadge(slot);
+  // preventScroll：窄螢幕上對焦會把畫面捲到那一頁，而候選列就在下面，捲走等於看不到
+  slot.focus({ preventScroll: true });
+  handLabel(I18n.t("battle.holdToConfirm"));
+}
+
+/* 中縫上那顆「長按確定」的圓鈕，照原作（教學2 的中央截圖：見開き中縫、名稱列上方
+   一顆深色圓鈕，寫著「長押しで決定」）。
+
+   為什麼是畫在這裡而不是寫進 index.html：renderPageSlot 每次都把頁面槽的內容整個
+   重畫，寫死在 HTML 裡的節點會被它清掉。而且它只在預覽時存在——沒有在等你確定的
+   時候，畫面上不該有一顆要你按的鈕。
+
+   pointer-events: none（在 CSS 裡）：鈕只是說明，按下去要落在頁面槽上，
+   長按的那一整套事件都掛在那裡。 */
+/* 中縫那顆鈕縮到這麼小就不要了：兩行字各自還要看得懂，再小只剩一團發亮的圓。 */
+const MIN_HOLD_BADGE = 30;
+
+function holdBadge(slot) {
+  const b = document.createElement("div");
+  b.className = "hold-badge";
+  // 兩行，換行由各語言自己決定（文案裡的 \n）——中日英斷在不同的地方。
+  b.textContent = I18n.t("battle.holdBadge");
+  b.setAttribute("aria-hidden", "true");   // 同一句話選牌區的標題已經唸過了
+  slot.appendChild(b);
+  /* 鈕心的高度向版面問，不寫成卡高的固定比例。原作的規則是「鈕的下緣停在名稱列上」，
+     而名稱列在卡裡的位置會跟著卡寬跑：效果框保證看得到四行，那四行是用 em 算的，
+     卡愈小它們佔的比例愈大、插圖愈短。量過——寫死 46% 的話，--cw=230 壓到名字上
+     11px，--cw=120 壓到 27px。CSS 裡那個 top 是還沒量到以前的起手值。 */
+  const place = () => {
+    const banner = slot.querySelector(".card .banner");
+    const num = $("atk-you").querySelector(".atk-num");
+    if (!banner || !num || !b.isConnected) return;
+    const slotTop = slot.getBoundingClientRect().top;
+    const top = banner.getBoundingClientRect().top - slotTop;
+    /* 這顆鈕能有多大，也向版面問：下緣停在名稱列上，上緣不壓到合計攻擊力的數字，
+       中間剩多少就是它的上限。擠一點就縮，縮到字看不懂了才收起來。
+
+       為什麼不是拿 #atk-you 的外框來比：那是連八芒星一起量的，星芒下面那根尖角本來
+       就該被鈕蓋住一點，照外框算會提早半顆鈕判定擠不下。而 .atk-num 是一行行框，上下
+       各含一截行距，看得見的字沒有那麼低——量過約一成五，不扣掉同樣會過早。
+
+       這一段非有不可，因為卡寬是跟著**視窗高度**走的（--cw 那個 clamp 裡是 100vh）：
+       真的開一個瀏覽器視窗，可視高度大多落在 620～730，卡寬只剩 96～144px。
+       原本只照卡寬寫死比例，一般筆電上這顆鈕等於從來沒出現過。 */
+    const nr = num.getBoundingClientRect();
+    const band = top - (nr.bottom - nr.height * 0.15 - slotTop) - 2;
+    b.style.removeProperty("--hbd");        // 先還原，才量得到 CSS 原本要給的大小
+    if (band < b.offsetWidth) b.style.setProperty("--hbd", `${Math.floor(band)}px`);
+    /* 擠不下就不畫：要按住這件事，選牌區標題那一行照樣說得清楚。
+       用透明而不是 display: none——還要繼續量它，量不到就再也回不來了。 */
+    b.classList.toggle("cramped", band < MIN_HOLD_BADGE);
+    b.style.top = `${Math.round(top - b.offsetHeight / 2 - 2)}px`;
+  };
+  place();
+  /* 量一次還不夠：卡圖是現做的 <img>，即使在快取裡，建出來的當下高度仍是 0，而插圖
+     與效果框分著卡裡剩下的高度——圖一載進來，名稱列就往下走（量過：--cw=230 時走了
+     53px，鈕會停在插圖正中間而不是名稱列上）。盯著插圖的尺寸重算，順便把字型載入
+     與改視窗大小一起接住。 */
+  const art = slot.querySelector(".card .art");
+  if (art && window.ResizeObserver) {
+    const ro = new ResizeObserver(place);
+    ro.observe(art);
+    b.ro = ro;            // 收掉預覽時要停掉，見 clearPreviewUi
+  }
+}
+
+function clearPreviewUi() {
+  holdEnd();
+  const slot = $("you-page");
+  slot.classList.remove("previewing", "holding");
+  slot.removeAttribute("tabindex");
+  for (const b of slot.querySelectorAll(".hold-badge")) { if (b.ro) b.ro.disconnect(); b.remove(); }
+  for (const c of $("hand").querySelectorAll(".cand")) c.classList.remove("previewing");
+}
+
+/* 取消預覽：場上的頁留著（它就是你正在看的那一組），只是不再等你確定。
+   焦點送回那一組候選，鍵盤使用者不會掉在沒有焦點的畫面上。 */
+function cancelPreview() {
+  if (!state.preview) return;
+  const el = state.preview.el;
+  state.preview = null;
+  clearPreviewUi();
+  handLabel(I18n.t("battle.pickPrompt"));
+  if (el && el.isConnected) el.focus();
+}
+
+let holdTimer = null;
+
+/* 選牌區那一行標題。收成一個函式是因為兩步選牌要換三次說法；
+   鍵一律在呼叫端寫成字面值，`tests/test_i18n.py` 的「沒人使用的鍵」才掃得到。 */
+function handLabel(text) {
+  const label = $("hand").querySelector(".handlabel");
+  if (label) label.textContent = text;
+}
+
+function holdStart() {
+  if (!previewing() || holdTimer) return;
+  $("you-page").classList.add("holding");
+  // 按住的當下才說「鬆開就取消」：那是只有在按著的時候才用得上的一句話，
+  // 平時掛在上面只會把「要按住」這件事說得更模糊。
+  handLabel(I18n.t("battle.holdRelease"));
+  holdTimer = setTimeout(() => { holdTimer = null; commit(); }, holdMs());
+}
+
+function holdEnd() {
+  if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+  $("you-page").classList.remove("holding");
+  if (previewing()) handLabel(I18n.t("battle.holdToConfirm"));
+}
+
+async function commit() {
+  const chosen = state.preview;
+  if (!chosen || state.playing) return;
+  const { index: pageIndex, el: pickedEl } = chosen;
+  state.preview = null;
+  clearPreviewUi();
   setHandBusy(state.room ? I18n.t("online.waitingOpponent")
                          : I18n.t("battle.oppThinking"), pickedEl);
   try {
@@ -1378,7 +2027,7 @@ async function pick(pageIndex, page, pickedEl) {
     applySnapshot(data.snapshot);
     if (inTutorial()) await tutPickBeats(data.snapshot);
   } catch (e) {
-    logLine(errText(e), "dmg");
+    logLine(await matchGoneText(e), "dmg");
     if (state.snapshot) renderHand(state.snapshot);
   }
 }
@@ -1397,7 +2046,7 @@ function showCardDetail(c, note) {
     if (box.dataset.number !== c.number) return;
     box.textContent = "";
     box.appendChild(wrap);
-  });
+  }, { showAtk: true });
   $("detail-name").textContent = tx(c.name, c.name_ja, c.number);
   const bits = [`${c.number}`, I18n.t("card.atk", { n: c.atk }), (c.rarity || "").toUpperCase()];
   if (c.attribute_ja) bits.push(tx(c.attribute, c.attribute_ja));
@@ -1430,6 +2079,101 @@ function showCardDetail(c, note) {
   $("card-detail").classList.remove("hidden");
 }
 function hideCardDetail() { $("card-detail").classList.add("hidden"); }
+
+/* ---------- 傷害的計算過程 ---------- */
+
+/* 每一項怎麼唸。推導的項目種類由引擎決定（battle-engine），這裡只負責把它說成人話——
+   一個 kind 對一句話，沒有任何計算。引擎沒給的項目這裡不會憑空生出來。
+
+   寫成 switch 而不是 {kind: "dmg.xxx"} 查表，是為了讓每個鍵都是字面量：缺字查帳
+   （test_i18n）掃的是 `t("…")`，藏在表格值裡的鍵它看不到，那十幾個鍵就會變成
+   「沒人用」而被誤刪——`setStaticKey` 當初就是這麼漏掉的。 */
+function dmgLabelText(kind) {
+  switch (kind) {
+    case "card_atk":    return I18n.t("dmg.cardAtk");
+    case "golden":      return I18n.t("dmg.golden");
+    case "consecutive": return I18n.t("dmg.consecutive");
+    case "page_mod":    return I18n.t("dmg.pageMod");
+    case "effect":      return I18n.t("dmg.effect");
+    case "crit":        return I18n.t("dmg.crit");
+    case "shield":      return I18n.t("dmg.shield");
+    case "cap":         return I18n.t("dmg.cap");
+    case "clamp0":      return I18n.t("dmg.clamp0");
+    case "evaded":      return I18n.t("dmg.evaded");
+    default:            return null;
+  }
+}
+
+/* 運算那一欄。純排版，不做算術：after 是引擎算好的，這裡只說「做了什麼」。 */
+function dmgOpText(part) {
+  const v = part.value;
+  switch (part.op) {
+    case "add":        return v < 0 ? `− ${-v}` : `+ ${v}`;
+    case "sub":        return `− ${v}`;
+    case "mul":        return `× ${v}`;
+    case "mulPercent": return `× ${v / 100}`;
+    case "set":        return `= ${v}`;
+    case "half":       return "÷ 2";
+    case "min":        return `≤ ${v}`;
+    case "clamp0":     return "≥ 0";
+    case "zero":       return "";
+    default:           return v === undefined ? "" : String(v);
+  }
+}
+
+function dmgRow(rows, part) {
+  const label = document.createElement("div");
+  label.className = "dmg-label";
+  // 認不得的項目仍要顯示：引擎加了新種類而這裡還沒跟上時，寧可少一個名字，
+  // 不可少一列——少一列會讓逐項相加對不上總數，而那正是這個面板唯一的保證。
+  label.appendChild(document.createTextNode(dmgLabelText(part.kind) || part.kind));
+  if (part.card) {
+    const card = CARDS[part.card];
+    if (card) label.appendChild(cardButton(card));
+    else { const n = document.createElement("span"); n.textContent = part.card;
+            label.appendChild(n); }
+  } else if (part.skill) {
+    // 包成元素而不是裸文字節點：.dmg-label 是 flex，裸文字不吃 gap，
+    // 標籤與能力名會黏成一塊（「對頁加成異質的強大」）
+    const sk = document.createElement("span");
+    sk.textContent = skillLabelAnySide(part.skill);
+    label.appendChild(sk);
+  }
+  if (part.house_rule) {
+    const h = document.createElement("span");
+    h.className = "dmg-house";
+    h.textContent = I18n.t("dmg.houseRule");
+    label.appendChild(h);
+  }
+  const op = document.createElement("div");
+  op.className = "dmg-op";
+  op.textContent = dmgOpText(part);
+  const after = document.createElement("div");
+  after.className = "dmg-after";
+  after.textContent = String(part.after);
+  rows.append(label, op, after);
+}
+
+function showDamageDetail(slot) {
+  const rows = $("dmg-rows");
+  rows.innerHTML = "";
+  $("dmg-title").textContent = I18n.t("dmg.title", { who: sideName(slot.actor) });
+  $("dmg-total").textContent = I18n.t("dmg.total", { n: slot.value });
+  for (const part of slot.breakdown) dmgRow(rows, part);
+  // 結果再講一次：推導長的時候，最後一項的 after 已經卷到看不見了
+  const label = document.createElement("div");
+  label.className = "dmg-label dmg-row-result";
+  label.textContent = I18n.t("dmg.result");
+  const op = document.createElement("div");
+  op.className = "dmg-op dmg-row-result";
+  const after = document.createElement("div");
+  after.className = "dmg-after dmg-row-result";
+  after.textContent = String(slot.value);
+  rows.append(label, op, after);
+  $("dmg-detail").classList.remove("hidden");
+}
+
+function hideDamageDetail() { $("dmg-detail").classList.add("hidden"); }
 
 /* 規則說明。
  *
@@ -1507,13 +2251,17 @@ function ruleIconsEl() {
  * 插圖那一格是 null（＝掛在卡片本身）而不是 ".art"：卡圖是後到的，一到就把 .art 清空
  * （見 artWithOverlay），掛在裡面的標號會跟著被清掉。.art 是卡片裡第一個在流中的元素，
  * 卡片的左上角就是插圖的左上角，掛在外層結果一樣而且不會被洗掉。 */
-const RULE_CARD_PARTS = [null, ".banner", ".eff", ".meta"];
+const RULE_CARD_PARTS = [null, ".banner", ".eff",
+                         ".meta .num", ".meta .attr", ".meta .rar"];
 
 // 示範用的那一對頁：第 1 彈第 1 頁，兩張都有效果文，左右成對正是「一頁」的意思。
 const RULE_SPREAD = ["01-001L", "01-002R"];
-// 卡面示範用 SET 卡：效果文短、兩行（做什麼／何時發動）都看得到，
-// 而且同時帶 SET 圖示、心之力圖示與綠色的 +1——正是這一節在講的東西。
-const RULE_FACE = "01-018R";
+// 卡面示範用 SET 卡：效果文短、兩行（做什麼／何時發動）都看得到，而且同時帶 SET 圖示、
+// 數值圖示與綠色的 +10——正是這一節在講的東西。
+// 這張還要有屬性：卡面圖解現在也標屬性那一格，拿一張沒屬性的卡來當示範就標不出來
+// （前一張 01-018R 正是如此）。它的發動條件讀的是「格鬥」而它自己是「信愛」，
+// 剛好順帶說明：卡自己的屬性，與它的條件檢查的屬性，是兩回事。
+const RULE_FACE = "01-054R";
 
 /* 對戰畫面截圖上的標號位置（百分比，相對截圖本身）。
  * 截圖由 tools/make_rules_figures.py 以固定的種子與回合數產生，三種語言拍的是同一場——
@@ -1695,6 +2443,121 @@ async function openRules() {
 
 function closeRules() { $("rules").classList.add("hidden"); }
 
+/* 這一局自己用的那副牌（伺服器回的 `your_deck`，格式與 DeckSpec 相同）。
+
+   為什麼要記：來源是隨機時，這是唯一拿得到它的機會——牌組在伺服器上當場組出來、
+   用完就沒了。沒有這條路，「隨機組一副」就是一個會把自己的產出丟掉的功能
+   （random-deck〈打完之後留得下來〉）。 */
+let myDeckThisMatch = null;
+let savedThisMatch = false;
+
+function rememberMyDeck(spec) {
+  myDeckThisMatch = spec || null;
+  savedThisMatch = false;
+}
+
+/* 把這一局用的牌組存成一副自訂牌組。
+
+   不限隨機來源：以預設牌組打完也可能想存一份來改，而「只有隨機來的存得下來」
+   是一條要額外解釋的規則。對手那副不提供——那不是玩家的牌組，而且受視角過濾管。 */
+function saveMyDeck() {
+  if (!myDeckThisMatch || savedThisMatch) return;
+  const spec = {
+    id: newDeckId(),
+    // 伺服器不產生任何一種語言的文字，所以生成的牌組沒有名字，由這裡命名
+    name: myDeckThisMatch.name || I18n.t("deck.savedName", {
+      ch: charName(myDeckThisMatch.character),
+    }),
+    character: myDeckThisMatch.character,
+    skills: myDeckThisMatch.skills || [],
+    pages: myDeckThisMatch.pages || [],
+  };
+  putDeck(spec);
+  savedThisMatch = true;
+  fillDeckSelects();
+  syncSaveDeckBtn();
+}
+
+/* ---- 牌組碼 ----
+
+   編解碼只在引擎（design 決策 6）：前端若自己寫一份 JS 版，兩份實作會各自漂移，
+   而短碼一旦漂移，**先前發出去的碼就解不回同一副牌**——那種 bug 不會在測試裡出現，
+   只會出現在別人貼給你的碼上。所以這裡只負責問伺服器，不負責算。 */
+
+const deckCodeOf = (spec) => api("/api/deck-code", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    name: spec.name || "", character: spec.character,
+    skills: spec.skills || [], pages: spec.pages || [],
+  }),
+}).then((d) => d.code);
+
+const deckOfCode = (code) => api("/api/deck-code/decode", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ code }),
+}).then((d) => d.deck);
+
+/* 複製到剪貼簿。`navigator.clipboard` 在非 https 與舊瀏覽器上不存在，而這支程式
+   在區網以 http 跑的情形是常態——所以不可用時要退回「把文字選起來讓人自己按」，
+   不能只是沉默地失敗。回傳 true＝真的複製進去了。 */
+async function copyText(text, field) {
+  if (field) {
+    field.value = text;
+    field.classList.remove("hidden");
+    field.focus();
+    field.select();
+  }
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (e) { /* 使用者拒絕授權或瀏覽器擋下——照樣退回手動複製 */ }
+  return false;
+}
+
+/* 結算畫面：把這一局的牌組交出去。不要求先存起來——規格已經在手上。 */
+async function copyMyDeckCode() {
+  const msg = $("deck-code-msg");
+  if (!myDeckThisMatch) return;
+  msg.className = "hint";
+  msg.textContent = I18n.t("result.codeWorking");
+  try {
+    const code = await deckCodeOf(myDeckThisMatch);
+    const copied = await copyText(code, $("deck-code-out"));
+    msg.textContent = copied ? I18n.t("result.codeCopied") : I18n.t("result.codeManual");
+  } catch (e) {
+    msg.className = "hint bad";
+    msg.textContent = I18n.t("result.codeFailed", { why: errText(e) });
+  }
+}
+
+function syncDeckCodeBtn() {
+  const btn = $("deck-code-btn");
+  btn.classList.toggle("hidden", !myDeckThisMatch || inTutorial());
+  $("deck-code-out").classList.add("hidden");
+  $("deck-code-msg").textContent = "";
+}
+
+function charName(id) {
+  const ch = charOf(id);
+  return ch ? tx(ch.name, ch.name_ja) : id;
+}
+
+/* 按鈕只在「這一局有自己的牌組、而且還沒存過」時可按。存過之後留著但停用並改字——
+   消失會讓結果畫面那排按鈕的寬度變動，而且「已存起來」本身就是要說的話。 */
+function syncSaveDeckBtn() {
+  const btn = $("save-deck-btn");
+  const can = !!myDeckThisMatch && !inTutorial();
+  btn.classList.toggle("hidden", !can);
+  btn.disabled = savedThisMatch;
+  // 兩個字面呼叫而不是一個三元運算式：雙向掃描的 setStaticKey 規則只認字面值
+  if (savedThisMatch) setStaticKey(btn, "result.deckSaved");
+  else setStaticKey(btn, "result.saveDeck");
+}
+
 function showResult(snap) {
   const box = $("result").querySelector(".result-box");
   box.className = "result-box " + (snap.draw ? "draw" : snap.you_won ? "win" : "lose");
@@ -1724,6 +2587,8 @@ function showResult(snap) {
   $("leavetable-btn").classList.toggle("hidden", !online);
   if (online && onTable) setStaticKey($("leavetable-btn"), "online.leaveTable");
   else if (online) setStaticKey($("leavetable-btn"), "common.back");
+  syncSaveDeckBtn();
+  syncDeckCodeBtn();
   $("result").classList.remove("hidden");
 }
 
@@ -1756,10 +2621,16 @@ function dropDeck(id) {
  * 值是 Promise，所以同一副被問兩次只會發一個請求。 */
 const deckStatus = {};
 
+/* 已經問到答案的那些，另外記一份同步讀得到的。
+   `deckStatus` 的值是 Promise，而「隨機挑一副」要在送出請求的當下（同步）決定
+   候選名單，等不了一輪 await。沒記到的一律視為還不知道，照送不漏。 */
+const settledDeckStatus = {};
+
 function deckStatusOf(value) {
   if (!deckStatus[value]) {
     deckStatus[value] = computeDeckStatus(value).then((st) => {
       if (st.unknown) delete deckStatus[value];   // 問不到不留快取，下次重試
+      else settledDeckStatus[value] = st;
       return st;
     });
   }
@@ -1768,6 +2639,7 @@ function deckStatusOf(value) {
 
 function invalidateDeckStatus(id) {
   delete deckStatus["custom:" + id];
+  delete settledDeckStatus["custom:" + id];
 }
 
 async function computeDeckStatus(value) {
@@ -1826,6 +2698,7 @@ function openBuilder(spec, from) {
   $("start").classList.add("hidden");
   $("decks").classList.add("hidden");
   $("builder").classList.remove("hidden");
+  closePasteCode();
   renderBuilder();
   runValidate();
 }
@@ -1963,7 +2836,7 @@ function renderSlots() {
       const cell = document.createElement("div");
       cell.className = "bd-cell" + (c ? "" : " empty");
       if (c) {
-        cell.appendChild(cardEl(c, { mini: true }));
+        cell.appendChild(cardEl(c, { mini: true, showAtk: true }));
         const x = document.createElement("button");
         x.className = "bd-clear";
         x.textContent = "✕";
@@ -2081,7 +2954,7 @@ function renderPicker() {
     if (onlyLegal && no) continue;
     const item = document.createElement("div");
     item.className = "pick-item" + (no ? " bad" : "");
-    item.appendChild(cardEl(c, { mini: true }));
+    item.appendChild(cardEl(c, { mini: true, showAtk: true }));
     const tag = document.createElement("div");
     tag.className = "pick-tag";
     const late = (c.heart_gate || 0) > META.draw_rounds[index] + heartBoostBefore(index);
@@ -2104,6 +2977,64 @@ function renderPicker() {
   $("picker-why").textContent = shown ? "" : I18n.t("picker.noMatch");
 }
 
+/* 編輯器的牌組碼。複製走 draftSpec()，貼上則整個換掉 draft。
+
+   貼錯不得弄壞既有的牌組（deck-code〈貼錯不會弄壞既有的牌組〉）：解碼成功之前
+   一個字都不動 draft，失敗就只是在訊息列說一句。 */
+async function copyDraftCode() {
+  const msg = $("bd-code-msg");
+  msg.className = "bd-msg";
+  msg.textContent = I18n.t("common.checking");
+  try {
+    const code = await deckCodeOf(draftSpec());
+    const copied = await copyText(code, $("bd-code-in"));
+    $("bd-codebar").classList.remove("hidden");
+    msg.className = "bd-msg ok";
+    msg.textContent = copied ? I18n.t("builder.codeCopied") : I18n.t("builder.codeManual");
+  } catch (e) {
+    msg.className = "bd-msg bad";
+    msg.textContent = I18n.t("builder.codeFailed", { why: errText(e) });
+  }
+}
+
+function openPasteCode() {
+  $("bd-codebar").classList.remove("hidden");
+  $("bd-code-in").value = "";
+  $("bd-code-in").focus();
+  $("bd-code-msg").textContent = "";
+}
+
+function closePasteCode() {
+  $("bd-codebar").classList.add("hidden");
+  $("bd-code-msg").textContent = "";
+}
+
+async function applyPastedCode() {
+  const msg = $("bd-code-msg");
+  const code = $("bd-code-in").value.trim();
+  if (!code) return;
+  msg.className = "bd-msg";
+  msg.textContent = I18n.t("common.checking");
+  let spec;
+  try {
+    spec = await deckOfCode(code);
+  } catch (e) {
+    msg.className = "bd-msg bad";
+    msg.textContent = I18n.t("builder.codeFailed", { why: errText(e) });
+    return;
+  }
+  // 解開了才動 draft。名字留著——碼裡沒有名字，而玩家正在編的這副有名字，
+  // 把它清成空白等於替玩家做了他沒要求的事。
+  draft.character = spec.character;
+  draft.skills = spec.skills || [];
+  draft.pages = (spec.pages || []).map((p) => [p[0], p[1]]);
+  closePasteCode();
+  renderBuilder();
+  runValidate();
+  $("bd-code-msg").className = "bd-msg ok";
+  $("bd-code-msg").textContent = I18n.t("builder.codeApplied");
+}
+
 function draftSpec() {
   return {
     name: $("bd-name").value.trim() || I18n.t("builder.untitled"),
@@ -2124,6 +3055,7 @@ function runValidate() {
     msg.textContent = I18n.t("builder.unfilled", { n: empty });
     $("bd-hp").textContent = "";
     $("bd-save").disabled = true;
+    $("bd-code").disabled = true;
     return;
   }
   msg.className = "bd-msg";
@@ -2140,11 +3072,15 @@ function runValidate() {
         msg.textContent = I18n.t("builder.legal");
         $("bd-hp").textContent = I18n.t("common.hp", { hp: r.hp });
         $("bd-save").disabled = false;
+        // 碼編得出來的條件就是牌組合法——伺服器編碼前會再驗一次，所以這裡
+        // 照著同一個答案開關，不另外判斷（deck-code〈編不出碼時不留死入口〉）
+        $("bd-code").disabled = false;
       } else {
         msg.className = "bd-msg bad";
         msg.textContent = reasonsText(r.errors);
         $("bd-hp").textContent = "";
         $("bd-save").disabled = true;
+        $("bd-code").disabled = true;
       }
     } catch (e) {
       msg.className = "bd-msg bad";
@@ -2156,7 +3092,44 @@ function runValidate() {
 function openDeckIo() {
   $("io-text").value = JSON.stringify(Object.values(customDecks()), null, 2);
   $("io-msg").textContent = "";
+  $("io-code").value = "";
+  $("io-code-msg").textContent = "";
   $("deckio").classList.remove("hidden");
+}
+
+/* 單副短碼帶進來：解得開就存成一副新的自訂牌組。
+
+   這裡比下面的整批匯入嚴格（deck-management〈匯出與匯入〉）：短碼是定長編碼，
+   表達不了沒填完的牌組，所以沒有「半成品要搬家」那種需要照顧的情境，解不開就是
+   解不開。嚴格的是伺服器——這裡只是把它的理由照當前語言說出來。 */
+async function importDeckCode() {
+  const msg = $("io-code-msg");
+  const code = $("io-code").value.trim();
+  if (!code) return;
+  msg.className = "hint";
+  msg.textContent = I18n.t("common.checking");
+  let spec;
+  try {
+    spec = await deckOfCode(code);
+  } catch (e) {
+    msg.className = "hint bad";
+    msg.textContent = I18n.t("deckio.codeFailed", { why: errText(e) });
+    return;
+  }
+  // 碼裡沒有名字（design 決策 2），由這裡命名——與「打完存起來」同一條路
+  const saved = {
+    id: newDeckId(),
+    name: I18n.t("deck.savedName", { ch: charName(spec.character) }),
+    character: spec.character,
+    skills: spec.skills || [],
+    pages: spec.pages || [],
+  };
+  putDeck(saved);
+  fillDeckSelects();
+  $("io-text").value = JSON.stringify(Object.values(customDecks()), null, 2);
+  $("io-code").value = "";
+  msg.className = "hint ok";
+  msg.textContent = I18n.t("deckio.codeAdded", { name: saved.name });
 }
 
 /* 匯入：外來資料，逐副處理、逐副回報。
@@ -2790,6 +3763,7 @@ async function startTutorial() {
     });
     tut = { done: new Set(), noted: new Set(), resolve: null, current: null, released: false };
     state.matchId = data.match_id;
+    bootAtStart = META && META.boot_id;
     state.maxHp = [data.snapshot.you.hp, data.snapshot.opponent.hp];
     clearLog();
     $("start").classList.add("hidden");
@@ -3030,7 +4004,7 @@ async function sitDown(number, expect) {
       ...deckBody($("on-deck").value), nickname: nickname(), expect,
     });
     enterRoom({
-      code: data.code, token: data.token, table: number, seat: data.seat,
+      code: data.code, token: data.token, table: number, seat: data.seat, deck: data.your_deck,
       status: data.status, snapshot: data.snapshot,
       text: I18n.t("online.waitingTable", { n: number }),
     });
@@ -3048,7 +4022,7 @@ async function createRoom() {
       ...deckBody($("on-deck").value), nickname: nickname(),
     });
     enterRoom({
-      code: data.code, token: data.token, table: null, seat: 0,
+      code: data.code, token: data.token, table: null, seat: 0, deck: data.your_deck,
       status: data.status, snapshot: null,
       text: I18n.t("online.waitingHost"), showCode: true,
     });
@@ -3067,7 +4041,7 @@ async function joinByCode() {
       ...deckBody($("on-deck").value), nickname: nickname(),
     });
     enterRoom({
-      code: data.code, token: data.token, table: null, seat: 1,
+      code: data.code, token: data.token, table: null, seat: 1, deck: data.your_deck,
       status: data.status, snapshot: data.snapshot,
     });
   } catch (e) {
@@ -3081,8 +4055,10 @@ async function joinByCode() {
 
    先連線再看狀態：已經開局的話（加入者、兩邊都再戰）直接進對戰畫面，否則停在等待畫面
    等推送把人帶進去。暱稱另外問一次房間資訊——那是資訊列上要寫的字。 */
-function enterRoom({ code, token, table, seat, status, snapshot, text, showCode = false }) {
+function enterRoom({ code, token, table, seat, status, snapshot, text, deck,
+                    showCode = false }) {
   stopLobbyPoll();
+  rememberMyDeck(deck);
   state.room = { code, token, table, seat, nicknames: [], unresponsive: [false, false], status };
   state.seat = seat;
   waitFor = { code, token, table, text: text || "", showCode };
@@ -3282,6 +4258,12 @@ function moveToNewRoom(msg) {
    沒有什麼好等的，退回大廳並把理由寫在那裡——留在原畫面只會讓人對著一間不存在的房
    按按鈕。 */
 function roomClosed(msg) {
+  /* 伺服器要關機了（換版、重啟）。退回大廳沒有意義——大廳第一件事就是去問牌桌，而那個
+     伺服器正在消失。回開始畫面，並且說清楚是伺服器重啟，不是對手離開或自己的網路壞了。 */
+  if (msg && msg.reason === "server_restart") {
+    leaveOnline({ back: "start", note: I18n.t("online.serverRestarted") });
+    return;
+  }
   const onTable = !!state.room && state.room.table !== null;
   const why = (msg && msg.reason === "room_gone" && onTable)
     ? I18n.t("online.opponentLeftTable") : I18n.t("online.roomClosed");
@@ -3396,7 +4378,56 @@ $("coach-next").onclick = () => { if (tut && tut.resolve) tut.resolve(); };
 $("coach-end").onclick = () => { const note = tutT().done; tutStop(); if (note) toast(note, "fx"); };
 $("tut-again").onclick = () => { $("result").classList.add("hidden"); startTutorial(); };
 $("tut-home").onclick = () => goHome();
-$("skip-btn").onclick = () => { state.skip = true; };
+/* 跳過＝「動畫我看過了」：連跳號一起停掉，數字直接到位。
+   不只是設旗標——正在跑的那一格最長還要等 110ms 才會讀到它。 */
+$("skip-btn").onclick = () => { state.skip = true; syncDisplay({ instant: true }); };
+
+/* 主畫面上那一頁的「按住確定」。
+ *
+ * 用 pointer events 而不是 mousedown + touchstart：後者在觸控裝置上兩套都會觸發，
+ * 得自己去重。pointerleave／pointercancel 都算放開——手指滑出那一頁就不是在按它了。 */
+(() => {
+  const slot = $("you-page");
+  slot.addEventListener("pointerdown", (e) => {
+    if (!previewing()) return;
+    /* 擋選取現在有兩層：style.css 的全域 user-select: none 是主力，這一行是另一層。
+       留著不是多餘——preventDefault 同時還擋掉別的預設行為，而下面 contextmenu 那段
+       是 2027-01-01 回報「確定與詳情同時發生」修出來的，拿掉換不到什麼。 */
+    e.preventDefault();
+    slot.focus({ preventScroll: true });   // preventDefault 擋掉了預設的對焦，自己補
+    holdStart();
+  });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) {
+    slot.addEventListener(ev, holdEnd);
+  }
+  /* 這一頁上的長按屬於「確定」，不開卡片詳情：觸控裝置上長按通常就是 contextmenu，
+     兩個手勢會撞在一起。用捕獲階段攔下來，否則卡片自己掛的 oncontextmenu
+     先跑完才輪到這裡。
+
+     觸控裝置上**不限**預覽期間。按住確定是 600ms（--hold-ms），而行動瀏覽器的長按
+     選單差不多同時送達——常常是 commit() 跑完之後才到，那時 previewing() 已經是
+     false，只看它就會漏掉，於是「確定」與「跳出詳情」同時發生，詳情還蓋在結算演出
+     上面（使用者 2027-01-01 回報）。
+
+     滑鼠那邊維持原樣：右鍵不是長按，不會跟確定撞在一起，場上那頁照樣右鍵得開。
+     手機上這也不會讓卡片詳情變得不可達——同一組卡就在下方的候選列裡，長按那邊照樣開。 */
+  slot.addEventListener("contextmenu", (e) => {
+    if (!previewing() && !COARSE.matches) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+  /* 鍵盤不必按住：Enter／空白＝確定。 */
+  slot.addEventListener("keydown", (e) => {
+    if (!previewing()) return;
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); commit(); }
+  });
+})();
+$("save-deck-btn").onclick = saveMyDeck;
+$("deck-code-btn").onclick = copyMyDeckCode;
+$("bd-code").onclick = copyDraftCode;
+$("bd-paste").onclick = openPasteCode;
+$("bd-code-apply").onclick = applyPastedCode;
+$("bd-code-cancel").onclick = closePasteCode;
 $("again-btn").onclick = () => {
   $("result").classList.add("hidden");
   $("battle").classList.add("hidden");
@@ -3473,6 +4504,7 @@ function goHome() {
   $("coach").classList.add("hidden");
   state.matchId = null;
   state.playing = false;
+  setPhase();
   state.skip = false;
   hideCardDetail();
   hideToast();
@@ -3539,6 +4571,7 @@ $("bd-save").onclick = () => {
 };
 $("io-close").onclick = () => $("deckio").classList.add("hidden");
 $("io-import").onclick = importDecks;
+$("io-code-add").onclick = importDeckCode;
 $("picker-close").onclick = () => $("picker").classList.add("hidden");
 $("picker").onclick = (e) => { if (e.target === $("picker")) $("picker").classList.add("hidden"); };
 $("picker-q").oninput = renderPicker;
@@ -3553,6 +4586,16 @@ function copyPreset(deckId) {
   return copyDeck(id, true, "start");
 }
 $("card-detail").onclick = (e) => { if (e.target === $("card-detail")) hideCardDetail(); };
+$("dmg-close").onclick = hideDamageDetail;
+$("dmg-detail").onclick = (e) => { if (e.target === $("dmg-detail")) hideDamageDetail(); };
+$("menu-btn").onclick = toggleMenu;
+/* 點選單以外的任何地方就收起來。選單是浮在版面上的，忘了關會擋住右上角那一塊。 */
+document.addEventListener("click", (e) => {
+  if (!e.target.closest?.("#topright") && !e.target.closest?.("#menu-btn")) closeMenu();
+});
+$("log-close").onclick = closeLog;
+$("logwrap").onclick = (e) => { if (e.target === $("logwrap")) closeLog(); };
+$("rules-btn").onclick = openRules;
 $("rules-top").onclick = openRules;
 $("rules-close").onclick = closeRules;
 $("rules").onclick = (e) => { if (e.target === $("rules")) closeRules(); };
@@ -3560,9 +4603,13 @@ $("rules-body").addEventListener("scroll", markRulesToc);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     hideCardDetail();
+    hideDamageDetail();
     closeRules();
+    closeLog();
+    closeMenu();
     $("picker").classList.add("hidden");
     $("deckio").classList.add("hidden");
+    cancelPreview();      // 預覽中按 Esc＝我再想想，場上的頁留著
     return;
   }
   if (state.playing || tutBlocking()) return;
@@ -3571,6 +4618,6 @@ document.addEventListener("keydown", (e) => {
   const n = parseInt(e.key, 10);
   const cand = n >= 1 ? state.slotted[n - 1] : null;   // 數字鍵對應「視覺槽位」而非伺服器順序
   const el = $("hand").querySelector(`.cand[data-slot="${n - 1}"]`);
-  if (cand && !(el && el.classList.contains("tut-locked"))) pick(cand.index, cand.page, el);
+  if (cand && !(el && el.classList.contains("tut-locked"))) preview(cand.index, cand.page, el);
 });
 loadMeta().catch((e) => { $("start-hint").textContent = errText(e); });

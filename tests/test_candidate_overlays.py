@@ -36,8 +36,10 @@ pytestmark = [
 ]
 
 # 一組（候選或場上）的 burst 與它那兩張卡的關係。
-# 遮罩高 = 卡圖高 × 15.5%，卡圖高 = (卡寬 − 4) × 1.44595；卡片上邊框 2px。
+# 遮罩高 = 卡圖高 × 15.5%，卡圖高 = 卡圖寬 × 1.44595，卡圖寬 = 卡寬 − 左右兩道卡框。
 # 這與 style.css 的算式是同一條——測試重算一次，而不是抄一個常數。
+# 卡框粗細向元素問（--cbw 改了這裡就跟著改），不要寫死：原本寫死 2px／4px，
+# 卡框由 2px 改成 3px 後算出來的位置差 0.78px，剛好躲在下面 ±1px 的容差裡沒被抓到。
 GEOM = """
 (burst, cardsRoot) => {
   if (!burst || !cardsRoot) return null;
@@ -47,7 +49,8 @@ GEOM = """
   const l = cards[0].getBoundingClientRect();
   const r = cards[1].getBoundingClientRect();
   const seamX = (l.right + r.left) / 2;
-  const maskMidY = l.top + 2 + (l.width - 4) * 1.44595 * 0.155 / 2;
+  const bw = parseFloat(getComputedStyle(cards[0]).borderTopWidth);
+  const maskMidY = l.top + bw + (l.width - 2 * bw) * 1.44595 * 0.155 / 2;
   const shape = burst.querySelector(".atk-burst");
   if (!shape) return null;
   return {
@@ -55,7 +58,12 @@ GEOM = """
     dy: +(((b.top + b.bottom) / 2) - maskMidY).toFixed(2),
     cardW: +l.width.toFixed(1),
     fontPx: +parseFloat(getComputedStyle(shape).fontSize).toFixed(2),
-    html: shape.outerHTML.replace(/(class="atk-num">)[^<]*/, "$1N"),
+    /* 比節點時把「數字」與「增減色的 class」都抽掉：兩邊用同一個產生器畫，但顏色是
+       看盤面來的，候選綠而場上沒顏色是正常的。顏色本身另有一條測試盯
+       （test_battle_staging 的兩條著色測試）；這裡要確認的是**結構**同源。 */
+    html: shape.outerHTML.replace(/class="atk-num[^"]*"/, 'class="atk-num"')
+                         .replace(/(class="atk-num">)[^<]*/, "$1N"),
+    trend: (burst.querySelector(".atk-num").className.match(/num-(?:up|down)/) || [""])[0],
     num: burst.querySelector(".atk-num").textContent,
   };
 }
@@ -93,6 +101,7 @@ def seen() -> dict:
             await _until(c, "!!document.querySelector('#hand .cand')", "第一回合的候選")
             # 第一回合場上還是空的，所以先打一回合再讀——候選要與場上的見開き比
             await c.js("document.querySelectorAll('#hand .cand')[0].click(); 0")
+            await shot.confirm_pick(c)   # 點候選只是預覽，要再確定一次才打得出去
             # 等到**畫面**回到選牌狀態為止，不只是 snapshot 的旗標：演出結束與
             # renderHand 之間有一小段時間，標題還停在「對手出牌中…」而場上正在重畫。
             await _until(c,
@@ -111,6 +120,9 @@ def seen() -> dict:
                 await c.send("Input.dispatchKeyEvent", type=t, key="2", code="Digit2",
                              text="2" if t == "rawKeyDown" else "",
                              windowsVirtualKeyCode=50, nativeVirtualKeyCode=50)
+            # 數字鍵現在是「預覽第二組」，不是「出第二組」——要確定過才看得到 .picked。
+            # 測的還是同一件事：按 2 之後真的被送出去的，是視覺上的第二組。
+            await shot.confirm_pick(c)
             await asyncio.sleep(0.8)
             picked = await c.js(
                 "(() => { const p = document.querySelector('#hand .cand.picked');"
@@ -152,6 +164,9 @@ def test_the_candidate_and_the_field_draw_the_same_thing(seen):
     field = seen["board"]["field"]
     cands = [c for c in seen["board"]["cands"] if c.get("html")]
     assert field and field.get("html"), "場上沒有見開き可比——這一回合沒打起來"
+    vocab = {c["trend"] for c in cands} | {field["trend"]}
+    assert vocab <= {"", "num-up", "num-down"}, (
+        f"兩邊用到了增減色以外的 class：{sorted(vocab)}——顏色語彙要是同一套")
     for c in cands:
         assert c["html"] == field["html"], (
             f"候選與場上的節點不同：\n  候選：{c['html']}\n  場上：{field['html']}")

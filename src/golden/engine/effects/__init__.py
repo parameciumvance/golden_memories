@@ -36,6 +36,7 @@ stat 的取值只有一個入口 stat_value，條件與 perN 的基數共用，�
 from __future__ import annotations
 
 import operator
+from contextlib import contextmanager
 
 from ..deck import CANDIDATES_PER_ROUND, MAX_ROUNDS
 from ..state import Game, PlayerState, SetSlot
@@ -328,6 +329,7 @@ def _act_atk(game, actor, a):
             raise ValueError(f"未知 atk op: {op}")
         else:                                   # pragma: no cover - ATK_OPS 與上面的分支同步
             raise AssertionError(op)
+        raw = value
         value = max(0, value)
         if value < before and _by_opponent(actor, i):
             if p.no_atk_down_by_opponent:
@@ -335,6 +337,20 @@ def _act_atk(game, actor, a):
                 continue
             p.atk_cut_by_opponent = True
         p.current_atk = value
+        if value == before:
+            # 跑了但沒改到數字——它不是這個數字的來歷，不進推導也不報。
+            continue
+        item = {"kind": "effect", "op": op, "before": before, "after": value,
+                **source_fields(game)}
+        if op not in ("half",):
+            item["value"] = a["value"] if op in ("add", "mul", "set") else value
+        if raw != value:
+            # 夾 0 真的動到了結果（如「攻-100」打在攻 12 上）。不講的話，
+            # 推導會顯示一個算不出 after 的減法。
+            item["clamped"] = True
+        p.atk_trace.append(item)
+        game.emit("atk_change", target=i, by=actor, op=op,
+                  before=before, after=value, **source_fields(game))
 
 
 def _act_direct(game, actor, a):
@@ -545,6 +561,8 @@ def _act_page_atk(game, actor, a):
             if attribute and attribute not in page_attributes(p.deck.pages[idx]):
                 continue
             p.page_atk_mod[idx] = p.page_atk_mod.get(idx, 0) + value
+            p.page_atk_sources.setdefault(idx, []).append(
+                {"value": value, **source_fields(game)})
             hit += 1
         game.emit("page_atk_mod", target=i, scope=scope, attribute=attribute,
                   value=value, pages=hit)
@@ -605,6 +623,24 @@ def _act_when(game, actor, a):
         apply_action(game, actor, act)
 
 
+def _carry_source(game, actions):
+    """替每個要排程的動作黏上「是誰排的」。
+
+    每個動作淺複製一份再加欄位——直接改原 dict 會汙染卡片資料本身（同一份 effects
+    被每一場對局共用）。回傳的仍是一個一個的動作，不是包起來的一包：佇列的長度
+    與內容形狀都不變，既有測試數的「排了幾份」還是同一個意思。
+    """
+    carried = []
+    for act in actions:
+        item = dict(act)
+        if game.source_card:
+            item["_src_card"] = game.source_card
+        elif game.source_skill:
+            item["_src_skill"] = game.source_skill
+        carried.append(item)
+    return carried
+
+
 def _schedule(game, actor, a, target_round: int) -> None:
     """把 do 排到某一回合。排程的 do 以「原動作」保存，屆時對同一個 actor 施放；
     of 保留在內層 action 上，所以這裡只決定由誰的佇列承載（永遠是 actor）。
@@ -617,7 +653,7 @@ def _schedule(game, actor, a, target_round: int) -> None:
         raise ValueError(f"未知排程 phase: {phase}")
     p = game.players[actor]
     if phase == "start":
-        p.pending_start.extend(a["do"])
+        p.pending_start.extend(_carry_source(game, a["do"]))
         return
     if target_round == game.round:
         # 指定的就是現在這一回合：當場執行。01-098R 要心8，最早也要第 7 回合才湊得出來，
@@ -629,7 +665,7 @@ def _schedule(game, actor, a, target_round: int) -> None:
         # 指定的回合已經過去，這張卡這場是發不出來了。靜默吃掉會讓人以為生效了，故留一筆。
         game.emit("schedule_missed", actor=actor, round_wanted=target_round)
         return
-    p.pending_round.setdefault(target_round, []).extend(a["do"])
+    p.pending_round.setdefault(target_round, []).extend(_carry_source(game, a["do"]))
 
 
 def _act_schedule_next_round(game, actor, a):
@@ -690,10 +726,41 @@ _ACTIONS = {
 }
 
 
+@contextmanager
+def sourced(game: Game, *, card: str | None = None, skill: str | None = None):
+    """在這個區塊內，`game.source_card`／`source_skill` 指向正在跑的效果來源。
+
+    傷害推導要說得出「是哪張卡把攻擊力乘以 2」，而 action 函式只拿得到 action dict。
+    以 try/finally 還原前一份來源，巢狀（如 luck 的分支、排程展開）才不會互相汙染。
+    """
+    prev = (game.source_card, game.source_skill)
+    game.source_card, game.source_skill = card, skill
+    try:
+        yield
+    finally:
+        game.source_card, game.source_skill = prev
+
+
+def source_fields(game: Game) -> dict:
+    """當下來源，攤成可直接併進推導項目的欄位。沒有來源時回傳空 dict——
+    推導裡不留「來源：無」這種條目。"""
+    if game.source_card:
+        return {"card": game.source_card}
+    if game.source_skill:
+        return {"skill": game.source_skill}
+    return {}
+
+
 def apply_action(game: Game, actor: int, action: dict) -> None:
     fn = _ACTIONS.get(action["type"])
     if fn is None:
         raise ValueError(f"未知 action 型別: {action['type']}")
+    # 排程的動作黏著當初是誰排的（見 _schedule）：執行時已經離開那個效果，
+    # 不還原來源的話，推導會把它算到此刻正在跑的別張卡頭上。
+    if "_src_card" in action or "_src_skill" in action:
+        with sourced(game, card=action.get("_src_card"), skill=action.get("_src_skill")):
+            fn(game, actor, action)
+        return
     fn(game, actor, action)
 
 
@@ -713,8 +780,9 @@ def run_use_effect(game: Game, actor: int, effect: dict) -> None:
     if not eval_cond(effect.get("cond"), game, actor):
         game.emit("effect_skipped", actor=actor, source=effect.get("_source", ""))
         return
-    for action in effect.get("do", []):
-        apply_action(game, actor, action)
+    with sourced(game, card=effect.get("_source") or None):
+        for action in effect.get("do", []):
+            apply_action(game, actor, action)
     game.emit("effect_applied", actor=actor, source=effect.get("_source", ""))
 
 
@@ -729,8 +797,9 @@ def run_skills(game: Game, actor: int, timing: str) -> None:
                 continue
             if not eval_cond(effect.get("cond"), game, actor):
                 continue
-            for action in effect.get("do", []):
-                apply_action(game, actor, action)
+            with sourced(game, skill=skill.name_ja):
+                for action in effect.get("do", []):
+                    apply_action(game, actor, action)
             game.emit("skill_applied", actor=actor, skill=skill.name_ja,
                       side=skill.side, timing=timing)
 
@@ -742,7 +811,8 @@ def resolve_set(game: Game, actor: int) -> None:
     if slot is None:
         return
     if eval_cond(slot.set_cond, game, actor):
-        for action in slot.do:
-            apply_action(game, actor, action)
+        with sourced(game, card=slot.source or None):
+            for action in slot.do:
+                apply_action(game, actor, action)
         game.emit("set_fired", actor=actor, source=slot.source)
         p.set_slot = None

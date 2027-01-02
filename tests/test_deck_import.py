@@ -106,6 +106,7 @@ def test_bad_shapes_are_rejected_with_a_reason(meta, mutate, expect):
     assert res["issue"]["code"] == expect, f"理由種類不對：{res['issue']}"
 
 
+@pytest.mark.allow_skip("略過與環境無關：取決於 data/characters.json 目前的內容")
 def test_both_skills_on_one_side_is_rejected(meta):
     """每側至多一個能力。找一個同側有兩個已實作能力的角色；沒有就跳過。"""
     for ch in meta["characters"]:
@@ -123,6 +124,7 @@ def test_both_skills_on_one_side_is_rejected(meta):
     pytest.skip("沒有任何角色在同一側有兩個已實作的能力")
 
 
+@pytest.mark.allow_skip("略過與環境無關：全部能力都實作完時就沒有可測的素材了")
 def test_unimplemented_skill_is_rejected(meta):
     for ch in meta["characters"]:
         for sk in ch["skills"]:
@@ -137,6 +139,7 @@ def test_unimplemented_skill_is_rejected(meta):
     pytest.skip("目前所有能力都已實作")
 
 
+@pytest.mark.allow_skip("略過與環境無關：取決於兩個角色的能力名稱有沒有重疊")
 def test_skill_of_another_character_is_rejected(meta):
     """掛別人的能力要被擋下——這是換角色時最容易留下的髒資料。"""
     a, b = meta["characters"][0], meta["characters"][1]

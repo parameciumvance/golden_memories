@@ -373,6 +373,35 @@ def test_the_engine_emits_no_private_event_key_today():
         "真的該帶它——擋住只是不讓它外洩，不代表它該存在。")
 
 
+def test_the_damage_derivation_reads_the_same_from_both_seats():
+    """傷害推導 SHALL 通過視角過濾且兩邊看到的完全相同。
+
+    推導描述的是**雙方都已開牌之後**的結算，裡面只有已公開的東西——卡號是場上那兩張、
+    數值是雙方都看得到的攻擊力與盾。但「應該沒問題」不是驗證：這條實際比對兩個座位
+    拿到的同一則事件，順便讓未來有人往推導裡塞了不該塞的東西時當場紅掉。
+    """
+    from golden.api.views import PRIVATE_EVENT_KEYS
+    code, t0, t1 = _two_player_room()
+    room = rooms.peek(code)
+    while room.status == rooms.PLAYING:
+        _play_round(code, t0, t1)
+
+    seen = 0
+    a = {e["seq"]: e for e in rooms.view_events(room, 0, since=0)}
+    b = {e["seq"]: e for e in rooms.view_events(room, 1, since=0)}
+    assert a.keys() == b.keys(), "兩個座位拿到的事件序號不同"
+    for seq, ev in a.items():
+        if ev["kind"] != "attack":
+            continue
+        seen += 1
+        assert "breakdown" in ev, "推導被視角過濾吃掉了"
+        assert ev["breakdown"] == b[seq]["breakdown"], f"seq {seq} 的推導兩邊不同"
+        for part in ev["breakdown"]:
+            leaked = set(part) & PRIVATE_EVENT_KEYS
+            assert not leaked, f"推導項目帶了不該公開的欄位：{sorted(leaked)}"
+    assert seen, "打完一局 SHALL 有攻擊事件"
+
+
 def test_the_room_endpoints_never_reach_past_the_single_event_exit():
     """結構性檢查：房間的端點 SHALL NOT 自己去碰 `game.log` 或 `room.events`。
 
@@ -1104,3 +1133,44 @@ def test_a_table_both_players_walked_away_from_goes_empty():
         _go_quiet(room, seat, rooms.UNRESPONSIVE_SECONDS + 1)
     assert tables.status(tables.get(5)) == tables.EMPTY
     assert rooms.peek(code) is None
+
+
+# ---------- 隨機牌組來源（random-deck） ----------
+
+def test_all_three_online_entrances_take_a_random_source():
+    """建房、加入、入座共用同一條 `_deck_or_400`，所以三個入口都該吃得到。"""
+    build = {"kind": "build"}
+    a = client.post("/api/room", json={"random_deck": build})
+    assert a.status_code == 200
+    b = client.post(f"/api/room/{a.json()['code']}/join", json={"random_deck": build})
+    assert b.status_code == 200
+    room = rooms.peek(a.json()["code"])
+    assert room.status == rooms.PLAYING
+    for seat in room.seats:
+        assert len(seat.deck.pages) == 12
+        assert {s.side for s in seat.deck.skills} == {"mamodo", "partner"}
+
+    s = client.post("/api/tables/1/sit",
+                    json={"random_deck": build, "expect": tables.EMPTY})
+    assert s.status_code == 200
+
+
+def test_an_online_random_deck_does_not_come_from_a_client_seed():
+    """能指定種子就能預知對手會抽到什麼——連線這條路的隨機不吃客戶端的種子。
+
+    送 200 次還是同一副的機率小到可以當成零；真正釘住的是「不照 seed 走」。
+    """
+    seen = set()
+    for _ in range(12):
+        rooms.clear()
+        code = client.post("/api/room",
+                           json={"random_deck": {"kind": "build"}, "seed": 42}).json()["code"]
+        deck = rooms.peek(code).seats[0].deck
+        seen.add((deck.character.id, tuple(p.left.number for p in deck.pages)))
+    assert len(seen) > 1, "連線建房的隨機牌組不該由客戶端的種子決定"
+
+
+def test_an_online_random_pick_draws_from_what_the_caller_sent():
+    code = client.post("/api/room", json={
+        "random_deck": {"kind": "pick", "decks": ["wonrei"]}}).json()["code"]
+    assert rooms.peek(code).seats[0].deck.character.id == "wonrei"

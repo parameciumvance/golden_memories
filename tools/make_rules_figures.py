@@ -27,7 +27,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "frontend" / "img"
 
 # 標號的位置是按這一場算的（frontend/app.js 的 RULE_SCREEN_MARKS）。改這裡要一起改那裡。
-SEED, ROUNDS = 7, 2
+# 打完第一回合，第二回合選牌時可同時看到空的 SET 格與已登錄的手。
+SEED, ROUNDS = 7, 1
 W, H = 1080, 800
 LANGS = ("zh-TW", "ja", "en")
 QUALITY = 82

@@ -41,10 +41,24 @@ class PlayerState:
     current_page: Page | None = None
     current_atk: int = 0
 
+    # 本回合攻擊力被效果改動的軌跡，供傷害推導逐項呈現：
+    # [{kind:"effect", op, value, before, after, card?/skill?, clamped?}, ...]。
+    # 只記「真的改變了數字」的那些——沒改到就不是這個數字的來歷。
+    # 回合結束清除（reset_round_transient）。推導的正確性不依賴事件有沒有被誰吞掉，
+    # 所以這份軌跡與 atk_change 事件是兩回事，各自獨立。
+    atk_trace: list = field(default_factory=list)
+    # 開牌當下、效果還沒動手之前的攻擊力組成（左右卡、金色化、連號、角色能力的長期修正）。
+    # 在開牌時算好留底，而不是攻擊時回頭重算：那時 pool 已經把這一頁移走了。
+    atk_base_parts: list = field(default_factory=list)
+
     # 對「尚未打出的頁面」的長期攻擊力修正：{牌組頁面 index: 修正值}。
     # 由角色能力（如「バトル開始時、手札・山札の雷見開きの攻+2」）寫入，打出該頁時計入，
     # 整場有效、不隨回合清除。見 effects._act_page_atk 與 engine._apply_pick。
     page_atk_mod: dict = field(default_factory=dict)
+    # 同一批修正的來源：{牌組頁面 index: [{value, card?/skill?}, ...]}。
+    # page_atk_mod 只存加總後的數字，推導要說得出「蒂歐的能力 −1」是誰給的。
+    # 與 page_atk_mod 同樣整場有效，不隨回合清除。
+    page_atk_sources: dict = field(default_factory=dict)
 
     # 肉体強化Lv（0〜BODY_LEVEL_MAX）：角色能力用的對局資源，整場累積、不隨回合清除。
     body_level: int = 0
@@ -124,6 +138,8 @@ class PlayerState:
         self.hp = max(0, self.hp - value)
 
     def reset_round_transient(self) -> None:
+        self.atk_trace = []
+        self.atk_base_parts = []
         self.shield = 0
         self.damage_cap = None
         self.immune_direct_le = 0
@@ -153,6 +169,12 @@ class Game:
     winner: int | None = None           # 0/1；平手為 None 且 phase==over 且 draw==True
     draw: bool = False
     seed: int = 0
+    # 當下正在執行的效果來源（卡號或角色能力名）。傷害推導要說得出「是哪張卡改的」，
+    # 而 action 層拿不到 effect 的 _source——與其把 source 參數穿過四十個 _act_*，
+    # 不如在這裡放一份當下的來源，由 effects.sourced() 以 try/finally 維護。
+    # 排程的動作離開原本的效果之後才執行，來源另外黏在動作上（見 effects._schedule）。
+    source_card: str | None = None
+    source_skill: str | None = None
     # 下一回合開始時不互換先後攻（「次のラウンド開始時 先攻後攻は入れ替わらない」：
     # 01-139R、01-173R）。由 _start_round 在換邊前檢查並消耗掉——放在 Game 上是因為
     # 先後攻本來就是對局層級的東西，不屬於任何一方。
@@ -180,6 +202,11 @@ class Game:
             "hearts": [p.effective_heart for p in self.players],
             "shields": [p.shield for p in self.players],
             "atks": [p.current_atk for p in self.players],
+            # 本回合開牌時的攻擊力（已含金色化與連號）。讀取方拿它與 atks 比，
+            # 就知道這一頁的攻擊力是被效果調高還是調低——不必自己記住開牌那一則
+            # 事件的值。前端若改用「記住 reveal 的 atks」，就得跟著事件順序維護
+            # 一份狀態，而重連的客戶端根本沒有 reveal 可記。
+            "base_atks": [p.round_initial_atk for p in self.players],
             "sets": [p.set_slot is not None for p in self.players],
         }
         board.update(data)

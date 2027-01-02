@@ -31,7 +31,7 @@ LANGS = ("zh-TW", "ja", "en")
 DOCS = {lang: json.loads((RULES_DIR / f"{lang}.json").read_text("utf-8")) for lang in LANGS}
 
 # spec〈規則說明涵蓋玩一場所需的規則〉所列的面向，各對應一個章節。
-REQUIRED_SECTIONS = ("goal", "page", "deck", "icons", "turn", "order",
+REQUIRED_SECTIONS = ("goal", "page", "deck", "icons", "attribute", "turn", "order",
                      "damage", "heart", "set", "combo", "golden", "locked", "house")
 
 # 圖的種類。前兩種由 cardEl() 當場畫真卡，第三種是截圖（tools/make_rules_figures.py）。
@@ -203,6 +203,32 @@ async def _open_rules(c) -> None:
     raise AssertionError("等不到規則頁的目錄")
 
 
+async def _await_figure_shots(c) -> None:
+    """先把圖捲進可視範圍，再等它真的載進來。
+
+    目錄出現不代表圖載完：`.fig-shot img` 指向 97KB 的 webp，`naturalWidth` 在 HTTP
+    回應到達之前都是 0。不等就是在賭圖片比 JS 查詢快——實測同一份程式連跑三次，有兩次
+    立刻量到 0、等 1.5 秒後三次都是 1080。這種賭局平時會贏，頁面上多幾個節點就開始輸，
+    而輸的時候看起來像「圖壞了」。
+
+    **為什麼要先捲**：那張圖是 `loading="lazy"` 的，而它在視窗下方 2541px（視窗高 1000px），
+    遠超過 Chrome 的 lazy 門檻——不捲就永遠不載，等二十秒也一樣。開發機上看不出來，因為
+    `chrome-headless-shell` 不照 lazy 規則辦事；CI 的完整 Chrome 照辦，於是這條在 CI
+    第一次跑就紅了（ci-first-run-findings）。同一組啟動參數不保證同一種行為。
+
+    捲過去而不是把 `loading` 改成 eager：玩家本來就是捲下去才看到這張圖的，照玩家的路走
+    才量得到真正發生的事；改掉被測對象的設定則會讓「lazy 設定是對的」再也測不到。
+    """
+    await c.js("document.querySelector('.fig-shot img')?.scrollIntoView(); 0")
+    end = asyncio.get_event_loop().time() + 20
+    while asyncio.get_event_loop().time() < end:
+        if await c.js("[...document.querySelectorAll('.fig-shot img')]"
+                      ".every(i => i.naturalWidth > 0)"):
+            return
+        await asyncio.sleep(0.08)
+    raise AssertionError("等不到圖裡的對戰截圖載進來")
+
+
 @pytest.mark.slow
 @browser
 def test_opening_the_rules_mid_battle_does_not_touch_the_game():
@@ -367,6 +393,7 @@ def test_the_figures_render_with_every_mark_in_place():
     async def run():
         async with shot.open_app(lang="zh-TW", seed=7) as c:
             await _open_rules(c)
+            await _await_figure_shots(c)
             return json.loads(await c.js(
                 "JSON.stringify({"
                 " figs: document.querySelectorAll('.rules-fig').length,"
@@ -386,3 +413,51 @@ def test_the_figures_render_with_every_mark_in_place():
     assert got["named"] == 3, "卡畫出來了但沒有卡名——多半是卡號查不到，畫成了空卡"
     assert got["marks"] == got["parts"], "標號數與說明數對不起來"
     assert got["shotW"] and all(w > 0 for w in got["shotW"]), "對戰畫面沒載進來"
+
+
+@pytest.mark.slow
+@browser
+def test_the_marks_on_the_card_number_row_clear_the_text_in_every_language():
+    """卡面圖上卡號列的三個標號 SHALL NOT 壓到那一列的字（`rules-reference`）。
+
+    卡號、屬性、稀有度各有一個標號，三個都擺在自己那一格的左邊，用的是
+    space-between 在格與格之間留下的空檔。那個空檔有多寬，取決於這一列的字有多長
+    ——英文的屬性名最長，而字級在卡夠寬時就被 clamp 封頂了，所以空檔只跟卡寬有關。
+    圖解的卡一旦改小，標號就會爬到前一格的字上；這條測試量的就是那件事。
+    """
+    async def run():
+        async with shot.open_app(lang="zh-TW", seed=7) as c:
+            await _open_rules(c)
+            out = {}
+            for lang in LANGS:
+                await c.js(f"switchLang({json.dumps(lang)}); 0")
+                await asyncio.sleep(0.6)
+                out[lang] = json.loads(await c.js(
+                    "JSON.stringify((() => {"
+                    " const row = document.querySelector('.fig-cardface .card .meta');"
+                    " const cells = [...row.children].map(sp => {"
+                    "   const m = sp.querySelector('.fig-mark');"
+                    "   return {name: sp.className,"
+                    "           text: [sp.getBoundingClientRect().left,"
+                    "                  sp.getBoundingClientRect().right],"
+                    "           mark: m ? [m.getBoundingClientRect().left,"
+                    "                      m.getBoundingClientRect().right] : null};"
+                    " });"
+                    " return {cells, clipped: row.scrollWidth > row.clientWidth};"
+                    "})())"))
+            return out
+    try:
+        seen = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    for lang, got in seen.items():
+        cells = got["cells"]
+        assert [c["name"] for c in cells] == ["num", "attr", "rar"], \
+            f"{lang} 的卡號列不是卡號／屬性／稀有度三格——示範卡要有屬性才標得出來"
+        assert all(c["mark"] for c in cells), f"{lang} 有一格沒有標號"
+        assert not got["clipped"], f"{lang} 的卡號列溢出了"
+        spans = [(c["name"], *c["text"]) for c in cells]
+        for name, left, right in [(c["name"], *c["mark"]) for c in cells]:
+            for other, oleft, oright in spans:
+                assert right <= oleft or left >= oright, \
+                    f"{lang}：{name} 的標號壓在 {other} 的字上"

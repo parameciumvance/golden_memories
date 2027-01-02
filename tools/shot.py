@@ -16,7 +16,8 @@
 
 前置（都不需要 root）：
   1. 瀏覽器：`~/.cache/ms-playwright/.../chrome-headless-shell`（Playwright 裝過就有）。
-     沒有的話在別處裝一份，或把 CHROME 指到任何 Chrome/Chromium。
+     沒有的話在別處裝一份，或把 GOLDEN_CHROME 指到任何 Chrome/Chromium——一般的 Chrome
+     也可以（一律帶 --headless=new）。CI 就是指到 runner 預裝的 google-chrome。
   2. 它缺的系統函式庫（libnss3／libnspr4／libasound2）本機沒裝，但不必 sudo：
          mkdir -p /tmp/chromelibs && cd /tmp/chromelibs
          apt-get download libnss3 libnspr4 libasound2t64
@@ -34,6 +35,7 @@ import contextlib
 import json
 import os
 import pathlib
+import socket
 import subprocess
 import sys
 import time
@@ -46,9 +48,34 @@ CHROME = pathlib.Path(os.environ.get("GOLDEN_CHROME") or (
     pathlib.Path.home() /
     ".cache/ms-playwright/chromium_headless_shell-1254/chrome-headless-shell-linux64/chrome-headless-shell"))
 LIBS = os.environ.get("GOLDEN_CHROME_LIBS", "")
-APP_PORT, CDP_PORT = 8311, 9311
+# 這一輪的後端埠與 DevTools 埠。不是常數：每次 open_app() 現抓（見 _free_ports），
+# 只在它的 with 區塊裡有意義。
+APP_PORT, CDP_PORT = 0, 0
 # 前端記住語言的那個 localStorage 鍵（frontend/app.js 的 LANG_KEY）。
 LANG_KEY = "golden.lang.v1"
+
+
+def _free_ports(n: int) -> list[int]:
+    """現抓 n 個互不相同的空閒本機埠。
+
+    為什麼不寫死埠號：`pytest -n auto --dist loadfile` 會同時跑二十幾個測試檔，固定的一組
+    埠必然互撞；開發機上也長期有別的 uvicorn 佔著號。先把 n 個 socket 都開好再一起關掉，
+    抓到的號碼才不會自己跟自己重複。
+
+    作業系統不保證關掉之後沒有別人搶走，但從取號到啟動只有毫秒，而且兩端都在本機。
+    真的被搶走時 `wait_http` 會判定服務沒起來並丟 BrowserUnavailable——會停、不會默默
+    量到別人的東西。
+    """
+    socks = []
+    try:
+        for _ in range(n):
+            s = socket.socket()
+            s.bind(("127.0.0.1", 0))
+            socks.append(s)
+        return [s.getsockname()[1] for s in socks]
+    finally:
+        for s in socks:
+            s.close()
 
 
 def wait_http(url: str, timeout: float = 25, proc: subprocess.Popen | None = None) -> bool:
@@ -142,11 +169,21 @@ async def open_app(W: int = 1440, H: int = 1000, lang: str | None = None,
         raise BrowserUnavailable(
             f"找不到瀏覽器：{CHROME}（見本檔開頭的前置說明，或設 GOLDEN_CHROME）")
 
-    app = subprocess.Popen([str(ROOT / ".venv/bin/python"), "-m", "uvicorn", "golden.api.app:app",
+    global APP_PORT, CDP_PORT
+    APP_PORT, CDP_PORT = _free_ports(2)
+    # 後端用跑這支程式的那個直譯器起，不寫死 .venv：CI 是 pip 直接裝進 runner 的 Python，
+    # 根本沒有 .venv。開發機上 sys.executable 就是 .venv/bin/python，行為不變。
+    app = subprocess.Popen([sys.executable, "-m", "uvicorn", "golden.api.app:app",
                             "--port", str(APP_PORT), "--log-level", "error"],
                            cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     env = {**os.environ, **({"LD_LIBRARY_PATH": LIBS} if LIBS else {})}
     chrome = subprocess.Popen([str(CHROME), f"--remote-debugging-port={CDP_PORT}", "--no-sandbox",
+                               # chrome-headless-shell 無論如何都是無頭的，所以少這個參數
+                               # 在本機看不出來；一般的 Chrome 少了它會去開視窗，在沒有 X 的
+                               # CI runner 上當場死掉。兩種 binary 共用同一組參數——分支判斷
+                               # 等於「開發機跑的是另一組參數」，那正是要消滅的東西
+                               # （chrome-headless-shell 收到它會忽略）。
+                               "--headless=new",
                                "--disable-gpu", "--hide-scrollbars", f"--window-size={W},{H}",
                                # 背景分頁的計時器不要被節流。連線對戰要兩個分頁對著同一台
                                # 伺服器，而其中一個必然在背景——被節流的話，大廳輪詢與重連
@@ -215,6 +252,26 @@ async def open_app(W: int = 1440, H: int = 1000, lang: str | None = None,
                 proc.kill()
 
 
+# 選牌是兩步的：點候選只是把那一組畫到主畫面上預覽，要在主畫面的見開き上按住
+# 才算確定（polish-battle-staging）。驅動程式一律走鍵盤那條路——長按得派一串
+# pointer 事件再等滿 --hold-ms，而 Enter 進的是同一個 commit()。
+# commit 先把候選列設為 busy，等 API 回來才會設 state.playing。同步檢查後者會誤判送出失敗。
+CONFIRM_JS = ('(() => { document.getElementById("you-page").dispatchEvent('
+              'new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));'
+              ' return !!document.querySelector("#hand.busy"); })()')
+
+
+async def confirm_pick(c, settle: float = 0.2):
+    """把預覽中的那一組送出去；點完候選要再呼叫它，這一回合才真的打出去。
+
+    settle 是點候選與確定之間的空檔：preview() 要重畫主畫面那一頁，派得太急會在
+    還沒進入預覽狀態時就按下 Enter，而 keydown 的處理常式會直接忽略它。
+    """
+    if settle:
+        await asyncio.sleep(settle)
+    return await c.js(CONFIRM_JS)
+
+
 async def main() -> None:
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
@@ -242,7 +299,14 @@ async def main() -> None:
             if got != "ok":
                 print("選牌中止：", got)
                 break
-            await asyncio.sleep(3.2)      # 等演出跑完
+            if not await confirm_pick(c):
+                print("選牌中止：按住確定沒生效（主畫面沒進入預覽？）")
+                break
+            # 套用結算快照、重畫候選列時才會解除 busy。回合長短隨卡片效果而變。
+            async with asyncio.timeout(30):
+                while await c.js('!!document.querySelector("#hand.busy")'):
+                    await asyncio.sleep(0.1)
+            await asyncio.sleep(0.5)      # 等新候選的卡圖與數值動畫就位
         # before=<js>：拍照前先執行一段，用來開彈窗／切狀態（probe 是拍完才跑的）
         if "before" in a:
             print("before:", await c.js(a["before"]))

@@ -8,10 +8,13 @@ from __future__ import annotations
 import random
 
 from golden.engine.cards import card_db
+from golden.engine.characters import character_db
+from golden.engine.deck import Deck, Page, is_consecutive
 from golden.engine.effects import resolve_set, run_use_effect
 from golden.engine.state import Game, PlayerState
 
 DB = card_db()
+CHAR = character_db()["gash"]
 
 
 def mkgame(heart=(1, 1), hp=(180, 180), atk=(0, 0), seed=0, lucky0=False):
@@ -1008,3 +1011,38 @@ def test_177L_does_not_care_who_lowered_it():
     apply_action(g, 0, {"type": "atk", "op": "add", "value": -8, "of": "self"})
     run_card(g, "01-177L")
     assert g.players[0].current_atk == 22 + 15
+
+
+def test_177L_reads_an_opening_value_that_still_includes_the_consecutive_bonus():
+    """開牌當下的攻擊力 SHALL 含連號的 +2——這張卡讀的就是它，扣掉會改變它發不發動。
+
+    釘這一條是因為**呈現**那邊另有一個「扣掉連號 +2」的基準：合計攻擊力的顏色拿它來
+    比，好讓連號的一頁看得出來是加成過的（polish-battle-readout）。那個值只供畫面用，
+    不能回流到引擎。若哪天有人把 round_initial_atk 也一起扣掉，下面這一場就會從
+    「低於初期值、發動」變成「等於初期值、不發動」，差 15 點攻擊力。
+    """
+    from golden.engine.deck import CONSECUTIVE_BONUS
+    from golden.engine.engine import legal_picks, new_game, submit_pick
+
+    # 全卡池唯一一對「連號且兩張都沒有效果」的搭檔——沒有效果才量得到純粹的開牌值。
+    a, b = DB["01-015L"], DB["01-016R"]
+    assert is_consecutive(a.number, b.number)
+    opening = a.effective_atk + b.effective_atk + CONSECUTIVE_BONUS
+    # 對手那一副也挑沒有效果的卡：對手的效果會動到這一邊的攻擊力，就量不準了。
+    g = new_game(Deck("consec", [Page(a, b)] * 12, CHAR),
+                 Deck("plain", [Page(DB["01-045L"], DB["01-034R"])] * 12, CHAR), seed=8)
+    submit_pick(g, 0, legal_picks(g, 0)[0])
+    submit_pick(g, 1, legal_picks(g, 1)[0])
+    # 回合結束時 round_initial_atk 會歸零，所以向引擎自己留下的那一則事件要這個值。
+    engine_opening = [e for e in g.log if e["kind"] == "reveal"][0]["base_atks"][0]
+    assert engine_opening == opening, (
+        f"開牌當下的攻擊力是 {engine_opening}，連號的 +{CONSECUTIVE_BONUS} 沒算進去")
+
+    # 拿引擎記下的那個值重建局面，問 01-177L：攻擊力正好掉 CONSECUTIVE_BONUS 這麼多。
+    # 初期值含 +2 時這算「低於初期值」、發動；扣掉就變成「等於初期值」、不發動。
+    g2 = mkgame(atk=(engine_opening - CONSECUTIVE_BONUS, 0))
+    g2.players[0].round_initial_atk = engine_opening
+    run_card(g2, "01-177L")
+    assert g2.players[0].current_atk == engine_opening - CONSECUTIVE_BONUS + 15, (
+        "攻擊力只比開牌當下低了連號那 2 點，01-177L 仍應發動——"
+        "沒發動就表示引擎讀的初期值被扣掉了連號加成")

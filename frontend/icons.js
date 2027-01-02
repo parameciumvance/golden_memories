@@ -43,15 +43,22 @@ const SHAPES = {
   shield: [["M4.8 3h14.4c.9 0 1.6.7 1.6 1.6v7.1c0 5.2-4 8.8-8.8 10.3C7.2 20.5 3.2 16.9"
           + " 3.2 11.7V4.6C3.2 3.7 3.9 3 4.8 3z", "shield"]],
 
-  /* 金色的手，向左伸出食指與中指：兩指併攏平放在左，拳頭在右，下緣那三個圓凸是收起來的
-   * 無名指、小指與拇指。畫成三塊不相連的形狀，指縫靠背景透出來——9px 下描一條細線是
-   * 看不見的。那三個凸起是拳形讀得出來的關鍵：少了它，剪影會像一個插頭。 */
+  /* 01-180R、01-174L：上指比下指短，拇指從掌背斜向左下，壓在兩根彎指上。
+   * 先鋪暗金底，再疊指面。縮到 10px 時，指縫仍有底色把整隻手連起來。 */
   set: [
-    ["M1.2 6.2h11.4v2.6H1.2a1.3 1.3 0 0 1 0-2.6z", "set"],
-    ["M2 10h10.6v2.6H2A1.3 1.3 0 0 1 2 10z", "set"],
-    ["M12 4.6h3.6c4 0 6.6 2.7 6.6 6.5v2.3c0 4-2.8 6.8-6.8 6.8-1.3 0-2.3-.7-2.7-1.7"
-     + "-.5 1-1.5 1.7-2.7 1.7-1.7 0-3-1.3-3-3 0-1 .4-1.8 1.1-2.4-1-.5-1.7-1.5-1.7-2.6"
-     + " 0-1 .5-1.9 1.2-2.4-1-.5-1.6-1.5-1.6-2.6 0-1.7 1.3-3 3-3z", "set"]],
+    ["M11.5 4.4H17.8L23.8 10V11C23.8 12.1 23.3 12.7 23.1 13.7L18.1 18.7"
+     + "C15.3 18.7 15.4 17.4 13.5 18.5L10 19Q9.2 17.3 7.7 16.6L7.5 14.2"
+     + "L9 11.6Q9.4 11.1 8.5 11.1Z", "setShade"],
+    // 併攏的兩指與下方較細的彎指
+    ["M3.5 4.4H15.2L8.5 11.1H1.6a1.4 1.4 0 0 1 0-2.8H9a.6.6 0 0 0 0-1.2H3.5a1.35 1.35 0 0 1 0-2.7Z"
+     + "M8 13.2Q8.5 15 10.4 15.4L8.5 16.8C6.8 16.6 6.5 15.1 8 13.2Z"
+     + "M10.3 16.6 13.4 15Q13.9 14.7 14.1 15.3L14.5 16.9Q14.7 17.9 13.5 18.5"
+     + "L11.2 19.5C9.2 20.3 8.3 17.6 10.3 16.6Z", "set"],
+    // 掌背連到拇指，弧形指縫下露出另一根彎指
+    ["M9.4 11.7 15.3 5.7Q17.4 3.5 20.1 5.1L22.2 6.3Q23.8 7.3 23.8 9.5V11"
+     + "C23.8 12.2 22.8 12.9 21.6 12.5L17.7 11.1Q15.7 10.4 14.2 11.8L11.9 14C10.1 15.7 7.7 13.5 9.4 11.7Z"
+     + "M23.1 13.7C22.5 16.7 20.6 18.7 18.1 18.7Q16.5 18.7 16 16.9L15.2 13.7"
+     + "Q14.8 11.4 17.4 12.2L21.1 13.5Q22.1 13.8 23.1 13.7Z", "setLight"]],
 };
 
 /* 把一行效果文切成「文字」與「圖示」交錯的片段。純資料進、純資料出，不碰 DOM——
@@ -145,7 +152,71 @@ function statIconHtml(key, name) {
  * style.css 都畫得出來。 */
 const MARKS = ["num-up", "num-down", "kw-gold", "kw-attr"];
 
-root.StatIcons = { statIcon, statIconHtml, tokenise, KEYS: Object.keys(SHAPES), MARKS };
+/* 卡圖那一角被遮掉的黃色閃電。
+ *
+ * 不是 SHAPES.atk。那一個是**行內排版用**的閃電，主軸離水平 74 度——立起來是為了不在
+ * 一行字裡橫向吃掉太多寬度。卡面印的那一道躺得多了（約 45 度），而這裡要接的正是卡面
+ * 那一道：遮罩只蓋住數字那一格，閃電的左下尖端露在遮罩之外，現在就看得見。補畫的這段
+ * 要與露出來的那一截接得上，所以角度與位置照卡面量，不能沿用行內那一版再轉一下。
+ *
+ * 量法：把 180 張卡的該角對齊成同一邊（R 卡左右鏡像），取黃色像素（HSV 色相
+ * 0.10~0.16、飽和 >.55、亮度 >.55）疊加。數字會擋住一部分，所以改用 142 張個位數
+ * 攻擊力的卡再疊一次——數字窄，閃電露得多。得到的形狀是一道由左下尖端往右上、
+ * 尖端落在遮罩框左下角外、右上端越出卡緣的閃電。
+ *
+ * viewBox 就是遮罩那一格本身（卡寬 29% × 卡高 15.5%，於 370×535 的卡圖上是 107×83），
+ * 所以路徑座標可以直接照量到的位置寫。越出 viewBox 的兩端由 svg 自己裁掉——那兩截
+ * 本來就在遮罩之外，由卡圖自己畫。 */
+const CARD_BOLT = "M108 -12 L32.2 37.4 L47.5 49.3 L6 90 L81.8 40.6 L66.6 28.7 Z";
+
+function cardBolt() {
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 107 83");
+  svg.setAttribute("preserveAspectRatio", "none");   // viewBox 與遮罩框同比例，不會變形
+  svg.setAttribute("class", "atkbolt");
+  svg.setAttribute("aria-hidden", "true");           // 純裝飾，數值由旁邊的數字說
+  svg.setAttribute("focusable", "false");
+  const path = document.createElementNS(NS, "path");
+  path.setAttribute("d", CARD_BOLT);
+  path.setAttribute("class", "sp-atk");
+  svg.appendChild(path);
+  return svg;
+}
+
+/* 合計攻擊力後面那個發光體。原作是**兩道鋸齒閃電交叉成 X**，不是八芒星——四個尖端
+ * 落在對角線上（量 `教學3.jpg` 的上方那一組：尖端在 -42.4°／-143.2°／+37.9°／+140.2°，
+ * 離中心 51.8～73.5px，外接框 114×97px），中間被白色數字蓋住，所以交叉處看不到。
+ *
+ * 舊版用 clip-path 切八芒星，長芒在上下左右，遠看是一個垂直十字——那是照印象畫的，
+ * 與 SET 圖示同一個毛病（見 docs/icons-ja.md）。
+ *
+ * 兩道各自成一條 path，不是一個自交的多邊形：自交的 clip-path 要靠填充規則決定哪裡算
+ * 內部，兩條獨立的閃電既好讀也好改。viewBox 取 100×100，百分比即座標。 */
+const BURST_BOLTS = [
+  // 左上 ↔ 右下。尖端 (13,18) 與 (100,95)，中段一個折角。
+  "M13 18 L34 45 L57 60 L100 95 L69 48 L45 31 Z",
+  // 右上 ↔ 左下。尖端 (96,0) 與 (0,99)。
+  "M96 0 L57 25 L35 54 L0 99 L47 66 L69 37 Z",
+];
+
+/* 回傳那兩道閃電。不放進 SHAPES：那裡是效果文與資訊列用的數值圖示，
+ * 這一個不是數值，也不該出現在規則頁的圖例裡。 */
+function burstBolts() {
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 100 100");
+  svg.setAttribute("class", "burst-bolts");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  for (const d of BURST_BOLTS) {
+    const path = document.createElementNS(NS, "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+  }
+  return svg;
+}
+
+root.StatIcons = { statIcon, statIconHtml, cardBolt, burstBolts, tokenise,
+                   KEYS: Object.keys(SHAPES), MARKS };
 })(typeof globalThis !== "undefined" ? globalThis : this);
 
 if (typeof module !== "undefined" && module.exports) {
