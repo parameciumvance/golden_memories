@@ -246,9 +246,15 @@
     </div>
 
     <div class="field">
+      <!-- 回合數、跳過，以及開對戰記錄的入口。記錄的入口放這裡而不是某一方的資訊列：
+           資訊列呈現的是「該方」的對局狀態，而記錄屬於雙方，放進其中一方會讓兩列的
+           構成不對稱，也會跟該列既有的狀態元件混淆（battle-ui〈日誌入口不佔任一方的
+           資訊列〉）。這一列在直式手機上是絕對定位的浮層，多一個元件不佔版面高度。 -->
       <div class="fieldaux">
         <div class="roundinfo" id="roundinfo"></div>
         <button id="skip-btn" class="skip invisible" data-t="battle.skip"></button>
+        <button type="button" class="logbtn" id="log-btn"
+                data-t-title="battle.logTitle" data-t-aria="battle.logOpen">≡</button>
       </div>
       <!-- 合計攻擊力疊在各自見開き兩卡交界的頂端（原作的位置，見教學2／教學3）。
            絕對定位：它的大小不影響 .pages 的高度，固定版面因此不被動到。 -->

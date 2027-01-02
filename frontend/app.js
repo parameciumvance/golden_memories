@@ -544,7 +544,7 @@ function randomPickPool() {
  * 已經把卡圖裁成同一個比例，所以縮圖不需要另一套裁切。
  *
  * 讀效果靠預覽：點一下就把那一組完整畫到主畫面上。右鍵的卡片詳情也還在。 */
-function cardEl(c, { mini = false, thumb = false } = {}) {
+function cardEl(c, { mini = false, thumb = false, showAtk = false } = {}) {
   const el = document.createElement("div");
   el.className = `card ${c ? c.rarity : "c"} ${c ? c.color : ""}`
     + (mini ? " mini" : "") + (thumb ? " thumb" : "");
@@ -565,11 +565,15 @@ function cardEl(c, { mini = false, thumb = false } = {}) {
       art.textContent = "";
       art.classList.add("hasimg");
       art.appendChild(wrap);
+      // 備援數字一律移除：showAtk 時卡圖上那個數字由 artWithOverlay 畫在遮罩裡，
+      // 位置與字級都跟著遮罩走，不是把這一個留在原處。
       atkBadge.remove();
       // 卡圖是後到的，而它一到就換一種插圖區高度（.art.hasimg），效果區跟著改變高度，
       // 於是溢不溢出也跟著變——圖到了要重新量這張卡。
       if (el.isConnected) markClipped(el);
-    });
+      // 縮圖不印單張攻擊力（見下面的 thumb 那一行）——開關與它一起擋，
+      // 不靠「目前沒有呼叫點同時傳兩個」這種巧合。
+    }, { showAtk: showAtk && !thumb });
   }
   el.appendChild(art);
   /* 縮圖到此為止。卡圖印的攻擊力那塊補丁掛在 .artwrap 裡，一併繼承——所以縮圖上
@@ -612,7 +616,7 @@ function cardEl(c, { mini = false, thumb = false } = {}) {
  * 尺寸驗收方式：把遮罩畫進 180 張卡圖做成接觸印樣，看有沒有白字漏在外面。
  * 覆蓋層掛在一層與卡圖等大的 .artwrap 裡，百分比才是對卡圖本身算的——.art 會把卡圖
  * 下半截裁掉，直接拿 .art 當基準會算錯。 */
-function artWithOverlay(c, onReady) {
+function artWithOverlay(c, onReady, { showAtk = false } = {}) {
   const img = new Image();
   img.className = "artimg";
   img.alt = "";
@@ -624,6 +628,21 @@ function artWithOverlay(c, onReady) {
     over.className = "atkover " + (c.number.endsWith("L") ? "right" : "left");
     over.setAttribute("aria-hidden", "true");   // 純遮罩，沒有內容可讀
     wrap.appendChild(over);
+    /* 逐張檢視的場合（卡片詳情、牌組編輯器、挑卡視窗）在遮罩那一格補印這張卡的
+       實際攻擊力——c.atk 是 card_view 給的 effective_atk，已經含金色化的 +1，
+       正是引擎實際用的那個值。場上與候選不走這條：那裡照原作只畫見開き的合計。
+       數字另外掛一個元素、不塞進 .atkover，因為遮罩是 aria-hidden 的純背景。 */
+    if (showAtk) {
+      const num = document.createElement("div");
+      num.className = "atk " + (c.number.endsWith("L") ? "right" : "left");
+      // 閃電先進、數字後進：卡面上數字是壓在閃電上的。
+      num.appendChild(StatIcons.cardBolt());
+      const text = document.createElement("span");
+      text.className = "atknum";
+      text.textContent = c.atk;
+      num.appendChild(text);
+      wrap.appendChild(num);
+    }
     onReady(wrap);
   };
   img.src = c.image;
@@ -736,16 +755,36 @@ function atkBurst(val) {
   return burst;
 }
 
+/* 合計攻擊力著色時拿來比的基準：**兩張卡的攻擊力本身**，連號的 +2 要先扣掉。
+ *
+ * 為什麼扣：那個 +2 是「這一組連號」掙來的，是玩家選牌換來的加成，不是這一頁本來
+ * 的樣子。不扣的話連號頁的基準等於它自己，於是連號永遠不上色——而連號正是選牌時
+ * 最該看得出來的一件事。扣掉之後，連號且沒被動過手腳的那一頁會是綠的。
+ *
+ * 為什麼不改引擎的 round_initial_atk：那是**規則的一部分**，01-177L
+ * 「【攻が初期値より低いとき】攻+15」讀的就是它，含不含 +2 會改變那張卡發不發動
+ * （engine/effects 的 atkDownFromInitial）。所以這裡另算一個只供呈現的值，
+ * 場上與候選走同一條算式——兩邊各寫一份就會各自漂移。 */
+function atkColourBase(atk, consecutive) {
+  const bonus = (META.rule_numbers || {}).consecutiveBonus || 0;
+  return atk - (consecutive ? bonus : 0);
+}
+
+/* 合計比基準高是增加色、低是減少色、一樣就不上色。抽出來是為了讓場上與候選
+ * 共用同一個判斷——顏色語彙沿用卡面效果文那一套（--n-up／--n-down）。 */
+function atkTrendClass(now, base) {
+  if (now > base) return "num-up";
+  if (now < base) return "num-down";
+  return "";
+}
+
 /* 比的是引擎給的目標值，不是跳號途中顯示到哪了：數字從 20 走到 15 的路上會經過
  * 19、18…，跟著顯示值比的話顏色要到第一格才變紅，看起來像「數字先動、顏色後追」。
  * 顏色在事件抵達的那一刻就定下來，數字再慢慢走過去。 */
 function atkTrend(idx) {
   const b = state.board;
   if (!b || !b.shown[idx] || !b.baseAtks) return "";
-  const now = b.atks[idx], base = b.baseAtks[idx];
-  if (now > base) return "num-up";
-  if (now < base) return "num-down";
-  return "";
+  return atkTrendClass(b.atks[idx], atkColourBase(b.baseAtks[idx], b.consecutives[idx]));
 }
 
 function renderAtkTotal(side) {
@@ -835,10 +874,8 @@ function barHtml(side, b, idx) {
         data-setowner="${idx}"
         title="${esc(b.sets[idx]
           ? (idx === PLAYER ? I18n.t("battle.setHeldYours") : I18n.t("battle.setHeldOpp"))
-          : I18n.t("battle.setEmpty"))}">SET</button>
-      ${idx === PLAYER ? `<button type="button" class="logbtn" id="log-btn"
-        title="${esc(I18n.t("battle.logTitle"))}"
-        aria-label="${esc(I18n.t("battle.logOpen"))}">≡</button>` : ""}
+          : I18n.t("battle.setEmpty"))}"
+        >${StatIcons.statIconHtml("set", I18n.t("icon.name.set"))}</button>
     </div>`;
 }
 
@@ -1231,6 +1268,9 @@ function slotted(cands) {
 /* 直式手機那一檔。斷點與 style.css 的 `@media (max-width: 620px)` 同一個值——
    候選要畫成縮圖還是完整卡面，JS 與 CSS 必須同時改口，不然會出現「有效果文的節點
    被縮圖的樣式壓成一條縫」。改口的時機也要接住：轉螢幕、改視窗大小都會跨過它。 */
+/* 「長按就是系統選單」的裝置。與 PHONE 是兩回事：PHONE 問的是版面寬度（窄到要換
+   一套排版），這個問的是輸入方式——觸控筆電寬得很，長按照樣會叫出選單。 */
+const COARSE = window.matchMedia("(pointer: coarse)");
 const PHONE = window.matchMedia("(max-width: 620px)");
 PHONE.addEventListener("change", () => {
   if (state.snapshot && !state.playing) renderHand(state.snapshot);
@@ -1266,7 +1306,16 @@ function renderHand(snap) {
     // 不另掛「連号+2」——那 +2 早就算進這個數字裡了，徽章只是在解釋數字怎麼來的。
     const atk = document.createElement("div");
     atk.className = "atk-total cand-atk";
-    atk.appendChild(atkBurst(p ? p.atk : 0));
+    const burst = atkBurst(p ? p.atk : 0);
+    /* 候選也上色，與場上同一條算式：合計對上 atkColourBase 算出來的基準。
+       候選還沒被任何效果作用過，所以這裡上色的實際就是「這一組是連號」——
+       那正是選牌當下最該一眼看出來的事。p.atk 是 candidates_view 覆寫過的
+       page_atk_for()，連號的 +2 已經算在裡面了。 */
+    if (p) {
+      const trend = atkTrendClass(p.atk, atkColourBase(p.atk, p.consecutive));
+      if (trend) burst.querySelector(".atk-num").classList.add(trend);
+    }
+    atk.appendChild(burst);
     c.appendChild(atk);
     c.appendChild(pageInner(p, { mini: true, thumb: PHONE.matches }));
     // 引導期間只有被指定的那一組可選（battle-ui〈玩家操作選牌〉的教學例外）。
@@ -1970,7 +2019,7 @@ function showCardDetail(c, note) {
     if (box.dataset.number !== c.number) return;
     box.textContent = "";
     box.appendChild(wrap);
-  });
+  }, { showAtk: true });
   $("detail-name").textContent = tx(c.name, c.name_ja, c.number);
   const bits = [`${c.number}`, I18n.t("card.atk", { n: c.atk }), (c.rarity || "").toUpperCase()];
   if (c.attribute_ja) bits.push(tx(c.attribute, c.attribute_ja));
@@ -2760,7 +2809,7 @@ function renderSlots() {
       const cell = document.createElement("div");
       cell.className = "bd-cell" + (c ? "" : " empty");
       if (c) {
-        cell.appendChild(cardEl(c, { mini: true }));
+        cell.appendChild(cardEl(c, { mini: true, showAtk: true }));
         const x = document.createElement("button");
         x.className = "bd-clear";
         x.textContent = "✕";
@@ -2878,7 +2927,7 @@ function renderPicker() {
     if (onlyLegal && no) continue;
     const item = document.createElement("div");
     item.className = "pick-item" + (no ? " bad" : "");
-    item.appendChild(cardEl(c, { mini: true }));
+    item.appendChild(cardEl(c, { mini: true, showAtk: true }));
     const tag = document.createElement("div");
     tag.className = "pick-tag";
     const late = (c.heart_gate || 0) > META.draw_rounds[index] + heartBoostBefore(index);
@@ -4314,12 +4363,19 @@ $("skip-btn").onclick = () => { state.skip = true; syncDisplay({ instant: true }
   for (const ev of ["pointerup", "pointercancel", "pointerleave"]) {
     slot.addEventListener(ev, holdEnd);
   }
-  /* 預覽期間這一頁上的長按屬於「確定」，不開卡片詳情：觸控裝置上長按通常就是
-     contextmenu，兩個手勢會撞在一起。用捕獲階段攔下來，否則卡片自己掛的
-     oncontextmenu 先跑完才輪到這裡。
-     這不會讓卡片詳情變得不可達——同一組卡就在下方的候選列裡，那邊照樣開得起來。 */
+  /* 這一頁上的長按屬於「確定」，不開卡片詳情：觸控裝置上長按通常就是 contextmenu，
+     兩個手勢會撞在一起。用捕獲階段攔下來，否則卡片自己掛的 oncontextmenu
+     先跑完才輪到這裡。
+
+     觸控裝置上**不限**預覽期間。按住確定是 600ms（--hold-ms），而行動瀏覽器的長按
+     選單差不多同時送達——常常是 commit() 跑完之後才到，那時 previewing() 已經是
+     false，只看它就會漏掉，於是「確定」與「跳出詳情」同時發生，詳情還蓋在結算演出
+     上面（使用者 2027-01-01 回報）。
+
+     滑鼠那邊維持原樣：右鍵不是長按，不會跟確定撞在一起，場上那頁照樣右鍵得開。
+     手機上這也不會讓卡片詳情變得不可達——同一組卡就在下方的候選列裡，長按那邊照樣開。 */
   slot.addEventListener("contextmenu", (e) => {
-    if (!previewing()) return;
+    if (!previewing() && !COARSE.matches) return;
     e.preventDefault();
     e.stopPropagation();
   }, true);
