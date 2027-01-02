@@ -460,6 +460,8 @@ def _our_terms(doc: dict) -> dict[str, set[str]]:
     return terms
 
 
+@pytest.mark.allow_skip("刻意不要求 CI 有姊妹專案 repo 在場：這條查的是與 ../gash_card_battle "
+                        "的譯名一致，對方不在時沒有東西可查")
 def test_every_english_name_is_either_looked_up_or_declared_as_ours():
     """每個英文專有名詞 SHALL 要嘛對得上姊妹專案，要嘛在 `_coined`／`_sourced_as` 有交代。
 
@@ -473,6 +475,7 @@ def test_every_english_name_is_either_looked_up_or_declared_as_ours():
     _assert_names_are_accounted_for("en")
 
 
+@pytest.mark.allow_skip("刻意不要求 CI 有姊妹專案 repo 在場，同上一條")
 def test_every_chinese_name_is_either_looked_up_or_declared_as_ours():
     """每個中文專有名詞 SHALL 要嘛對得上姊妹專案，要嘛在 `_coined`／`_sourced_as` 有交代。
 
@@ -552,6 +555,7 @@ def _assert_names_are_accounted_for(lang: str) -> None:
     assert not stale, f"{lang} 的 _coined／_sourced_as 帳過期了：{stale}"
 
 
+@pytest.mark.allow_skip("刻意不要求 CI 有姊妹專案 repo 在場，同上面兩條查帳")
 @pytest.mark.parametrize("lang", TEXT_LANGS)
 def test_every_reason_in_the_account_cites_the_sister_project_correctly(lang: str):
     """`_coined` 寫的依據若引用姊妹專案的某一筆（``\u0060X\u0060→Y``），那一筆 SHALL 真的是 Y。

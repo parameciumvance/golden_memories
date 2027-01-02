@@ -16,7 +16,8 @@
 
 前置（都不需要 root）：
   1. 瀏覽器：`~/.cache/ms-playwright/.../chrome-headless-shell`（Playwright 裝過就有）。
-     沒有的話在別處裝一份，或把 CHROME 指到任何 Chrome/Chromium。
+     沒有的話在別處裝一份，或把 GOLDEN_CHROME 指到任何 Chrome/Chromium——一般的 Chrome
+     也可以（一律帶 --headless=new）。CI 就是指到 runner 預裝的 google-chrome。
   2. 它缺的系統函式庫（libnss3／libnspr4／libasound2）本機沒裝，但不必 sudo：
          mkdir -p /tmp/chromelibs && cd /tmp/chromelibs
          apt-get download libnss3 libnspr4 libasound2t64
@@ -34,6 +35,7 @@ import contextlib
 import json
 import os
 import pathlib
+import socket
 import subprocess
 import sys
 import time
@@ -46,9 +48,34 @@ CHROME = pathlib.Path(os.environ.get("GOLDEN_CHROME") or (
     pathlib.Path.home() /
     ".cache/ms-playwright/chromium_headless_shell-1254/chrome-headless-shell-linux64/chrome-headless-shell"))
 LIBS = os.environ.get("GOLDEN_CHROME_LIBS", "")
-APP_PORT, CDP_PORT = 8311, 9311
+# 這一輪的後端埠與 DevTools 埠。不是常數：每次 open_app() 現抓（見 _free_ports），
+# 只在它的 with 區塊裡有意義。
+APP_PORT, CDP_PORT = 0, 0
 # 前端記住語言的那個 localStorage 鍵（frontend/app.js 的 LANG_KEY）。
 LANG_KEY = "golden.lang.v1"
+
+
+def _free_ports(n: int) -> list[int]:
+    """現抓 n 個互不相同的空閒本機埠。
+
+    為什麼不寫死埠號：`pytest -n auto --dist loadfile` 會同時跑二十幾個測試檔，固定的一組
+    埠必然互撞；開發機上也長期有別的 uvicorn 佔著號。先把 n 個 socket 都開好再一起關掉，
+    抓到的號碼才不會自己跟自己重複。
+
+    作業系統不保證關掉之後沒有別人搶走，但從取號到啟動只有毫秒，而且兩端都在本機。
+    真的被搶走時 `wait_http` 會判定服務沒起來並丟 BrowserUnavailable——會停、不會默默
+    量到別人的東西。
+    """
+    socks = []
+    try:
+        for _ in range(n):
+            s = socket.socket()
+            s.bind(("127.0.0.1", 0))
+            socks.append(s)
+        return [s.getsockname()[1] for s in socks]
+    finally:
+        for s in socks:
+            s.close()
 
 
 def wait_http(url: str, timeout: float = 25, proc: subprocess.Popen | None = None) -> bool:
@@ -142,11 +169,21 @@ async def open_app(W: int = 1440, H: int = 1000, lang: str | None = None,
         raise BrowserUnavailable(
             f"找不到瀏覽器：{CHROME}（見本檔開頭的前置說明，或設 GOLDEN_CHROME）")
 
-    app = subprocess.Popen([str(ROOT / ".venv/bin/python"), "-m", "uvicorn", "golden.api.app:app",
+    global APP_PORT, CDP_PORT
+    APP_PORT, CDP_PORT = _free_ports(2)
+    # 後端用跑這支程式的那個直譯器起，不寫死 .venv：CI 是 pip 直接裝進 runner 的 Python，
+    # 根本沒有 .venv。開發機上 sys.executable 就是 .venv/bin/python，行為不變。
+    app = subprocess.Popen([sys.executable, "-m", "uvicorn", "golden.api.app:app",
                             "--port", str(APP_PORT), "--log-level", "error"],
                            cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     env = {**os.environ, **({"LD_LIBRARY_PATH": LIBS} if LIBS else {})}
     chrome = subprocess.Popen([str(CHROME), f"--remote-debugging-port={CDP_PORT}", "--no-sandbox",
+                               # chrome-headless-shell 無論如何都是無頭的，所以少這個參數
+                               # 在本機看不出來；一般的 Chrome 少了它會去開視窗，在沒有 X 的
+                               # CI runner 上當場死掉。兩種 binary 共用同一組參數——分支判斷
+                               # 等於「開發機跑的是另一組參數」，那正是要消滅的東西
+                               # （chrome-headless-shell 收到它會忽略）。
+                               "--headless=new",
                                "--disable-gpu", "--hide-scrollbars", f"--window-size={W},{H}",
                                # 背景分頁的計時器不要被節流。連線對戰要兩個分頁對著同一台
                                # 伺服器，而其中一個必然在背景——被節流的話，大廳輪詢與重連
