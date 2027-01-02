@@ -20,7 +20,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -31,5 +31,33 @@ jobs:
       # 依 lock 檔安裝（版本與 hash 都固定，hash 不符就失敗）；專案本身不再解析相依、不另外下載建置工具。
       - run: pip install --require-hashes -r requirements-dev.lock
       - run: pip install --no-deps --no-build-isolation -e .
-      # 引擎為純函式、對局可重播，測試不需卡圖與瀏覽器；多行程平行，同一測試檔同一行程。
+
+      # 介面測試要一個真的瀏覽器。runner 預裝 google-chrome，所以不必 pip install playwright
+      # （那會動到 --require-hashes 的 lock 檔），也不必 apt 裝 chromium（24.04 的套件是 snap
+      # 包裝，在 runner 上常出事）。找不到就當場失敗——靜悄悄地少跑 216 條正是要消滅的事。
+      - name: 指向 runner 預裝的 Chrome
+        run: |
+          set -euo pipefail
+          chrome="$(command -v google-chrome || command -v google-chrome-stable || true)"
+          test -n "$chrome" || { echo "::error::runner 上找不到 google-chrome"; exit 1; }
+          echo "GOLDEN_CHROME=$chrome" >> "$GITHUB_ENV"
+          "$chrome" --version
+
+      # 沒有中日文字型時，介面測試不會紅：頁面照樣渲染，只是每個漢字都變成同一個方框，
+      # 於是量到另一套換行與高度。tests/test_full_environment.py 有一條會紅的字型自證。
+      - name: 中日文字型
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+
+      # 卡圖不在 repo 裡（版權），但「有沒有卡圖是兩種版面」——沒有時前端走 HAS_ART 為假
+      # 的那條路，插圖區高度規則整條不生效。替身與真卡圖同尺寸，量到的版面完全相同。
+      - run: python tools/stub_cards.py
+
+      # 全套，含 216 條介面測試；多行程平行，同一測試檔同一行程。
+      # GOLDEN_REQUIRE_FULL_ENV：這個環境宣告為完整，任何因缺件而來的略過都算失敗
+      # （見 tests/conftest.py）。少了它，缺件只會是一片綠——那正是這批測試在 CI 裡
+      # 消失了幾十個版本都沒人發現的原因。
       - run: pytest -n auto --dist loadfile
+        env:
+          GOLDEN_REQUIRE_FULL_ENV: "1"

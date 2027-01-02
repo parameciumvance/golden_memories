@@ -27,4 +27,5 @@ where = ["src"]
 testpaths = ["tests"]
 markers = [
   "slow: 自我對戰等較慢的測試，開發中可用 -m \"not slow\" 略過",
+  "allow_skip(why): 這一條的略過與環境缺件無關（資料狀態使然，或刻意不要求某個外部 repo 在場），GOLDEN_REQUIRE_FULL_ENV 下仍可略過。理由寫在參數裡，見 tests/conftest.py",
 ]

@@ -159,16 +159,23 @@ localStorage（本專案沒有帳號系統），開局時整副隨請求送給�
 ## 測試
 
 ```bash
-pytest -q                      # 全套（引擎規則、逐卡效果、AI、API 整合、三語版面）
-pytest -q -m "not slow"        # 跳過會開瀏覽器的那幾條（7 秒 vs 27 秒）
+pytest -q                      # 全套（引擎規則、逐卡效果、AI、API 整合、介面版面）
+pytest -q -m "not slow"        # 跳過會開瀏覽器的那些（約 20 秒 vs 23 分鐘）
 pytest -n auto --dist loadfile # 多行程平行（CI 用法）
 ```
 
-引擎為純函式、對局以固定 seed 可完整重播，絕大多數測試不需卡圖也不開瀏覽器。
-例外是 `tests/test_trilingual_ui.py`：版面不變式（各區域固定高度、對頁保留到下次選牌、
-候選補空位不往前遞補）只有在真的瀏覽器裡量 `offsetHeight` 與 DOM 才看得見，用眼睛看
-截圖是看不出「某一塊多包了一行」的。那幾條掛 `slow` 標記，缺 headless Chrome 時自動略過
-（取得方式見 `tools/shot.py` 開頭）。
+引擎為純函式、對局以固定 seed 可完整重播，所以規則那一半不需卡圖也不開瀏覽器。
+但**約五分之一的測試要開瀏覽器**（22 個檔）：版面不變式（各區域固定高度、對頁保留到
+下次選牌、候選補空位不往前遞補）只有在真的瀏覽器裡量 `offsetHeight` 與 DOM 才看得見，
+用眼睛看截圖是看不出「某一塊多包了一行」的。那些掛 `slow` 標記，缺 headless Chrome 時
+自動略過（取得方式見 `tools/shot.py` 開頭）。
+
+開發機上略過是方便，在 CI 上不是：**略過是綠的**，所以「CI 沒有瀏覽器」這件事曾經從
+58 條長到 216 條都沒人發現。現在 CI 會跑全套——指向 runner 預裝的 Chrome、裝
+`fonts-noto-cjk`、用 `tools/stub_cards.py` 鋪卡圖替身（同尺寸的純色圖；有沒有卡圖是兩種
+版面），並帶 `GOLDEN_REQUIRE_FULL_ENV=1`：在那個變數下，任何因環境缺件而來的略過都算
+失敗（見 `tests/conftest.py`）。與環境無關的略過要在測試上標
+`@pytest.mark.allow_skip("理由")`。
 
 ## 角色與牌組
 
