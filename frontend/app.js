@@ -4358,7 +4358,10 @@ $("skip-btn").onclick = () => { state.skip = true; syncDisplay({ instant: true }
   const slot = $("you-page");
   slot.addEventListener("pointerdown", (e) => {
     if (!previewing()) return;
-    e.preventDefault();          // 不要順便選到卡面上的文字
+    /* 擋選取現在有兩層：style.css 的全域 user-select: none 是主力，這一行是另一層。
+       留著不是多餘——preventDefault 同時還擋掉別的預設行為，而下面 contextmenu 那段
+       是 2027-01-01 回報「確定與詳情同時發生」修出來的，拿掉換不到什麼。 */
+    e.preventDefault();
     slot.focus({ preventScroll: true });   // preventDefault 擋掉了預設的對焦，自己補
     holdStart();
   });
