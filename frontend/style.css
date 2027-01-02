@@ -33,6 +33,8 @@
   --i-atk: #E8BA3E;
   --i-shield: #1BC34C;
   --i-set: #E2B158;
+  --i-set-light: #F8C34A;
+  --i-set-shade: #82500B;
   /* 數值的增減在卡面上是上色的：+N 綠、-N 紅（量到 #4DE03B／#D2151A，
      87 張與 27 張取中位數）。其餘數字是白的，見 docs/icons-ja.md。 */
   --n-up: #4DE03B;
@@ -268,11 +270,11 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
   transition: border-color .2s, box-shadow .2s; }
 .setslot .sicon { width: 19px; height: 19px; vertical-align: 0;
   transition: fill .2s, filter .2s; }
-.setslot.empty .sp-set { fill: #4e483c; }
+.setslot.empty { --i-set: #6b604b; --i-set-light: var(--i-set); --i-set-shade: #342f27; }
 .setslot.held { border-color: var(--gold);
   box-shadow: inset 0 2px 5px rgba(0,0,0,.85), 0 0 8px rgba(240,180,60,.55); }
-.setslot.held .sp-set { fill: var(--i-set);
-  filter: drop-shadow(0 0 3px rgba(240,180,60,.75)); }
+/* 整隻手只發一次光，避免各層的光暈疊到指縫。 */
+.setslot.held .sicon { filter: drop-shadow(0 0 3px rgba(240,180,60,.75)); }
 /* 開對戰記錄。只在直式手機出現——寬螢幕上記錄本來就常駐在側欄裡，
    多一顆「打開已經開著的東西」的鈕只會讓人以為那是別的東西。
 
@@ -300,6 +302,8 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .sp-atk { fill: var(--i-atk); }
 .sp-shield { fill: var(--i-shield); }
 .sp-set { fill: var(--i-set); }
+.sp-setLight { fill: var(--i-set-light); }
+.sp-setShade { fill: var(--i-set-shade); }
 /* 效果文裡的增減數字。卡面上連正負號一起上色，後面的 % 不上 */
 .num-up { color: var(--n-up); }
 .num-down { color: var(--n-down); }
@@ -421,17 +425,23 @@ html[lang="ja"] .hold-badge { font-size: clamp(7px, calc(var(--hbd) * 0.205), 18
 .atk-burst { position: relative; display: grid; place-items: center;
   width: 1.45em; height: 1.45em;
   font-size: clamp(18px, calc(var(--cw) * 0.29), 70px); }   /* 上限夠高，--cw 到 230 都還是等比 */
-/* 原作是放射狀的尖芒，不是暈開的光圈，所以用 clip-path 切 8 芒星而非 radial-gradient */
-.atk-burst::before { content: ""; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(180deg, #fff0b4, #f3b733 52%, #c8820f);
-  clip-path: polygon(50% 0%, 60% 30%, 85% 15%, 70% 40%, 100% 50%, 70% 60%,
-                     85% 85%, 60% 70%, 50% 100%, 40% 70%, 15% 85%, 30% 60%,
-                     0% 50%, 30% 40%, 15% 15%, 40% 30%);
+/* 原作是**兩道鋸齒閃電交叉成 X**，不是暈開的光圈，也不是八芒星。舊版用 clip-path 切的
+   八芒星長芒在上下左右，遠看是一個垂直十字；量 `教學3.jpg` 的尖端，四個全落在對角線上
+   （±38°～±43°）。形狀改由 icons.js 的 burstBolts() 供應——兩道各自一條 path。 */
+.svgdefs { position: absolute; width: 0; height: 0; }
+/* 原作的星芒略比數字寬一圈（量到的外接框 114×97，數字高約其 0.57）。
+   不用 z-index: -1：那會把閃電壓到同一個堆疊脈絡裡的兄弟內容底下——卡片上緣那兩塊
+   遮去舊攻擊力的斜角會蓋掉左上與右上兩道臂。數字本來就排在閃電之後，自然壓在上面。 */
+.atk-burst .burst-bolts { position: absolute; inset: -22%; width: 144%; height: 144%;
+  overflow: visible;
   filter: drop-shadow(0 2px 5px rgba(0,0,0,.8)); }
+/* url() 後面那個色是 fallback，不是裝飾：漸層的 <defs> 若不在文件裡（被換掉、被裁掉的
+   片段），沒有 fallback 的 fill: url() 會被當成 none——閃電整個消失且不報錯。 */
+.atk-burst .burst-bolts path { fill: url(#burstgrad) #fce20c; }
 .atk-num { position: relative; font-size: 1em; font-weight: 900; letter-spacing: -.04em; color: #fff;
   text-shadow: 0 0 3px #a9661a, 2px 2px 0 #6b3c06, -2px 2px 0 #6b3c06,
                2px -2px 0 #6b3c06, -2px -2px 0 #6b3c06; }
-.atk-total.empty .atk-burst::before { display: none; }
+.atk-total.empty .atk-burst .burst-bolts { display: none; }
 .atk-total.empty .atk-num { color: #6a5a3a; text-shadow: none; }
 /* 合計攻擊力被效果改過時上增減色。要兩個 class 才壓得過上面 .atk-num 的 color:#fff
    ——那條在這個檔案裡比 .num-up／.num-down 晚出現，同權重下後者輸。

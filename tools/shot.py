@@ -218,9 +218,10 @@ async def open_app(W: int = 1440, H: int = 1000, lang: str | None = None,
 # 選牌是兩步的：點候選只是把那一組畫到主畫面上預覽，要在主畫面的見開き上按住
 # 才算確定（polish-battle-staging）。驅動程式一律走鍵盤那條路——長按得派一串
 # pointer 事件再等滿 --hold-ms，而 Enter 進的是同一個 commit()。
+# commit 先把候選列設為 busy，等 API 回來才會設 state.playing。同步檢查後者會誤判送出失敗。
 CONFIRM_JS = ('(() => { document.getElementById("you-page").dispatchEvent('
               'new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));'
-              ' return !!state.playing; })()')
+              ' return !!document.querySelector("#hand.busy"); })()')
 
 
 async def confirm_pick(c, settle: float = 0.2):
@@ -264,7 +265,11 @@ async def main() -> None:
             if not await confirm_pick(c):
                 print("選牌中止：按住確定沒生效（主畫面沒進入預覽？）")
                 break
-            await asyncio.sleep(3.2)      # 等演出跑完
+            # 套用結算快照、重畫候選列時才會解除 busy。回合長短隨卡片效果而變。
+            async with asyncio.timeout(30):
+                while await c.js('!!document.querySelector("#hand.busy")'):
+                    await asyncio.sleep(0.1)
+            await asyncio.sleep(0.5)      # 等新候選的卡圖與數值動畫就位
         # before=<js>：拍照前先執行一段，用來開彈窗／切狀態（probe 是拍完才跑的）
         if "before" in a:
             print("before:", await c.js(a["before"]))

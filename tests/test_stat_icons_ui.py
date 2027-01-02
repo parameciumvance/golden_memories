@@ -104,10 +104,8 @@ BAR = """
       // 不整段重繪資訊列）。直接問它，不必再濾掉 <svg> 裡給朗讀用的 <title>。
       shieldText: (sh.querySelector(".statnum") || {}).textContent || "",
       shieldOff: sh.classList.contains("off"),
-      // SET 格：圖示的填色與整格的文字。有沒有登錄靠明暗分，所以量的是 fill。
-      setFill: (() => {
-        const path = document.querySelector("#set-" + side + " .sp-set");
-        return path ? getComputedStyle(path).fill : null; })(),
+      // 指面、掌背和指縫要一起變暗，只量 .sp-set 會漏掉另兩層。
+      setFills: [...bar.querySelectorAll(".sicon-set path")].map((p) => getComputedStyle(p).fill),
       // 只算**看得見**的字：svg 裡那個 <title> 是給朗讀用的無障礙名稱，
       // 那一個要留著（名稱本來就該讀得到），畫面上不該有字。
       setText: [...document.getElementById("set-" + side).childNodes]
@@ -137,16 +135,17 @@ def test_the_set_slot_is_the_hand_told_apart_by_brightness():
     got = _run(body)
     for state, bars in got.items():
         for side, bar in bars.items():
-            assert bar["setFill"], f"{side} 的 SET 格裡沒有那隻手（{state}）"
+            assert bar["setFills"], f"{side} 的 SET 格裡沒有那隻手（{state}）"
             assert bar["setText"] == "", (
                 f"{side} 的 SET 格還印著 {bar['setText']!r}（{state}）——"
                 f"這一格要的是圖示，不是數值的名稱文字")
     for side in ("you", "opp"):
-        dim = _luma(got["empty"][side]["setFill"])
-        lit = _luma(got["held"][side]["setFill"])
-        assert lit > dim * 1.5, (
-            f"{side} 的 SET 格登錄前後亮度沒拉開：沒登錄 {dim:.0f}、登錄 {lit:.0f}"
-            f"（{got['empty'][side]['setFill']} → {got['held'][side]['setFill']}）")
+        empty = got["empty"][side]["setFills"]
+        held = got["held"][side]["setFills"]
+        assert len(set(held)) >= 2, f"{side} 的 SET 指縫和指面糊成同一色"
+        for dim, lit in zip(empty, held, strict=True):
+            assert _luma(lit) > _luma(dim) * 1.5, (
+                f"{side} 的 SET 格登錄前後亮度沒拉開（{dim} → {lit}）")
 
 
 def _luma(css_colour: str) -> float:

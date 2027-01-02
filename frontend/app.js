@@ -748,6 +748,8 @@ function pageInner(page, opts) {
 function atkBurst(val) {
   const burst = document.createElement("span");
   burst.className = "atk-burst";
+  // 閃電先進、數字後進：原作的數字是壓在閃電上的，交叉處正好被數字蓋住。
+  burst.appendChild(StatIcons.burstBolts());
   const num = document.createElement("span");
   num.className = "atk-num";
   num.textContent = String(val);
