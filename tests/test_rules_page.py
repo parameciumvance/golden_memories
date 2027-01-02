@@ -204,13 +204,22 @@ async def _open_rules(c) -> None:
 
 
 async def _await_figure_shots(c) -> None:
-    """等圖裡的截圖真的載進來。
+    """先把圖捲進可視範圍，再等它真的載進來。
 
     目錄出現不代表圖載完：`.fig-shot img` 指向 97KB 的 webp，`naturalWidth` 在 HTTP
     回應到達之前都是 0。不等就是在賭圖片比 JS 查詢快——實測同一份程式連跑三次，有兩次
     立刻量到 0、等 1.5 秒後三次都是 1080。這種賭局平時會贏，頁面上多幾個節點就開始輸，
     而輸的時候看起來像「圖壞了」。
+
+    **為什麼要先捲**：那張圖是 `loading="lazy"` 的，而它在視窗下方 2541px（視窗高 1000px），
+    遠超過 Chrome 的 lazy 門檻——不捲就永遠不載，等二十秒也一樣。開發機上看不出來，因為
+    `chrome-headless-shell` 不照 lazy 規則辦事；CI 的完整 Chrome 照辦，於是這條在 CI
+    第一次跑就紅了（ci-first-run-findings）。同一組啟動參數不保證同一種行為。
+
+    捲過去而不是把 `loading` 改成 eager：玩家本來就是捲下去才看到這張圖的，照玩家的路走
+    才量得到真正發生的事；改掉被測對象的設定則會讓「lazy 設定是對的」再也測不到。
     """
+    await c.js("document.querySelector('.fig-shot img')?.scrollIntoView(); 0")
     end = asyncio.get_event_loop().time() + 20
     while asyncio.get_event_loop().time() < end:
         if await c.js("[...document.querySelectorAll('.fig-shot img')]"

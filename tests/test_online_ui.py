@@ -725,15 +725,35 @@ def test_the_lobby_keeps_the_same_shape_in_all_three_languages():
 
     兩個分頁等高是刻意的（`.on-pane` 的 min-height）：切換分頁不該讓底下的按鈕跳動。
     暱稱欄位同樣受限——它是使用者輸入，而輸入框的寬度不該隨內容走（design 決策 8）。
+
+    **折行要直接數行，不要從高度推**（ci-first-run-findings）。這條原本斷言「三語的牌桌區
+    高度差 ≤ 8px」，註解寫著要擋的是「某個語言多折了一行」——兩頭都不對：
+
+    * 抓不到。`.tablerow` 是固定高度的 grid，文字在格子裡折行不會把容器撐高，所以日文的
+      「1 番テーブル」折成兩行折了兩年，這條一直是綠的。
+    * 會誤報。中日文字型與拉丁字型的行高本來就不同，CI 裝 Noto CJK、開發機借微軟正黑體，
+      光是行高就差 25～30px，吃掉整個預算——那是換字型就會變的數字，不該拿來當判準。
+
+    所以改成數行盒（見 probe）。行數因折行而變、不因行高而變，沒有「差一點」的餘地。
+    順便釘住桌號那一欄的寬度：五列要等寬，否則列表看起來是歪的。
     """
-    probe = ("(() => JSON.stringify({"
-             " tables: Math.round(document.getElementById('on-tables')"
-             ".getBoundingClientRect().height),"
+    # 行數怎麼數：把元素的內容選成一個 Range，取它的 client rects，再以不同的 top 去重
+    # ——一個 top 就是一個行盒。折行會讓它變，行高不會。
+    probe = ("(() => { const lines = (e) => { const r = document.createRange();"
+             " r.selectNodeContents(e);"
+             " return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size; };"
+             " const texts = [...document.querySelectorAll('#on-tables *')].filter("
+             "e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()));"
+             " return JSON.stringify({"
              " rows: document.querySelectorAll('#table-list .tablerow').length,"
              " rowOverflow: Math.max(0, ...[...document.querySelectorAll('#table-list .tablerow')]"
              ".map(e => e.scrollWidth - e.clientWidth)),"
              " screenOverflow: Math.round(document.getElementById('online').scrollWidth"
-             " - document.getElementById('online').clientWidth) }))()")
+             " - document.getElementById('online').clientWidth),"
+             " wrapped: texts.filter(e => lines(e) > 1).map("
+             "e => [e.className || e.tagName, lines(e), e.textContent.trim().slice(0, 24)]),"
+             " numW: [...document.querySelectorAll('#table-list .tablerow .tnum')]"
+             ".map(e => Math.round(e.getBoundingClientRect().width)) }); })()")
 
     async def run():
         out = {}
@@ -759,8 +779,9 @@ def test_the_lobby_keeps_the_same_shape_in_all_three_languages():
         assert m["screenOverflow"] <= 0, f"{lang} 的連線大廳溢出了 {m['screenOverflow']}px"
         assert m["back"] == m["backAfterTab"], (
             f"{lang} 切換分頁時底下的按鈕跳了 {m['backAfterTab'] - m['back']}px")
-    # 高度容許幾個像素的差：拉丁字與中日文的行高本來就不同，而牌桌不是對戰畫面那種
-    # 固定高度區域。這裡要擋的是「某個語言多折了一行」——那是幾十個像素，不是 5 個。
-    heights = {lang: m["tables"] for lang, m in got.items()}
-    spread = max(heights.values()) - min(heights.values())
-    assert spread <= 8, f"三語的牌桌區高度差太多（多半是折行了）：{heights}"
+        assert not m["wrapped"], (
+            f"{lang} 的連線大廳有東西折行了：{m['wrapped']}"
+            "（桌號折成兩行時，那一列看起來像兩筆資料；"
+            "欄寬要隨最長的桌號走，見 .tablerow 的 grid-template-columns）")
+        assert len(set(m["numW"])) == 1, (
+            f"{lang} 的五個桌號不等寬：{m['numW']}——列表會看起來是歪的")
