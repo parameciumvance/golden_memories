@@ -51,6 +51,21 @@ body {
   font-family: "Noto Sans TC", "Segoe UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+
+/* 文字選取預設關閉（battle-ui〈文字選取只開在逐字閱讀的地方〉）。
+ *
+ * 長按在這個介面裡是手勢：候選卡長按開卡片詳情、見開き中縫按住 600ms 等於確定。
+ * 行動瀏覽器長按可選取的文字時會跳出選取把手與放大鏡，手勢就被吃掉。先前是出事一處
+ * 補一處（app.js 的 #you-page 那段 preventDefault），那種做法要在每個新元件上重做一次，
+ * 漏掉不會有任何徵兆。
+ *
+ * -webkit-touch-callout 只是補強（iOS 的長按選單），主力是 user-select。
+ *
+ * 白名單的判準是「這裡的文字是拿來讀的，還是拿來按的」：散文與原文屬前者。 */
+body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#card-detail, #dmg-detail, .rules-body, .log, input, textarea, [contenteditable] {
+  user-select: text; -webkit-user-select: text; -webkit-touch-callout: default;
+}
 #topbar {
   display: flex; justify-content: space-between; align-items: center;
   padding: 8px 16px; border-bottom: 1px solid var(--gold2);
@@ -285,11 +300,14 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
    .setslot 的凹槽：先前這顆鈕逐項照抄 .setslot.empty（同樣的 30px 圓、同樣的邊框色
    與 inset 陰影），於是資訊列上並排兩個長得一模一樣的圓，而其中只有一個是對局狀態。
    字是一個符號不是字詞，名字留給 aria-label 與 title——三語的字寬差太多。 */
-.logbtn { display: none; flex: 0 0 auto; background: transparent; color: #c9b98f;
-  border: 1px solid #4a3a1a; border-radius: 8px; padding: 4px 10px;
+.logbtn { display: none; flex: 0 0 auto; color: #ffe29a;
+  background: linear-gradient(180deg,#4a3614,#231906) #36270d;
+  border: 1px solid var(--gold2); border-radius: 8px; padding: 4px 10px;
   font-size: 15px; line-height: 1.25; cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.15);
   transition: color .2s, border-color .2s; }
 .logbtn:hover, .logbtn:focus { color: var(--gold); border-color: var(--gold); outline: none; }
+.logbtn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* 行內數值圖示。以 em 定尺寸，所以字多大它就多大；
    vertical-align 取 -.17em 是讓圖示的視覺重心落在字的重心上（圖示沒有基線）。
@@ -323,7 +341,7 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 /* 回合數：原作是畫面左上角一塊金邊小牌子（教學2 的「R1」） */
 .roundinfo { text-align: center; color: #ffe29a; font-weight: 800; font-size: 13px;
   padding: 5px 10px; border-radius: 8px; line-height: 1.25;
-  background: linear-gradient(180deg,#4a3614,#231906); border: 1px solid var(--gold2);
+  background: linear-gradient(180deg,#4a3614,#231906) #36270d; border: 1px solid var(--gold2);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.15); }
 .roundinfo small { font-size: 11px; font-weight: 600; color: #a08a5a; }
 /* gap 不只是留白：合計攻擊力的星芒就站在兩個對頁之間，gap 太小它會蓋掉上面那張卡的卡號。 */
@@ -903,9 +921,18 @@ html[lang="ja"] .hold-badge { font-size: clamp(7px, calc(var(--hbd) * 0.205), 18
   font-size: clamp(13px, 2.1vw, 18px); letter-spacing: .08em; color: var(--gold);
   text-shadow: 0 0 8px rgba(0,0,0,.9), 1px 1px 0 #241a0c, -1px 1px 0 #241a0c; }
 
-.skip { display: block; margin: 0; background: transparent; color: #c9b98f;
-  border: 1px solid #4a3a1a; border-radius: 8px; padding: 4px 14px; font-size: 13px; cursor: pointer; }
+/* 底板不是裝飾：這一列會與合計攻擊力的閃電相交（直式手機上整顆落在閃電的框內），
+   透明底加細筆畫壓在 #FCE20C 上就讀不出來了。漸層後面那個實色是 fallback——
+   漸層是 background-image，單靠它時 backgroundColor 仍算透明。
+   外觀取自同列的 .roundinfo，見 battle-ui〈同一列的元件長相一致〉。 */
+.skip { display: block; margin: 0; color: #ffe29a;
+  background: linear-gradient(180deg,#4a3614,#231906) #36270d;
+  border: 1px solid var(--gold2); border-radius: 8px; padding: 4px 14px; font-size: 13px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.15); cursor: pointer; }
 .skip:hover { border-color: var(--gold); color: var(--gold); }
+/* 底板的邊框本來就是 --gold2，焦點時只轉到 --gold 差太少看不出來（上底板之前是從
+   #4a3a1a 跳過去的，那個差距自己就夠）。補一圈環，寫法沿用介面他處的焦點環。 */
+.skip:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 .log .rhead { color: var(--gold); border-top: 1px solid #2a2012; margin-top: 4px; padding-top: 4px; font-weight: 700; }
 
@@ -1398,9 +1425,13 @@ button.brand:hover { filter: brightness(1.15); }
 }
 
 .roomcode { display: flex; gap: 12px; align-items: center; justify-content: center; margin: 18px 0; }
+/* `user-select: all`，理由與牌組碼那一格相同（見〈牌組碼〉）：複製房號時若拿不到剪貼簿
+   權限（非 https、使用者拒絕），copyRoomCode() 的退路是**幫他把房號選起來**，
+   全域關掉選取會讓那條退路失效——房號就完全複製不走了。單擊即整段選起來也省得用拖曳框。 */
 .roomcode code {
   font-size: 34px; letter-spacing: 0.22em; color: #f4e7c4;
   background: #17150f; border: 1px solid #4a3f28; border-radius: 8px; padding: 10px 18px;
+  user-select: all; -webkit-user-select: all;
 }
 
 /* 連線狀態。固定定位，不佔版面的格子——對戰畫面各區域是固定高度的。 */
