@@ -58,7 +58,12 @@ GEOM = """
     dy: +(((b.top + b.bottom) / 2) - maskMidY).toFixed(2),
     cardW: +l.width.toFixed(1),
     fontPx: +parseFloat(getComputedStyle(shape).fontSize).toFixed(2),
-    html: shape.outerHTML.replace(/(class="atk-num">)[^<]*/, "$1N"),
+    /* 比節點時把「數字」與「增減色的 class」都抽掉：兩邊用同一個產生器畫，但顏色是
+       看盤面來的，候選綠而場上沒顏色是正常的。顏色本身另有一條測試盯
+       （test_battle_staging 的兩條著色測試）；這裡要確認的是**結構**同源。 */
+    html: shape.outerHTML.replace(/class="atk-num[^"]*"/, 'class="atk-num"')
+                         .replace(/(class="atk-num">)[^<]*/, "$1N"),
+    trend: (burst.querySelector(".atk-num").className.match(/num-(?:up|down)/) || [""])[0],
     num: burst.querySelector(".atk-num").textContent,
   };
 }
@@ -159,6 +164,9 @@ def test_the_candidate_and_the_field_draw_the_same_thing(seen):
     field = seen["board"]["field"]
     cands = [c for c in seen["board"]["cands"] if c.get("html")]
     assert field and field.get("html"), "場上沒有見開き可比——這一回合沒打起來"
+    vocab = {c["trend"] for c in cands} | {field["trend"]}
+    assert vocab <= {"", "num-up", "num-down"}, (
+        f"兩邊用到了增減色以外的 class：{sorted(vocab)}——顏色語彙要是同一套")
     for c in cands:
         assert c["html"] == field["html"], (
             f"候選與場上的節點不同：\n  候選：{c['html']}\n  場上：{field['html']}")

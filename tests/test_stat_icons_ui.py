@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -103,11 +104,56 @@ BAR = """
       // 不整段重繪資訊列）。直接問它，不必再濾掉 <svg> 裡給朗讀用的 <title>。
       shieldText: (sh.querySelector(".statnum") || {}).textContent || "",
       shieldOff: sh.classList.contains("off"),
+      // SET 格：圖示的填色與整格的文字。有沒有登錄靠明暗分，所以量的是 fill。
+      setFill: (() => {
+        const path = document.querySelector("#set-" + side + " .sp-set");
+        return path ? getComputedStyle(path).fill : null; })(),
+      // 只算**看得見**的字：svg 裡那個 <title> 是給朗讀用的無障礙名稱，
+      // 那一個要留著（名稱本來就該讀得到），畫面上不該有字。
+      setText: [...document.getElementById("set-" + side).childNodes]
+        .filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(),
     };
   };
   return JSON.stringify({ you: read("you"), opp: read("opp") });
 })()
 """
+
+
+def test_the_set_slot_is_the_hand_told_apart_by_brightness():
+    """資訊列的 SET 格 SHALL 畫那隻手，有無登錄以**同一個圖示的明暗**分辨
+    （`battle-ui`〈資訊列的 SET 格畫的是那隻手〉）。
+
+    比的是兩態的亮度關係，不是兩個寫死的色碼：色票哪天微調，這條仍該說得出
+    「登錄的比較亮」。SET 字樣則必須一個字都不剩——那是這條需求的另一半。
+    """
+    async def body(c):
+        out = {}
+        for name, held in (("empty", "false"), ("held", "true")):
+            await c.js(f"state.board.sets = [{held}, {held}]; renderBars(); 0")
+            await asyncio.sleep(0.2)
+            out[name] = json.loads(await c.js(BAR))
+        return out
+
+    got = _run(body)
+    for state, bars in got.items():
+        for side, bar in bars.items():
+            assert bar["setFill"], f"{side} 的 SET 格裡沒有那隻手（{state}）"
+            assert bar["setText"] == "", (
+                f"{side} 的 SET 格還印著 {bar['setText']!r}（{state}）——"
+                f"這一格要的是圖示，不是數值的名稱文字")
+    for side in ("you", "opp"):
+        dim = _luma(got["empty"][side]["setFill"])
+        lit = _luma(got["held"][side]["setFill"])
+        assert lit > dim * 1.5, (
+            f"{side} 的 SET 格登錄前後亮度沒拉開：沒登錄 {dim:.0f}、登錄 {lit:.0f}"
+            f"（{got['empty'][side]['setFill']} → {got['held'][side]['setFill']}）")
+
+
+def _luma(css_colour: str) -> float:
+    """rgb(...) 的感知亮度。只用來比大小，係數取 Rec. 601。"""
+    nums = [float(n) for n in re.findall(r"[\d.]+", css_colour)[:3]]
+    r, g, b = nums
+    return 0.299 * r + 0.587 * g + 0.114 * b
 
 
 def test_the_icons_reach_both_places_the_effect_text_is_drawn():
@@ -268,9 +314,9 @@ def test_the_info_bar_shield_is_an_icon_with_a_number():
     got = _run(body)
     for state, bars in got.items():
         for side, bar in bars.items():
-            assert bar["icons"] == ["hp", "heart", "shield"], (
+            assert bar["icons"] == ["hp", "heart", "shield", "set"], (
                 f"{side} 的資訊列圖示是 {bar['icons']}，"
-                f"HP、心之力、盾應該都在，而且都是圖示")
+                f"HP、心之力、盾與 SET 格應該都在，而且都是圖示")
             assert bar["shieldIcon"] == 1, f"{side} 的盾沒有圖示（{state}）"
     assert got["zero"]["you"]["shieldOff"] and got["zero"]["opp"]["shieldOff"], \
         "盾為 0 時沒有壓暗"

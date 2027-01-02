@@ -124,13 +124,20 @@ body {
 .sub { color: #c9b98f; }
 .deckpick { display: flex; gap: 20px; justify-content: center; margin: 24px 0; flex-wrap: wrap; }
 .deckpick label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #d9c79a; }
-/* 下拉的寬度是由最長的那個選項撐出來的，所以它隨語言變：繁中 322px 並排得下，
-   日文 442、英文 460 就擠不下 884px 的容器，兩個下拉折成上下兩列、開始畫面高 80px。
-   釘一個上限讓三種語言都並排（420×2＋20 ＝ 860 ≤ 884）；選項被截斷不要緊，
-   拉開下拉就看得到全文，而牌組名的前半（角色）本來就是辨識用的那一半。 */
-/* 頭像佔掉 80px，下拉的上限要跟著讓：74（兩個頭像）＋8（間距）＋340 ＝ 422，
-   兩欄加中間的 20 是 864，仍在 884 之內，三種語言都還並排得下。 */
-.deckpick select { max-width: 340px; text-overflow: ellipsis; }
+/* 兩個下拉**一樣寬**，而且是釘死的 340px，不是由內容撐出來的。
+
+   原本是「撐到內容寬、上限 340」。撐出來的寬度有兩個麻煩：
+   * 左右不一樣長。自己那邊的選項帶著「（角色・HPnnn）」的尾巴，撐到上限 340；對手
+     那邊最長的只是「隨機組一副」，停在 270。並排看就是兩個不等長的框
+     （使用者 2027-01-02 回報）。
+   * 折不折行隨語言變。繁中撐到 322（每欄 404、兩欄 828），日文與英文則撞到上限 340
+     （每欄 422、兩欄 864）——同一個容器寬度下，繁中不折、日文折。
+
+   釘死之後兩邊一樣長，而且三種語言的版面完全相同（battle-ui〈畫面佈局穩定〉）。
+   340 這個值沿用原本的上限：74（兩個頭像）＋8（間距）＋340 ＝ 422，兩欄加中間的 20
+   是 864，仍在 884 的容器之內，三種語言都並排得下。
+   選項被截斷不要緊，拉開下拉就看得到全文，而牌組名的前半（角色）本來就是辨識用的那一半。 */
+.deckpick select { width: 340px; text-overflow: ellipsis; }
 .deckface { display: flex; align-items: center; gap: 8px; }
 /* 這裡的頭像不是按鈕：不放大、不換游標，只是認人用的。 */
 .deckface .avatar { cursor: default; }
@@ -169,7 +176,14 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 .side.you .playerbar { flex-direction: column-reverse; }
 .hprow { display: flex; align-items: center; gap: 8px; }
 .inforow { display: flex; align-items: center; gap: 10px; min-height: 34px; }
-.pname { font-weight: 700; color: #c9b98f; font-size: 13px; }
+/* 不換行：這一列是固定高度的（min-height: 34px），而 .pname 是列上唯一會因為被
+   擠窄就在內部折成兩行的東西——日文的「あなた」在 360px 寬下正好踩到，整列被撐到
+   51px（battle-ui〈畫面佈局穩定〉）。
+   放不下就截斷加刪節號，而不是橫向溢出把旁邊的 SET 格推出畫面：連線對戰時這裡是
+   對手自己打的暱稱，最長 16 字（index.html 的 maxlength），日文 16 字就超過整列寬。
+   三語的預設名（你／あなた／You）在 320px 下都還拿得到全寬，不會被截到。 */
+.pname { font-weight: 700; color: #c9b98f; font-size: 13px; white-space: nowrap;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* HP 的心。原本是個 ♥ 字元——長相由平台的字型決定、顏色也控制不了，
    所以換成與效果文同一個 SVG（add-stat-icons 決策 1、2） */
 .hpheart { display: inline-flex; line-height: 1; }
@@ -240,27 +254,38 @@ button.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a580f;
 
 /* set格：原作資訊列最外側那個圓形凹槽（教學2 右欄的圖示）。空著是壓暗的鐵灰凹槽，
    保存中才亮起來。原作此處沒有山札剩餘數，畫面上任何地方都沒有。 */
+/* 登錄中的 SET。格子裡放的是**那隻手**，不是「SET」三個字母——這五個數值在效果文與
+   資訊列上一律以圖示呈現，而非數值的名稱文字（battle-ui〈數值以圖示呈現〉），這一格
+   先前是唯一的例外。有沒有登錄靠**亮暗**分：沒有時手是暗的（與凹槽幾乎同色，像空著
+   的槽），登錄了就點亮成金色並讓槽口鑲一圈金邊。
+   不改成「整顆變成金色圓盤」：那會在資訊列上多出一個與數值同樣醒目的色塊，而它既不是
+   數值也不會逐格跳動。名稱仍在 aria-label 與 title 裡，朗讀與滑鼠停留都讀得到。 */
 .setslot { flex: 0 0 auto; margin-left: auto; width: 30px; height: 30px; border-radius: 50%;
-  display: grid; place-items: center; font-size: 10px; font-weight: 800; letter-spacing: -.5px;
-  box-shadow: inset 0 2px 5px rgba(0,0,0,.85), 0 1px 0 rgba(255,255,255,.07);
-  transition: color .2s, border-color .2s, background .2s; }
-.setslot.empty { color: #5d5444; border: 2px solid #3b362c;
-  background: radial-gradient(circle at 38% 32%, #46413a, #22201c); }
-.setslot.held { color: #1d1304; border: 2px solid var(--gold);
-  background: radial-gradient(circle at 38% 32%, #ffe59a, var(--i-set) 55%, #a9741a);
-  box-shadow: inset 0 1px 2px rgba(255,255,255,.5), 0 0 8px rgba(240,180,60,.55); }
-/* 開對戰記錄。只在直式手機出現——寬螢幕上記錄本來就常駐在側欄裡，
-   多一顆「打開已經開著的東西」的鈕只會讓人以為那是別的東西。
-   SET 那顆有 margin-left: auto 把自己推到最右，這顆接在它後面，所以不必再推一次。
-
-   尺寸照抄 .setslot 的 30px 圓：資訊列的寬度是排得剛剛好的，量過——放一顆 46px 的
-   文字鈕，日文的玩家名（あなた，39px）就擠不下，整列折成兩行把版面撐高 17px。
-   字改成一個符號，名字留給 aria-label 與 title。 */
-.logbtn { display: none; flex: 0 0 auto; margin-left: 6px; width: 30px; height: 30px;
-  border-radius: 50%; border: 2px solid #3b362c; color: #5d5444;
+  display: grid; place-items: center;
+  border: 2px solid #3b362c;
   background: radial-gradient(circle at 38% 32%, #46413a, #22201c);
   box-shadow: inset 0 2px 5px rgba(0,0,0,.85), 0 1px 0 rgba(255,255,255,.07);
-  font-size: 15px; line-height: 1; cursor: pointer;
+  transition: border-color .2s, box-shadow .2s; }
+.setslot .sicon { width: 19px; height: 19px; vertical-align: 0;
+  transition: fill .2s, filter .2s; }
+.setslot.empty .sp-set { fill: #4e483c; }
+.setslot.held { border-color: var(--gold);
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.85), 0 0 8px rgba(240,180,60,.55); }
+.setslot.held .sp-set { fill: var(--i-set);
+  filter: drop-shadow(0 0 3px rgba(240,180,60,.75)); }
+/* 開對戰記錄。只在直式手機出現——寬螢幕上記錄本來就常駐在側欄裡，
+   多一顆「打開已經開著的東西」的鈕只會讓人以為那是別的東西。
+
+   它住在 .fieldaux（回合數與跳過鈕那一列），不在任一方的資訊列裡：資訊列呈現的是
+   「該方」的對局狀態，而記錄屬於雙方（battle-ui〈日誌入口不佔任一方的資訊列〉）。
+
+   外觀因此取自同一列的 .skip／.roundinfo——深底、金邊、8px 圓角。刻意不沿用
+   .setslot 的凹槽：先前這顆鈕逐項照抄 .setslot.empty（同樣的 30px 圓、同樣的邊框色
+   與 inset 陰影），於是資訊列上並排兩個長得一模一樣的圓，而其中只有一個是對局狀態。
+   字是一個符號不是字詞，名字留給 aria-label 與 title——三語的字寬差太多。 */
+.logbtn { display: none; flex: 0 0 auto; background: transparent; color: #c9b98f;
+  border: 1px solid #4a3a1a; border-radius: 8px; padding: 4px 10px;
+  font-size: 15px; line-height: 1.25; cursor: pointer;
   transition: color .2s, border-color .2s; }
 .logbtn:hover, .logbtn:focus { color: var(--gold); border-color: var(--gold); outline: none; }
 
@@ -458,7 +483,10 @@ html[lang="ja"] .hold-badge { font-size: clamp(7px, calc(var(--hbd) * 0.205), 18
 
 /* 卡圖與其上的覆蓋層。.artwrap 與卡圖等大，覆蓋層的百分比才是對卡圖算的——
    .art 會把卡圖下半截裁掉，拿它當基準會算錯。 */
-.artwrap { position: relative; width: 100%; flex: 0 0 auto; }
+/* container-type 是為了讓卡圖上那個攻擊力的字級能以 cqw 取自卡圖本身的寬度，
+   見下面的 .artwrap > .atk。inline-size 只封住行向尺寸，.artwrap 本來就是 width:100%，
+   高度仍隨卡圖走。 */
+.artwrap { position: relative; width: 100%; flex: 0 0 auto; container-type: inline-size; }
 .artimg { display: block; width: 100%; }
 /* 蓋掉卡圖印的「金色化前」攻擊力。不補印正確值——原作場上的卡只畫合計攻擊力、
    不畫單張（見 app.js 的 artWithOverlay）。29% 寬、15.5% 高是卡圖對齊後
@@ -490,6 +518,33 @@ html[lang="ja"] .hold-badge { font-size: clamp(7px, calc(var(--hbd) * 0.205), 18
 .card .atk { position: absolute; top: 2px; left: 4px; font-weight: 900;
   font-size: clamp(14px, calc(var(--cw) * 0.16), 26px);
   color: #fff; text-shadow: 0 0 4px #000, 1px 1px 0 #000; z-index: 1; }
+/* 逐張檢視的場合（卡片詳情、牌組編輯器、挑卡視窗）卡圖上補印的實際攻擊力。
+   這一格就是遮罩那一格：寬高直接沿用 .atkover 的 29% / 15.5%，不另立一組座標，
+   所以遮罩怎麼量的，這裡就怎麼對齊，兩者不會各自漂走。
+   這一條必須排在 .card .atk 之後——兩者特異性相同，靠順序壓過 top/left。
+
+   裡面照卡面排：一道黃色閃電鋪滿整格，數字壓在它上面、靠卡片**外緣**對齊
+   （卡面就是這樣印的，不是置中；見 icons.js 的 CARD_BOLT）。L/R 版面鏡像，
+   所以閃電在 R 卡那一側左右翻轉、數字換邊貼齊。 */
+.artwrap > .atk { position: absolute; top: 0; left: auto; width: 29%; height: 15.5%;
+  pointer-events: none; z-index: 1; }
+.artwrap > .atk.left  { left: 0; }
+.artwrap > .atk.right { left: auto; right: 0; }
+.artwrap > .atk .atkbolt { position: absolute; inset: 0; width: 100%; height: 100%; }
+.artwrap > .atk.left .atkbolt { transform: scaleX(-1); }
+/* 字級用 cqw（相對卡圖寬度）而不是卡片的 --cw：這一塊也會出現在卡片詳情裡，那裡沒有
+   --cw，整條 font-size 會失效掉回繼承值。26cqw 是照卡面量的——原卡的數字高度約佔
+   卡高 15%（即這一格的全高），兩位數橫跨卡寬的 28%。全卡池最大攻擊力是兩位數（36），
+   所以一個字級吃得下全部；兩位數會略微越過這一格的內緣，卡面本來就是這樣。
+   上緣對齊而非置中（top 46%）：卡面的數字是貼著卡緣印的。
+   描邊用四向 text-shadow 而不是 -webkit-text-stroke：後者把描邊畫在字形內側，
+   900 字重下會把筆畫吃掉一圈。 */
+.artwrap > .atk .atknum { position: absolute; top: 46%; transform: translateY(-50%);
+  font-weight: 900; font-size: 26cqw; line-height: 1; color: #fff;
+  text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000,
+               0 0 5px rgba(0,0,0,.8); }
+.artwrap > .atk.right .atknum { right: 3%; }
+.artwrap > .atk.left  .atknum { left: 3%; }
 /* 效果區固定「四行」高（5em＝line-height 1.25 的四行），插圖吸收剩餘空間。
    先前是效果區吃剩餘空間，小視窗下會被壓到只剩兩行多。
    三行是量過之後加到四行的：190px 的場上卡在三行下仍有 16 張 SET 卡的條件句放不下，
@@ -956,23 +1011,29 @@ html[lang="ja"] .hold-badge { font-size: clamp(7px, calc(var(--hbd) * 0.205), 18
   /* 對戰記錄改成遮罩式面板：不常駐，所以不佔版面高度；開合也不動任何區域
      （battle-ui〈畫面佈局穩定〉禁止的是對局中的位移，遮罩層浮在上面，不在版面裡）。
      與卡片詳情、傷害推導同一種互動——同樣的遮罩、同樣按 Esc 或 ✕ 關掉。 */
-  .logbtn { display: grid; place-items: center; }
-  /* 我方那一列不顯示自己的名字：這一列在 360px 寬只剩 298px，而內容已占 254px，
-     日文的「あなた」39px 加上記錄鈕 30px 就擠不下，整列折成兩行、把版面撐高 17px。
-     名字是這一列上最不必要的一項——原作兩列都沒有名字，而兩個角色頭像與先／後徽章
-     已經說明了這是誰，位置（下方＝我方）也說明了。
-     只收我方那一列：對手那一列的「NPC」是需求指名的（〈對手在介面上稱為 NPC〉），
-     線上對戰時那裡還是對手的暱稱。 */
-  #battle > .side.you .pname { display: none; }
-  /* 很窄的手機（320px 那一檔）上資訊列收緊。不收的話它需要 314px（內容 254 ＋ 六個 10px
-     的間距）而只有 258px 可用，SET 格與記錄鈕被推出右緣——記錄鈕被切掉等於日誌進不去，
-     那比擠一點嚴重。頭像與兩顆圓鈕各讓一點，間距由 10 收到 4。 */
+  .logbtn { display: block; }
+  /* 我方那一列的名字曾經被藏起來：記錄鈕當時住在這一列，而 360px 寬下這列只剩 298px、
+     內容已占 254px，日文的「あなた」39px 加上那顆 30px 的鈕就擠不下，整列折成兩行、
+     把版面撐高 17px。記錄鈕搬去 .fieldaux 之後那 30px 還回來了，名字因此留著——
+     兩列的構成要一樣（battle-ui〈日誌入口不佔任一方的資訊列〉），少一邊的名字也是不一樣。
+
+     還回來的 30px 仍不夠讓日文在 360px 下完全寬裕，所以 400px 以下把間距由 10 收到 6：
+     六個間距省下 24px，「あなた」拿回它的 39px。收間距比藏名字好，理由同上。
+     三語 × 430／390／360／320 四檔共 12 組量過，資訊列高一律 34px（單行）。 */
+  @media (max-width: 400px) {
+    .inforow { gap: 6px; }
+  }
+  /* 很窄的手機（320px 那一檔）上資訊列再收一次。頭像與 SET 格各讓一點，間距收到 4。 */
   @media (max-width: 345px) {
     .inforow { gap: 4px; }
     .avatars { gap: 4px; }
     .avatar { width: 28px; height: 28px; }
-    .setslot, .logbtn { width: 26px; height: 26px; }
-    .logbtn { margin-left: 4px; font-size: 13px; }
+    .setslot { width: 26px; height: 26px; }
+    .logbtn { padding: 3px 7px; font-size: 13px; }
+    /* 兩顆數值藥丸的左右內距也讓一點：名字留著之後（見上）這一檔最長的日文排不下，
+       SET 格會被推出右緣。藥丸收緊不影響可讀性，圖示與數字都沒有變小。 */
+    .gem { padding: 2px 5px 2px 3px; }
+    .stat { padding: 2px 5px; }
   }
   #logwrap { display: none; position: fixed; inset: 0; z-index: 100;
     background: rgba(0,0,0,.72); align-items: center; justify-content: center; padding: 16px; }
@@ -1106,11 +1167,15 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
   display: grid; place-items: center; text-align: center; font-size: 12px;
   color: #7d6f52; border: 2px dashed #3b362c; background: #0d0a06;
 }
+/* ✕ 鈕落在那一對卡的**外側**上角：牌組編輯器的卡圖上印著該卡的攻擊力，而 L/R 的
+   版面是鏡像的（L 卡印右上、R 卡印左上，見 .atkover），所以一對卡的兩個數字都在
+   內側；✕ 擺外側就永遠不會壓到數字。左格固定是 L、右格固定是 R（renderSlots）。 */
 .bd-clear {
   position: absolute; top: 2px; right: 2px; z-index: 3;
   background: rgba(0,0,0,.72); color: var(--ink); border: 1px solid #5d5444;
   border-radius: 50%; width: 20px; height: 20px; line-height: 1; cursor: pointer; font-size: 11px;
 }
+.bd-cell:first-child .bd-clear { left: 2px; right: auto; }
 .bd-foot { text-align: center; font-size: 13px; color: #c9b98f; }
 
 /* 選卡面板 */

@@ -90,18 +90,28 @@ async def _start(c, *, rounds: int = 1) -> None:
 
 # ---------------------------------------------------------------- 合計攻擊力的著色
 
+# 著色的基準不是引擎給的 base_atks 本身，而是它**扣掉連號 +2** 之後的值
+# （`battle-ui`〈合計攻擊力與基準的關係以顏色標示〉）。所以每一條都要把 consecutives
+# 一起釘死：不釘的話讀到的是上一回合真的打出去那一頁的連號狀態，而預設牌組整副都是
+# 連號，於是「等於基準」那一格會變成綠的，測試紅得莫名其妙。
+_PUSH = ("(() => {{ state.atkFrozen = false;"
+         " state.board.consecutives = [{consec}, false];"
+         " updateBoard({{hps: state.board.hps.slice(), hearts: state.board.hearts.slice(),"
+         " shields: state.board.shields.slice(), sets: [false, false],"
+         " atks: [{atk}, 10], base_atks: [{base}, 10]}});"
+         " state.board.consecutives = [{consec}, false];"
+         " renderAtkTotal('you'); return 1; }})()")
+
+
 def test_the_total_attack_shows_whether_it_was_raised_or_lowered():
-    """合計攻擊力 SHALL 依與基準的大小關係上色（`battle-ui`〈合計攻擊力的增減看得出來〉）。"""
+    """合計攻擊力 SHALL 依與基準的大小關係上色
+    （`battle-ui`〈合計攻擊力與基準的關係以顏色標示〉）。"""
     async def run():
         async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
             await _start(c)
             out = {}
             for name, atk, base in (("raised", 25, 20), ("lowered", 15, 20), ("same", 20, 20)):
-                await c.js(
-                    "(() => { state.atkFrozen = false;"
-                    f" updateBoard({{hps: state.board.hps.slice(), hearts: state.board.hearts.slice(),"
-                    f" shields: state.board.shields.slice(), sets: [false, false],"
-                    f" atks: [{atk}, 10], base_atks: [{base}, 10]}}); return 1; }})()")
+                await c.js(_PUSH.format(consec="false", atk=atk, base=base))
                 await asyncio.sleep(0.1)
                 out[name] = await c.js(
                     "getComputedStyle(document.querySelector('#atk-you .atk-num')).color")
@@ -115,6 +125,33 @@ def test_the_total_attack_shows_whether_it_was_raised_or_lowered():
     assert got["same"] == PLAIN, f"等於基準時不該上色，量到 {got['same']}"
 
 
+def test_a_consecutive_spread_is_coloured_even_with_no_effect_on_it():
+    """連號的見開き SHALL 以增加的顏色呈現，即使沒有任何效果作用其上
+    （同上需求的〈連號的見開き以增加的顏色呈現〉）。
+
+    基準扣掉連號那 +2，合計沒扣，所以連號本身就讓兩者拉開。再被扣掉正好 2 點時顏色
+    歸零——那表示這一頁已經跌回兩張卡自己的攻擊力總和，連號掙來的那一份剛好被抵銷。
+    """
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            out = {}
+            for name, atk in (("untouched", 20), ("bonus_cancelled", 18), ("cut_more", 15)):
+                await c.js(_PUSH.format(consec="true", atk=atk, base=20))
+                await asyncio.sleep(0.1)
+                out[name] = await c.js(
+                    "getComputedStyle(document.querySelector('#atk-you .atk-num')).color")
+            return out
+    try:
+        got = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert got["untouched"] == UP, f"連號且未被動過時應為增色，量到 {got['untouched']}"
+    assert got["bonus_cancelled"] == PLAIN, \
+        f"連號加成被扣平時不該上色，量到 {got['bonus_cancelled']}"
+    assert got["cut_more"] == DOWN, f"跌破兩卡自身總和時應為減色，量到 {got['cut_more']}"
+
+
 def test_coming_back_to_the_baseline_clears_the_colour():
     """被調高之後又被改回基準 SHALL 回到原色——顏色說的是「現在與基準的關係」，
     不是「這回合有沒有被動過」。"""
@@ -123,11 +160,7 @@ def test_coming_back_to_the_baseline_clears_the_colour():
             await _start(c)
             seen = []
             for atk in (26, 20):
-                await c.js(
-                    "(() => { state.atkFrozen = false;"
-                    f" updateBoard({{hps: state.board.hps.slice(), hearts: state.board.hearts.slice(),"
-                    f" shields: state.board.shields.slice(), sets: [false, false],"
-                    f" atks: [{atk}, 10], base_atks: [20, 10]}}); return 1; }})()")
+                await c.js(_PUSH.format(consec="false", atk=atk, base=20))
                 await asyncio.sleep(0.1)
                 seen.append(await c.js(
                     "getComputedStyle(document.querySelector('#atk-you .atk-num')).color"))
@@ -139,34 +172,36 @@ def test_coming_back_to_the_baseline_clears_the_colour():
     assert got == [UP, PLAIN], f"應為先增色、改回基準後回到原色，量到 {got}"
 
 
-def test_the_candidates_are_never_coloured():
-    """候選區的合計攻擊力 SHALL NOT 上色：那是還沒開出的頁，沒有可比的基準。"""
+def test_the_consecutive_candidates_are_coloured_and_the_rest_are_not():
+    """候選的合計攻擊力 SHALL 與場上走同一條基準上色
+    （同上需求的〈候選上的連號看得出來〉）。
+
+    候選還沒被任何效果作用過，所以這裡上色的實際就是「這一組是連號」——那正是選牌
+    當下最該一眼看出來的事。先前這裡是「候選一律不上色」，理由是沒有可比的基準；
+    扣掉連號 +2 之後基準就有了，那條於是被這一條取代。
+    """
     async def run():
         async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
             await _start(c)
-            # 場上的那顆被染成綠的同時，候選那幾顆要毫無動靜。
-            await c.js(
-                "(() => { state.atkFrozen = false;"
-                " updateBoard({hps: state.board.hps.slice(), hearts: state.board.hearts.slice(),"
-                " shields: state.board.shields.slice(), sets: [false, false],"
-                " atks: [99, 10], base_atks: [20, 10]}); return 1; })()")
-            await asyncio.sleep(0.1)
             return json.loads(await c.js(
-                "JSON.stringify({field: getComputedStyle("
-                "document.querySelector('#atk-you .atk-num')).color,"
-                " cands: [...document.querySelectorAll('.cand-atk .atk-num')]"
-                ".map(e => getComputedStyle(e).color),"
-                " classes: [...document.querySelectorAll('.cand-atk .atk-num')]"
-                ".map(e => e.className)})"))
+                "JSON.stringify({cands: [...document.querySelectorAll('.cand-atk .atk-num')]"
+                ".map(e => ({col: getComputedStyle(e).color, cls: e.className})),"
+                " consec: (state.slotted || []).map(c => !!(c && c.page.consecutive))})"))
     try:
         got = asyncio.run(run())
     except shot.BrowserUnavailable as exc:
         pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
-    assert got["field"] == UP, "前提不成立：場上那顆沒被染色，這條就測不到東西"
     assert got["cands"], "候選區沒有合計攻擊力可量"
-    assert all(col == PLAIN for col in got["cands"]), f"候選被上色了：{got['cands']}"
-    assert not any("num-up" in cl or "num-down" in cl for cl in got["classes"]), \
-        f"候選的合計攻擊力掛上了增減 class：{got['classes']}"
+    assert len(got["cands"]) == len(got["consec"]), \
+        f"畫面上有 {len(got['cands'])} 組、狀態裡有 {len(got['consec'])} 組，對不起來"
+    assert any(got["consec"]), "這一局沒有連號組，這條測試只驗到了一半——請換個種子"
+    for i, (cand, consec) in enumerate(zip(got["cands"], got["consec"])):
+        if consec:
+            assert cand["col"] == UP, \
+                f"第 {i + 1} 組是連號卻沒上增色：{cand['col']}（class={cand['cls']}）"
+        else:
+            assert cand["col"] == PLAIN, \
+                f"第 {i + 1} 組不是連號卻被上色：{cand['col']}（class={cand['cls']}）"
 
 
 def test_the_baseline_really_travels_from_the_engine_to_the_board():
@@ -797,6 +832,86 @@ def test_a_long_press_on_the_preview_does_not_open_the_card_detail():
         pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
     assert not on_board, "預覽中長按主畫面那一頁開了卡片詳情，會跟確定手勢撞在一起"
     assert in_hand, "候選列上開不了卡片詳情——那是預覽期間唯一的入口"
+
+
+# 把 `(pointer: coarse)` 答成 true，其餘查詢照舊。必須在頁面載入**之前**安裝：
+# app.js 在載入時就把這個查詢的結果存成一個常數了，等它跑完再換就來不及。
+COARSE = """
+(() => {
+  const real = window.matchMedia.bind(window);
+  window.matchMedia = (q) => q.includes("pointer: coarse")
+    ? { matches: true, media: q, addEventListener() {}, removeEventListener() {},
+        addListener() {}, removeListener() {} }
+    : real(q);
+})()
+"""
+
+
+def test_on_touch_the_long_press_never_opens_the_detail_even_after_it_confirmed():
+    """觸控裝置上頁面槽的長按 SHALL NOT 開卡片詳情，**包括確定已經送出之後**。
+
+    這是一個時序的坑：按住確定是 600ms，而行動瀏覽器的長按選單差不多同時送達，常常
+    是 commit() 跑完之後才到。那一刻 state.preview 已經被清掉，只問「還在預覽嗎」
+    就會放行，於是同一個長按既確定了又跳出詳情，詳情還蓋在結算演出上面。
+
+    所以這裡刻意**先確定、再送 contextmenu**——順序反過來就驗不到這個坑。
+    """
+    async def run():
+        async with shot.open_app(430, 820, lang="zh-TW", seed=5, before_load=COARSE) as c:
+            await _start(c)
+            await _spy_on_pick(c)
+            assert await c.js("COARSE.matches") in (True, "true"), \
+                "補丁沒生效，這條測的其實是滑鼠那一套"
+            await c.js("(() => { document.querySelectorAll('#hand .cand')[0].click(); return 1; })()")
+            await asyncio.sleep(0.25)
+            await c.js("(() => { commit(); return 1; })()")     # 長按到時間＝確定
+            await asyncio.sleep(0.2)
+            await c.js("(() => { const el = document.querySelector('#you-page .card');"
+                       " el.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true,"
+                       " cancelable: true})); return 1; })()")
+            await asyncio.sleep(0.3)
+            return json.loads(await c.js(
+                "JSON.stringify({preview: !!state.preview, sent: window.__sent,"
+                " detail: !document.getElementById('card-detail').classList"
+                ".contains('hidden')})"))
+    try:
+        got = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert got["sent"] == 1, f"前提不成立：確定沒送出去（sent={got['sent']}），這條就測不到時序"
+    assert not got["preview"], "前提不成立：確定之後還在預覽，那就不是這條要測的那一刻"
+    assert not got["detail"], \
+        "確定送出之後那一下長按還是開了卡片詳情——它會蓋在結算演出上面"
+
+
+def test_on_a_mouse_the_board_page_still_opens_the_detail_on_right_click():
+    """滑鼠那邊 SHALL 維持原樣：沒在預覽時，場上那一頁右鍵照樣開得起卡片詳情。
+
+    這是上一條的對價。把攔截寫成「一律攔」最省事，但那會連桌機的右鍵一起拿掉，
+    而右鍵正是桌機上看單張卡的入口。
+    """
+    async def run():
+        async with shot.open_app(1440, 1000, lang="zh-TW", seed=5) as c:
+            await _start(c)
+            await c.js("(() => { document.querySelectorAll('#hand .cand')[0].click(); return 1; })()")
+            await asyncio.sleep(0.25)
+            await c.js("(() => { commit(); return 1; })()")
+            await asyncio.sleep(0.6)
+            await c.js("(() => { const el = document.querySelector('#you-page .card');"
+                       " el.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true,"
+                       " cancelable: true})); return 1; })()")
+            await asyncio.sleep(0.3)
+            return json.loads(await c.js(
+                "JSON.stringify({coarse: COARSE.matches, preview: !!state.preview,"
+                " detail: !document.getElementById('card-detail').classList"
+                ".contains('hidden')})"))
+    try:
+        got = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    assert not got["coarse"], "這台瀏覽器自稱是觸控的，這條對價驗不到滑鼠那一套"
+    assert not got["preview"], "前提不成立：確定之後還在預覽"
+    assert got["detail"], "桌機上場上那一頁右鍵開不了卡片詳情了"
 
 
 def test_the_hold_target_does_not_stop_the_page_from_scrolling():

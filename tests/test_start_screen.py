@@ -118,11 +118,59 @@ def test_each_deck_shows_its_characters_faces_and_they_follow_the_choice():
 
 @pytest.mark.slow
 @browser
+def test_the_two_deck_pickers_are_the_same_width():
+    """兩個牌組下拉 SHALL 一樣寬，且三種語言下都一樣（`battle-ui`〈畫面佈局穩定〉）。
+
+    原本寬度是由最長的那個選項撐出來的，於是左右不等長：自己那邊的選項帶著
+    「（角色・HPnnn）」的尾巴，撐到上限；對手那邊最長的只是「隨機組一副」，短了 70px。
+    同一個理由也讓折不折行隨語言變——繁中撐得比日文英文窄。
+
+    比的是「兩邊相等、且各語言相等」，不是一個寫死的像素值：哪天這個寬度要調，
+    調完這條仍該說得出「兩邊一樣長」。
+    """
+    # 先照預設量一次，再塞一個很長的選項進「你的牌組」量第二次。
+    # 第二次是必要的：預設牌組的名字三語都不長，兩邊碰巧一樣寬——而使用者看到不等長，
+    # 是因為他有一副自訂牌組叫「布拉葛的記憶（布拉葛・HP246）」，那一串把自己這邊
+    # 撐到上限、對手那邊停在最長的「隨機組一副」。沒有這一步，這條驗不到他報的那件事。
+    MEASURE = ("(() => { const w = (id) =>"
+               " +document.getElementById(id).getBoundingClientRect().width.toFixed(1);"
+               " return JSON.stringify({you: w('your-deck'), ai: w('ai-deck'),"
+               " cols: [...document.querySelectorAll('#start .deckpick label')]"
+               ".map(e => +e.getBoundingClientRect().width.toFixed(1))}); })()")
+    LONG = ("(() => { const o = document.createElement('option');"
+            " o.textContent = '布拉葛的記憶（布拉葛・HP246）そして更に長い名前';"
+            " o.value = '__long__';"
+            " const s = document.getElementById('your-deck');"
+            " s.appendChild(o); s.value = '__long__'; return 1; })()")
+
+    async def run():
+        out = {}
+        for lang in LANGS:
+            async with shot.open_app(1100, 620, lang=lang, seed=7) as c:
+                out[lang] = json.loads(await c.js(MEASURE))
+                await c.js(LONG)
+                await asyncio.sleep(0.2)
+                out[lang + "+long"] = json.loads(await c.js(MEASURE))
+        return out
+    try:
+        got = asyncio.run(run())
+    except shot.BrowserUnavailable as exc:
+        pytest.skip(f"這台機器跑不了瀏覽器：{exc}")
+    for lang, m in got.items():
+        assert m["you"] == m["ai"], (
+            f"{lang} 的兩個下拉不一樣寬：你的 {m['you']}px、對手的 {m['ai']}px")
+        assert len(set(m["cols"])) == 1, f"{lang} 的兩欄不一樣寬：{m['cols']}"
+    widths = {lang: m["you"] for lang, m in got.items()}
+    assert len(set(widths.values())) == 1, f"下拉的寬度隨語言或牌組名變了：{widths}"
+
+
+@pytest.mark.slow
+@browser
 def test_the_faces_do_not_push_the_deck_pickers_onto_two_rows():
     """頭像 SHALL NOT 把兩個牌組下拉擠成上下兩列（`battle-ui`）。
 
-    下拉的寬度由最長的選項撐出來，所以它隨語言變；頭像又再吃掉 80px。擠成兩列
-    不只是變醜——開始畫面會長高，而那是每種語言都會看到的第一個畫面。
+    頭像吃掉 80px，而下拉是釘死的寬度（見上一條）。擠成兩列不只是變醜——
+    開始畫面會長高，而那是每種語言都會看到的第一個畫面。
     """
     async def run():
         out = {}

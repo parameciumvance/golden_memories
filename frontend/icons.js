@@ -43,15 +43,22 @@ const SHAPES = {
   shield: [["M4.8 3h14.4c.9 0 1.6.7 1.6 1.6v7.1c0 5.2-4 8.8-8.8 10.3C7.2 20.5 3.2 16.9"
           + " 3.2 11.7V4.6C3.2 3.7 3.9 3 4.8 3z", "shield"]],
 
-  /* 金色的手，向左伸出食指與中指：兩指併攏平放在左，拳頭在右，下緣那三個圓凸是收起來的
-   * 無名指、小指與拇指。畫成三塊不相連的形狀，指縫靠背景透出來——9px 下描一條細線是
-   * 看不見的。那三個凸起是拳形讀得出來的關鍵：少了它，剪影會像一個插頭。 */
+  /* 金色的手，向左伸出食指與中指，拳頭在右。左側一共**三道**向左的形狀：上面兩道是
+   * 食指與中指，底下短而鈍的那一道是**拇指**；拳頭下緣的圓凸是兩個（無名指與小指）。
+   *
+   * 這一條訂正過一次。原本畫成兩指＋下緣三個圓凸、把拇指當成其中一個凸起，是照 386px
+   * 縮圖的印象補的。取原檔 `01-180R`（518px）量，那隻手只有 24×15 像素，拇指從拳頭
+   * 左下斜伸出來、尖端落在兩根手指尖的右下方，下緣數得出來的凸起是兩個（docs/icons-ja.md）。
+   *
+   * 不描邊：9px 下描一條細線是看不見的。指縫靠背景透出來；拇指不另外畫一塊，而是拳頭
+   * 輪廓本身往左下伸出去，它與中指之間的那道縫是輪廓收回時留下的楔形開口——開口朝左，
+   * 所以在小尺寸下只會變淺，不會糊成一團填滿。10/12/16/24px 四個尺寸都目視確認過。 */
   set: [
     ["M1.2 6.2h11.4v2.6H1.2a1.3 1.3 0 0 1 0-2.6z", "set"],
     ["M2 10h10.6v2.6H2A1.3 1.3 0 0 1 2 10z", "set"],
     ["M12 4.6h3.6c4 0 6.6 2.7 6.6 6.5v2.3c0 4-2.8 6.8-6.8 6.8-1.3 0-2.3-.7-2.7-1.7"
-     + "-.5 1-1.5 1.7-2.7 1.7-1.7 0-3-1.3-3-3 0-1 .4-1.8 1.1-2.4-1-.5-1.7-1.5-1.7-2.6"
-     + " 0-1 .5-1.9 1.2-2.4-1-.5-1.6-1.5-1.6-2.6 0-1.7 1.3-3 3-3z", "set"]],
+     + "-.5 1-1.5 1.7-2.7 1.7-2 0-3.8-1-4.6-2.6L4.8 17.2a.95 .95 0 0 1 .1-1.8"
+     + "L11.2 13.8 7.4 12.9V7.2c0-1.7 1.3-3 3-3z", "set"]],
 };
 
 /* 把一行效果文切成「文字」與「圖示」交錯的片段。純資料進、純資料出，不碰 DOM——
@@ -145,7 +152,39 @@ function statIconHtml(key, name) {
  * style.css 都畫得出來。 */
 const MARKS = ["num-up", "num-down", "kw-gold", "kw-attr"];
 
-root.StatIcons = { statIcon, statIconHtml, tokenise, KEYS: Object.keys(SHAPES), MARKS };
+/* 卡圖那一角被遮掉的黃色閃電。
+ *
+ * 不是 SHAPES.atk。那一個是**行內排版用**的閃電，主軸離水平 74 度——立起來是為了不在
+ * 一行字裡橫向吃掉太多寬度。卡面印的那一道躺得多了（約 45 度），而這裡要接的正是卡面
+ * 那一道：遮罩只蓋住數字那一格，閃電的左下尖端露在遮罩之外，現在就看得見。補畫的這段
+ * 要與露出來的那一截接得上，所以角度與位置照卡面量，不能沿用行內那一版再轉一下。
+ *
+ * 量法：把 180 張卡的該角對齊成同一邊（R 卡左右鏡像），取黃色像素（HSV 色相
+ * 0.10~0.16、飽和 >.55、亮度 >.55）疊加。數字會擋住一部分，所以改用 142 張個位數
+ * 攻擊力的卡再疊一次——數字窄，閃電露得多。得到的形狀是一道由左下尖端往右上、
+ * 尖端落在遮罩框左下角外、右上端越出卡緣的閃電。
+ *
+ * viewBox 就是遮罩那一格本身（卡寬 29% × 卡高 15.5%，於 370×535 的卡圖上是 107×83），
+ * 所以路徑座標可以直接照量到的位置寫。越出 viewBox 的兩端由 svg 自己裁掉——那兩截
+ * 本來就在遮罩之外，由卡圖自己畫。 */
+const CARD_BOLT = "M108 -12 L32.2 37.4 L47.5 49.3 L6 90 L81.8 40.6 L66.6 28.7 Z";
+
+function cardBolt() {
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 107 83");
+  svg.setAttribute("preserveAspectRatio", "none");   // viewBox 與遮罩框同比例，不會變形
+  svg.setAttribute("class", "atkbolt");
+  svg.setAttribute("aria-hidden", "true");           // 純裝飾，數值由旁邊的數字說
+  svg.setAttribute("focusable", "false");
+  const path = document.createElementNS(NS, "path");
+  path.setAttribute("d", CARD_BOLT);
+  path.setAttribute("class", "sp-atk");
+  svg.appendChild(path);
+  return svg;
+}
+
+root.StatIcons = { statIcon, statIconHtml, cardBolt, tokenise,
+                   KEYS: Object.keys(SHAPES), MARKS };
 })(typeof globalThis !== "undefined" ? globalThis : this);
 
 if (typeof module !== "undefined" && module.exports) {
