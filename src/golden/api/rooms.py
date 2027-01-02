@@ -394,6 +394,33 @@ def get(code: str) -> Room | None:
     return room
 
 
+def close_all(reason: str) -> int:
+    """對每一間房的每一條連線推一則關閉訊息。回傳推了幾條。
+
+    關機時用（`app.py` 的 lifespan）。房間**不刪**：這裡不是在收掉房間，而是在行程死掉
+    之前說一聲。房間本來就會隨行程一起消失，再 pop 一次只是多做白工。
+
+    同步、不 await：`Conn.queue` 是 `asyncio.Queue`，`put_nowait` 不碰 I/O，所以走完
+    所有連線的時間有界，沒有卡住關機的機會。真正把訊息送出去的是各自的 `_ws_pump`，
+    它們在 uvicorn 關閉連線之前還有一輪機會跑。
+
+    送不出去（佇列滿、連線已斷）不處理，也不讓它中斷迴圈——關機是盡力而為，一條推不掉
+    不該連累其餘的人，更不該讓關機本身失敗。
+    """
+    n = 0
+    for room in list(_rooms.values()):
+        for s in room.seats:
+            if s is None:
+                continue
+            for c in list(s.conns):
+                try:
+                    c.queue.put_nowait({"type": "closed", "reason": reason})
+                except Exception:   # noqa: BLE001 - 關機時不讓任何一條連線擋住其餘的
+                    continue
+                n += 1
+    return n
+
+
 def _close(room: Room) -> None:
     """刪掉房間並踢掉還連著的人。牌桌的回收由 `game-tables` 那一層接手（第 4 組）。"""
     for s in room.seats:

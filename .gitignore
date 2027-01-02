@@ -12,6 +12,10 @@ frontend/assets/cards/
 # 本機設定與密鑰
 .env
 .claude/settings.local.json
+# 編輯器設定。launch.json 與 tasks.json 寫的是這台機器的絕對路徑（.venv 的直譯器），
+# 而那是刻意的——launch.json 自己的註解記著 ${workspaceFolder} 會被新版 Python
+# Environments 擴充套件忽略。repo 檔案不放本機絕對路徑，所以這一份留在本機。
+.vscode/
 
 # 測試輸出
 test-results/

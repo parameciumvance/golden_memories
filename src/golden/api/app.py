@@ -13,6 +13,7 @@ import os
 import random
 import secrets
 import time
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
@@ -48,7 +49,35 @@ if not ASSETS.installed:
     except OSError:
         pass
 
-app = FastAPI(title="golden-memories")
+#: 這一次啟動的識別碼。每起一次行程就換一個，同一個行程內不變。
+#:
+#: 對局只存在行程記憶體裡（`_matches`、`rooms._rooms`），行程一換就全數不見。客戶端靠
+#: 比對這個值才分得出「查不到這一局」是因為伺服器換過一輪，還是這個 id 本來就不存在。
+#: 版本號不能代替：同一版的容器重啟（OOM、VPS 重開機、手動 restart）版本字串一模一樣。
+#:
+#: 取隨機值而不是啟動時刻：`/api/meta` 是公開端點，啟動時刻會洩漏這個服務多久重啟一次。
+#: 需求只要它**不同**，不要它有意義。
+BOOT_ID = secrets.token_hex(8)
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    """關機前對所有連線中的客戶端說一聲。
+
+    為什麼掛在 lifespan 而不是自己裝 signal handler：uvicorn 收到 SIGTERM 後走的是
+    graceful shutdown，lifespan 的 shutdown 段就在那條路上；自己 `signal.signal()` 會跟
+    它打架，而且測試裡沒辦法乾淨地觸發。`TestClient` 進出 context 時也會跑 lifespan，
+    所以這段行為測得到。
+
+    不保住任何對局——那是另一回事，已評估並刻意不做（見 TODO.md §4）。這裡只負責讓玩家
+    看到的訊息是對的：沒有這一段，行程直接死，線上對戰那一側會走〈斷線重連〉那條路，
+    讀起來像對手跑了或自己的網路壞了。
+    """
+    yield
+    rooms.close_all("server_restart")
+
+
+app = FastAPI(title="golden-memories", lifespan=_lifespan)
 
 
 @app.middleware("http")
@@ -233,6 +262,9 @@ def _languages() -> list[dict]:
 def meta():
     return {
         "version": app_version(),
+        # 這一次啟動的識別碼，見 BOOT_ID。版本號回答「跑的是哪一版」，它回答
+        # 「還是不是同一個行程」——對局存在行程記憶體裡，後者才是對局還在不在的依據。
+        "boot_id": BOOT_ID,
         "decks": _deck_list(),
         # 全角色與它們兩側的能力：牌組編輯器要據此讓人選角色、選能力
         "characters": _character_list(),

@@ -34,6 +34,30 @@ const errText = (e) => {
   return Array.isArray(e.issue.errors) ? reasonsText(e.issue.errors) : reasonText(e.issue);
 };
 
+/* 開局當時伺服器的 boot id（/api/meta）。對局只活在伺服器的行程記憶體裡，行程一換就
+   全數不見——記下它，之後對局查不到時才分得出是「伺服器換過一輪」還是這個 id 本來就
+   不存在。不用版本號：同一版的容器重啟版本字串一模一樣。 */
+let bootAtStart = null;
+
+/* 對局查不到時該說什麼。
+
+   必須**重抓** /api/meta，不能讀啟動時抓的那份 META——重啟之後它還是舊的，拿它比對
+   永遠相等，等於沒做。/api/ 的回應帶 no-store、api() 又用 cache: "no-cache"，重抓拿得到
+   新值。
+
+   抓不到就不猜（伺服器可能正在重啟，那一趟也會失敗）：退回原本的說法。謊稱重啟過與
+   謊稱沒重啟一樣糟。
+
+   只在錯誤路徑上多這一趟，平時不花。 */
+async function matchGoneText(e) {
+  if (!e || !e.issue || e.issue.code !== "match_not_found" || !bootAtStart) return errText(e);
+  try {
+    const fresh = await api("/api/meta");
+    if (fresh.boot_id && fresh.boot_id !== bootAtStart) return I18n.t("battle.serverRestarted");
+  } catch (_) { /* 伺服器可能正在重啟 */ }
+  return errText(e);
+}
+
 const PLAYER = 0, OPP = 1;
 
 /* 對局雙方的稱呼。引擎只有 0 與 1，「你」「AI」是呈現層的字——
@@ -471,6 +495,7 @@ async function startMatch() {
       body: JSON.stringify(matchBody()),
     });
     state.matchId = data.match_id;
+    bootAtStart = META && META.boot_id;
     state.maxHp = [data.snapshot.you.hp, data.snapshot.opponent.hp];
     rememberMyDeck(data.your_deck);
     clearLog();
@@ -2002,7 +2027,7 @@ async function commit() {
     applySnapshot(data.snapshot);
     if (inTutorial()) await tutPickBeats(data.snapshot);
   } catch (e) {
-    logLine(errText(e), "dmg");
+    logLine(await matchGoneText(e), "dmg");
     if (state.snapshot) renderHand(state.snapshot);
   }
 }
@@ -3738,6 +3763,7 @@ async function startTutorial() {
     });
     tut = { done: new Set(), noted: new Set(), resolve: null, current: null, released: false };
     state.matchId = data.match_id;
+    bootAtStart = META && META.boot_id;
     state.maxHp = [data.snapshot.you.hp, data.snapshot.opponent.hp];
     clearLog();
     $("start").classList.add("hidden");
@@ -4232,6 +4258,12 @@ function moveToNewRoom(msg) {
    沒有什麼好等的，退回大廳並把理由寫在那裡——留在原畫面只會讓人對著一間不存在的房
    按按鈕。 */
 function roomClosed(msg) {
+  /* 伺服器要關機了（換版、重啟）。退回大廳沒有意義——大廳第一件事就是去問牌桌，而那個
+     伺服器正在消失。回開始畫面，並且說清楚是伺服器重啟，不是對手離開或自己的網路壞了。 */
+  if (msg && msg.reason === "server_restart") {
+    leaveOnline({ back: "start", note: I18n.t("online.serverRestarted") });
+    return;
+  }
   const onTable = !!state.room && state.room.table !== null;
   const why = (msg && msg.reason === "room_gone" && onTable)
     ? I18n.t("online.opponentLeftTable") : I18n.t("online.roomClosed");

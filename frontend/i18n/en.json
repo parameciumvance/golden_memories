@@ -176,6 +176,7 @@
     "leaveTable": "Leave the table",
     "waitingChoice": "Waiting for your opponent to decide…",
     "opponentLeftTable": "Your opponent left the table.",
+    "serverRestarted": "The server was updated, so this match wasn't kept. Reconnect in a moment.",
     "roomClosed": "The room is closed.",
     "leaveConfirm": "Leaving now counts as forfeiting; you lose this match.",
     "newRound": "A new match has started."
@@ -240,6 +241,7 @@
     "setNote": "SET registered in round {round} · fires at the end of the round its condition holds",
     "pickPrompt": "Choose this round's page — or press 1-3",
     "matchOver": "Battle over",
+    "serverRestarted": "The server was updated, so this match wasn't kept. Start a new one.",
     "oppThinking": "The opponent is choosing…"
   },
   "side": {

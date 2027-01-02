@@ -176,6 +176,7 @@
     "leaveTable": "離開牌桌",
     "waitingChoice": "等對手決定…",
     "opponentLeftTable": "對手離開了牌桌。",
+    "serverRestarted": "伺服器更新了，這一局沒有保留。稍後重新連線即可。",
     "roomClosed": "房間已經關了。",
     "leaveConfirm": "現在離開算棄權，這一局就輸了。",
     "newRound": "新的一局開始了。"
@@ -240,6 +241,7 @@
     "setNote": "第 {round} 回合登錄的 SET　·　條件成立的回合結束時發動",
     "pickPrompt": "選擇本回合的頁面（也可按 1〜3）",
     "matchOver": "本局結束",
+    "serverRestarted": "伺服器更新了，這一局沒有保留。重新開一局即可。",
     "oppThinking": "對手出牌中…"
   },
   "side": {
